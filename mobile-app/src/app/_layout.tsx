@@ -24,6 +24,7 @@ export default function WaveHouseLayout() {
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="work" options={{ headerShown: false }} />
             <Stack.Screen name="camera" options={{ headerShown: false }} />
+            <Stack.Screen name="camera-timestamp" options={{ headerShown: false }} />
             <Stack.Screen name="history" options={{ headerShown: false }} />
             <Stack.Screen name="account" options={{ headerShown: false }} />
             <Stack.Screen name="field/sales" options={{title:'Bán hàng'}} />

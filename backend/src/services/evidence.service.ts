@@ -147,7 +147,7 @@ async function authorize(db: Db, actor: EvidenceActor, type: EvidenceTarget, id:
             if (actor.role !== 'STAFF' || actor.workKind !== 'KITCHEN_DELIVERY' || trip.courierId !== actor.id ||
                 !(await db.warehouseWorkerAssignment.findFirst({ where: {
                     userId: actor.id, warehouseId: trip.warehouseId, isActive: true, warehouse: { isActive: true },
-                }, select: { id: true } }))) throw new EvidenceError('Khong co quyen truy cap chuyen giao.', 403);
+                }, select: { warehouseId: true } }))) throw new EvidenceError('Khong co quyen truy cap chuyen giao.', 403);
         }
         if (write && trip.status !== 'IN_TRANSIT') throw new EvidenceError('Chi luu anh cho chuyen dang giao.', 409);
         return;
@@ -162,7 +162,7 @@ async function authorize(db: Db, actor: EvidenceActor, type: EvidenceTarget, id:
                 if (stop.trip.courierId !== actor.id ||
                     !(await db.warehouseWorkerAssignment.findFirst({ where: {
                         userId: actor.id, warehouseId: stop.trip.warehouseId, isActive: true, warehouse: { isActive: true },
-                    }, select: { id: true } }))) throw new EvidenceError('Khong co quyen tai diem giao.', 403);
+                    }, select: { warehouseId: true } }))) throw new EvidenceError('Khong co quyen tai diem giao.', 403);
             } else {
                 const branches = await operationalBranchIds(db, actor, stop.trip.businessDate, 'MORNING');
                 if (!branches.includes(stop.branchId)) throw new EvidenceError('Khong co quyen tai diem giao.', 403);
@@ -221,7 +221,7 @@ export async function createEvidence(db: PrismaClient, actor: EvidenceActor, typ
         const data = await tx.evidenceAttachment.create({ data: {
             targetType, targetId: id, kind: modelKind[input.kind], note: input.note,
             mimeType: input.mimeType, byteSize: input.photoBytes.length,
-            sha256: input.sha256, photoBytes: input.photoBytes, createdById: actor.id,
+            sha256: input.sha256, photoBytes: Uint8Array.from(input.photoBytes), createdById: actor.id,
             ...(input.capture ?? {}),
         }, select: metadataSelect });
         return { data, created: true };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet,
   Text, TextInput, useWindowDimensions, View,
@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
+import * as MediaLibrary from 'expo-media-library';
 import { captureRef } from 'react-native-view-shot';
 import { router } from 'expo-router';
 import { addEvidence, evidenceFor, getEvidenceSnapshot, MAX_PER_TARGET, MAX_TOTAL_DRAFTS,
@@ -30,7 +31,7 @@ export function TimestampCameraScreen({target,kind}: Props) {
   const {width:screenWidth}=useWindowDimensions();
   const frameWidth=Math.min(screenWidth-28,460);
   const cameraRef=useRef<CameraView|null>(null);
-  const imageFrameRef=useRef<View|null>(null);
+  const imageFrameRef=useRef<ComponentRef<typeof View> | null>(null);
   const takingRef=useRef(false);
   const mountedRef=useRef(true);
   const [permission,requestPermission]=useCameraPermissions();
@@ -38,10 +39,12 @@ export function TimestampCameraScreen({target,kind}: Props) {
   const [ready,setReady]=useState(false);
   const [busy,setBusy]=useState(false);
   const [photoReady,setPhotoReady]=useState(false);
+  const [albumBusy,setAlbumBusy]=useState(false);
+  const [albumMessage,setAlbumMessage]=useState('');
   const [fix,setFix]=useState<LocationFix|null>(null);
   const [locBusy,setLocBusy]=useState(false);
   const [locMessage,setLocMessage]=useState('Chưa lấy vị trí · Bấm “Lấy GPS” trước khi chụp');
-  const [now,setNow]=useState(Date.now());
+  const [now,setNow]=useState(0);
   const [captured,setCaptured]=useState<Captured|null>(null);
   const [config,setConfig]=useState<StampStyle>(DEFAULT_STAMP);
   const [showTemplate,setShowTemplate]=useState(false);
@@ -56,8 +59,9 @@ export function TimestampCameraScreen({target,kind}: Props) {
 
   useEffect(()=>{
     mountedRef.current=true;
+    const firstTick=setTimeout(()=>setNow(Date.now()),0);
     const timer=setInterval(()=>setNow(Date.now()),1000);
-    return ()=>{mountedRef.current=false;clearInterval(timer);};
+    return ()=>{mountedRef.current=false;clearTimeout(firstTick);clearInterval(timer);};
   },[]);
 
   // Only display saved settings belonging to the active account. No GPS/photo/token stored.
@@ -101,7 +105,7 @@ export function TimestampCameraScreen({target,kind}: Props) {
     if(evidenceFor(target,snapshot).length>=MAX_PER_TARGET || snapshot.items.length>=MAX_TOTAL_DRAFTS){
       setError(limitString);return;
     }
-    takingRef.current=true;setBusy(true);setError('');setPhotoReady(false);
+    takingRef.current=true;setBusy(true);setError('');setPhotoReady(false);setAlbumMessage('');
     try {
       // Timestamp is sampled immediately before the native shutter request.
       const shutterAt=Date.now();
@@ -116,7 +120,7 @@ export function TimestampCameraScreen({target,kind}: Props) {
   },[ready,permission,captured,target,fix]);
 
   const remember=async()=>{
-    if(busy || !captured || !photoReady || !imageFrameRef.current) return;
+    if(busy || albumBusy || !captured || !photoReady || !imageFrameRef.current) return;
     setBusy(true);setError('');
     try {
       // captureRef bakes the stamp into the JPG pixels, unlike a mere UI overlay.
@@ -138,6 +142,23 @@ export function TimestampCameraScreen({target,kind}: Props) {
     } catch(e) {
       if(mountedRef.current)setError(e instanceof Error?e.message:'Không tạo được ảnh có dấu.');
     } finally {if(mountedRef.current)setBusy(false);}
+  };
+
+  // Saves the JPEG with visible stamp baked in. Never uploads or modifies Backend records.
+  const saveToDeviceAlbum=async()=>{
+    if(busy || albumBusy || !captured || !photoReady || !imageFrameRef.current)return;
+    setAlbumBusy(true);setAlbumMessage('');setError('');
+    try {
+      const permission=await MediaLibrary.requestPermissionsAsync(true);
+      if(!permission.granted)throw new Error('Chưa có quyền lưu ảnh vào album. Hãy bật quyền thêm ảnh cho Expo Go.');
+      const stampedUri=await captureRef(imageFrameRef.current,{
+        format:'jpg',quality:0.92,result:'tmpfile',
+      });
+      await MediaLibrary.Asset.create(stampedUri);
+      if(mountedRef.current)setAlbumMessage('Đã lưu JPEG có dấu vào album Ảnh trên thiết bị.');
+    }catch(e){
+      if(mountedRef.current)setError(e instanceof Error?e.message:'Không thể lưu vào album.');
+    }finally{if(mountedRef.current)setAlbumBusy(false);}
   };
 
   const saveWithGpsNotice=()=>{
@@ -214,7 +235,7 @@ export function TimestampCameraScreen({target,kind}: Props) {
     } catch(e) {if(mountedRef.current)setError(e instanceof Error?e.message:'Không xóa được mẫu.');}
     finally {if(mountedRef.current)setTemplateBusy(false);}
   };
-  const liveFacts=lockCaptureFacts(now,fix);
+  const liveFacts=now>0 ? lockCaptureFacts(now,fix) : null;
   const locationFresh=Boolean(fix&&hasFreshLocation(fix.readAt,now));
   // Captured picture is shown at its actual aspect ratio (no crop) before stamping.
   const photoHeight=captured?Math.max(220,Math.min(frameWidth*captured.aspect,frameWidth*1.65)):0;
@@ -241,10 +262,10 @@ export function TimestampCameraScreen({target,kind}: Props) {
       </View> : null}
 
       {!captured && permission?.granted ? <View style={[styles.cameraWrap,{width:frameWidth,height:Math.min(490,frameWidth*1.26)}]}>
-        <CameraView ref={cameraRef} facing={facing} style={StyleSheet.absoluteFillObject}
+        <CameraView ref={cameraRef} facing={facing} style={StyleSheet.absoluteFill}
           onCameraReady={()=>setReady(true)} onMountError={()=>setError('Camera không khởi tạo được trên thiết bị.')}/>
-        <StampOverlay facts={liveFacts} styleConfig={config} employee={operator} context={`${caption(target)} · ${target.id.slice(0,8)}`}
-          note={note} logoUri={logoUri} captured={false}/>
+        {liveFacts ? <StampOverlay facts={liveFacts} styleConfig={config} employee={operator} context={`${caption(target)} · ${target.id.slice(0,8)}`}
+          note={note} logoUri={logoUri} captured={false}/> : null}
         <View pointerEvents="none" style={[styles.previewLabel,config.position==='top'&&styles.previewLabelBottom]}><Text style={styles.previewLabelText}>XEM TRƯỚC DẤU ẢNH</Text></View>
       </View> : null}
 
@@ -252,7 +273,7 @@ export function TimestampCameraScreen({target,kind}: Props) {
         <Text style={styles.titleLabel}>Ảnh đã chụp · Dấu thời gian được cố định</Text>
         <View ref={imageFrameRef} collapsable={false}
           style={[styles.photoCanvas,{width:frameWidth,height:photoHeight}]}>
-          <Image source={{uri:captured.uri}} resizeMode="contain" style={StyleSheet.absoluteFillObject}
+          <Image source={{uri:captured.uri}} resizeMode="contain" style={StyleSheet.absoluteFill}
             onLoad={()=>setPhotoReady(true)} onError={()=>setError('Không mở được ảnh vừa chụp.')} />
           <StampOverlay facts={captured.facts} styleConfig={config} employee={operator} context={`${caption(target)} · ${target.id.slice(0,8)}`}
             note={note} logoUri={logoUri} captured />
@@ -277,10 +298,16 @@ export function TimestampCameraScreen({target,kind}: Props) {
           <Action label={busy?'Đang chụp...':'● Chụp ảnh'} disabled={!ready||busy||!permission?.granted}
             onPress={()=>{void shoot();}}/>
         </> : <>
-          <Action label="Chụp lại" secondary disabled={busy} onPress={()=>{setCaptured(null);setPhotoReady(false);setReady(false);}} />
-          <Action label={busy?'Đang tạo JPEG...':'Lưu ảnh có dấu'} disabled={busy||!photoReady} onPress={saveWithGpsNotice}/>
+          <Action label="Chụp lại" secondary disabled={busy||albumBusy} onPress={()=>{setCaptured(null);setPhotoReady(false);setReady(false);setAlbumMessage('');}} />
+          <Action label={busy?'Đang tạo JPEG...':'Lưu ảnh nháp có dấu'} disabled={busy||albumBusy||!photoReady} onPress={saveWithGpsNotice}/>
         </>}
       </View>
+
+      {captured ? <View style={styles.albumSection}>
+        <Action label={albumBusy?'Đang lưu album...':'Lưu JPEG có dấu vào album điện thoại'}
+          secondary disabled={busy||albumBusy||!photoReady} onPress={()=>{void saveToDeviceAlbum();}}/>
+        {albumMessage ? <Text accessibilityLiveRegion="polite" style={styles.albumStatus}>{albumMessage}</Text> : null}
+      </View> : null}
 
       <View style={styles.noteSection}>
         <Text style={styles.titleLabel}>Ghi chú minh chứng (tùy chọn)</Text>
@@ -362,7 +389,7 @@ function Toggle({label,value,onPress}:{label:string;value:boolean;onPress:()=>vo
   </Pressable>;
 }
 const styles=StyleSheet.create({
-  root:{flex:1,backgroundColor:'#FBF6EE'},
+  root:{flex:1,backgroundColor:'#FFFFFF'},
   header:{backgroundColor:'#5B070D',flexDirection:'row',paddingHorizontal:12,paddingVertical:10,alignItems:'center',gap:6},
   headerButton:{minWidth:68,minHeight:46,justifyContent:'center',alignItems:'center'},
   headerButtonText:{color:'#FFFFFF',fontSize:14,fontWeight:'800'},
@@ -377,23 +404,25 @@ const styles=StyleSheet.create({
   pictureWrap:{width:'100%',alignItems:'center',gap:10},
   photoCanvas:{overflow:'hidden',backgroundColor:'#1B1615',position:'relative'},
   titleLabel:{color:'#5B070D',fontSize:15,fontWeight:'800'},
-  locationBar:{width:'100%',borderWidth:1,borderColor:'#E7DCD0',backgroundColor:'#FFFFFF',borderRadius:14,padding:12,flexDirection:'row',alignItems:'center',gap:8},
+  locationBar:{width:'100%',borderWidth:1,borderColor:'#E7DCD0',backgroundColor:'#F7EFE4',borderRadius:14,padding:12,flexDirection:'row',alignItems:'center',gap:8},
   locationTitle:{color:'#5B070D',fontWeight:'800',fontSize:14},
   locationBody:{color:'#675D59',fontSize:12,lineHeight:18,marginTop:4},
   actions:{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10,flexWrap:'wrap'},
   action:{minHeight:50,borderRadius:12,paddingHorizontal:18,paddingVertical:10,justifyContent:'center',alignItems:'center',flexGrow:1},
   actionPrimary:{backgroundColor:'#D64027'},
-  actionSecondary:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#5B070D'},
+  actionSecondary:{backgroundColor:'#F0DCBC',borderWidth:1,borderColor:'#5B070D'},
   actionSmall:{minHeight:44,paddingHorizontal:10,flexGrow:0},
   actionText:{color:'#FFFFFF',fontSize:15,fontWeight:'800'},
   actionTextSecondary:{color:'#5B070D'},
+  albumSection:{width:'100%',gap:8},
+  albumStatus:{color:'#176B43',fontSize:12,fontWeight:'700',textAlign:'center'},
   noteSection:{width:'100%',gap:8},
-  input:{minHeight:76,maxHeight:125,backgroundColor:'#FFFFFF',borderRadius:12,borderWidth:1,borderColor:'#E7DCD0',padding:12,textAlignVertical:'top',fontSize:15,color:'#251B19'},
-  template:{width:'100%',backgroundColor:'#FFFFFF',borderRadius:16,borderWidth:1,borderColor:'#E7DCD0',padding:14,gap:12},
+  input:{minHeight:76,maxHeight:125,backgroundColor:'#F7EFE4',borderRadius:12,borderWidth:1,borderColor:'#E7DCD0',padding:12,textAlignVertical:'top',fontSize:15,color:'#251B19'},
+  template:{width:'100%',backgroundColor:'#F7EFE4',borderRadius:16,borderWidth:1,borderColor:'#E7DCD0',padding:14,gap:12},
   templateTitle:{fontWeight:'900',fontSize:17,color:'#5B070D'},
   presetList:{flexDirection:'row',flexWrap:'wrap',gap:8},
   preset:{flexGrow:1,flexBasis:'45%',minHeight:76,borderRadius:12,padding:10,borderWidth:1,
-    borderColor:'#E7DCD0',backgroundColor:'#FBF6EE',justifyContent:'center',gap:3},
+    borderColor:'#E7DCD0',backgroundColor:'#F0DCBC',justifyContent:'center',gap:3},
   presetSelected:{backgroundColor:'#5B070D',borderColor:'#5B070D'},
   presetTitle:{color:'#5B070D',fontWeight:'800',fontSize:14},
   presetDescription:{color:'#675D59',fontSize:12,lineHeight:17},
@@ -403,7 +432,7 @@ const styles=StyleSheet.create({
   toggleLabel:{color:'#251B19',fontSize:14,flex:1},
   switch:{width:52,height:30,borderRadius:18,justifyContent:'center',padding:3},
   switchDot:{width:24,height:24,borderRadius:12,backgroundColor:'#FFFFFF'},
-  notice:{backgroundColor:'#FFFFFF',borderRadius:14,padding:14,gap:10,width:'100%'},
+  notice:{backgroundColor:'#F7EFE4',borderRadius:14,padding:14,gap:10,width:'100%'},
   noticeTitle:{fontSize:17,fontWeight:'800',color:'#5B070D'},
   noticeBody:{fontSize:12,lineHeight:18,color:'#675D59',textAlign:'center'},
   error:{color:'#A32626',fontSize:14,lineHeight:20,padding:12},

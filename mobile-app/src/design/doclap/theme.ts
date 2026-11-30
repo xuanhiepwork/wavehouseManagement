@@ -7,7 +7,7 @@ export const brand = {
   burgundy: '#5B070D',
   orange: '#D64027',
   coffeeCream: '#F0DCBC',
-  canvas: '#FBF6EE',
+  canvas: '#FFFFFF',
 } as const;
 
 export const palette = {

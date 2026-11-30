@@ -2,8 +2,8 @@
  * Keep promotional textures and cup photography out of operational forms.
  */
 export const palette = {
-  canvas: '#FBF6EE',       // warm paper, near-white for readable screens
-  surface: '#FFFFFF',
+  canvas: '#FFFFFF',       // warm paper, near-white for readable screens
+  surface: '#F7EFE4',
   ink: '#35211D',
   muted: '#665751',
   primary: '#5B070D',      // ĐỘC LẬP brand wine red

@@ -27,7 +27,7 @@ export function BrandCard({ children, variant = 'white', style, testID }: BrandC
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.white,
+    backgroundColor: palette.subtle,
     borderColor: palette.border,
     borderWidth: 1,
     borderRadius: radii.card,

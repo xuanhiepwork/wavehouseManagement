@@ -51,7 +51,7 @@ export function WorkHub() {
       : <BrandCard><Text allowFontScaling style={styles.empty}>{items.length === 0
         ? 'Tài khoản chưa được phân công công việc. Vui lòng liên hệ quản lý.'
         : 'Không có công việc phù hợp từ khóa. Bạn có thể xóa tìm kiếm để xem tất cả.'}</Text></BrandCard>}
-    <BrandSectionTitle subtitle="Tra cứu danh mục nguyên liệu, sản phẩm và công thức">ĐỘC LẬP đề xuất</BrandSectionTitle>
+    <BrandSectionTitle subtitle="Tra cứu danh mục nguyên liệu, sản phẩm và công thức">Đề Xuất</BrandSectionTitle>
     <View style={styles.list}>{shownRecommendations.length ? <SuggestedList items={shownRecommendations} />
       : <BrandCard><Text allowFontScaling style={styles.empty}>Không có danh mục phù hợp từ khóa.</Text></BrandCard>}</View>
   </BrandHubLayout>;

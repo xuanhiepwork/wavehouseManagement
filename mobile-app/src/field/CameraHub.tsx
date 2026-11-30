@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { listSavedEvidence, savedImageSource, uploadEvidence, verifySavedEvidence,
   type UploadedEvidence, type EvidenceVerification } from './evidence.api';
 import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
 import { BrandIcon } from '../design/BrandIcon.tsx';
 import { BrandBadge } from '../design/doclap/BrandBadge';
 import { BrandButton } from '../design/doclap/BrandButton';
@@ -14,7 +15,7 @@ import {
   addEvidence, clearEvidenceTarget, evidenceFor, getEvidenceSnapshot,
   MAX_PER_TARGET, MAX_TOTAL_DRAFTS, parseEvidenceTarget, removeEvidence,
   subscribeEvidence, updateEvidenceNote,
-  type EvidenceKind,
+  type EvidenceKind, type EvidenceTarget,
 } from './evidence.store';
 
 const CATEGORIES: readonly {key:EvidenceKind;label:string}[] = [
@@ -36,6 +37,10 @@ export function CameraHub({targetType,targetId,initialKind}: {
   targetType?:unknown;targetId?:unknown;initialKind?:unknown;
 }) {
   const target = parseEvidenceTarget(targetType,targetId);
+  // Re-mount target-specific state when navigating to a different business document.
+  return <CameraHubContent key={`${target.type}:${target.id}`} target={target} initialKind={initialKind}/>;
+}
+function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKind?:unknown}) {
   const snapshot = useSyncExternalStore(subscribeEvidence,getEvidenceSnapshot,getEvidenceSnapshot);
   const drafts = evidenceFor(target,snapshot);
   const [category,setCategory] = useState<EvidenceKind>(() =>
@@ -44,18 +49,20 @@ export function CameraHub({targetType,targetId,initialKind}: {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [saved,setSaved] = useState<UploadedEvidence[]>([]);
-  const [savedBusy,setSavedBusy] = useState(false);
+  const [savedBusy,setSavedBusy] = useState(target.type !== 'general');
   const [saveBusy,setSaveBusy] = useState(false);
+  const [albumBusy,setAlbumBusy] = useState(false);
+  const [albumMessage,setAlbumMessage] = useState('');
   const [savedMessage,setSavedMessage] = useState('');
   const [verifications,setVerifications] = useState<Record<string,EvidenceVerification>>({});
   const [checkingId,setCheckingId] = useState<string|null>(null);
   useEffect(() => {
     let active = true;
-    setSaved([]);
-    setVerifications({});
     if (target.type !== 'general') {
-      setSavedBusy(true);
-      void listSavedEvidence(target).then(rows => { if (active) setSaved(rows); })
+      // State is reset by CameraHubContent's key when the document changes.
+      // Only update state from the asynchronous result, never synchronously in an effect.
+      void listSavedEvidence({type:target.type,id:target.id})
+        .then(rows => { if (active) setSaved(rows); })
         .catch(() => { if (active) setSavedMessage('Chua tai duoc danh sach anh da luu.'); })
         .finally(() => { if (active) setSavedBusy(false); });
     }
@@ -75,6 +82,19 @@ export function CameraHub({targetType,targetId,initialKind}: {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Khong tai duoc anh len Backend.');
     } finally { setSaveBusy(false); }
+  };
+  // Explicit user action only: album copy is separate from Backend evidence upload.
+  const saveSelectedToAlbum = async () => {
+    if (!selected || busy || saveBusy || albumBusy) return;
+    setAlbumBusy(true);setAlbumMessage('');setError('');
+    try {
+      const permission = await MediaLibrary.requestPermissionsAsync(true);
+      if (!permission.granted) throw new Error('Chưa được cấp quyền thêm ảnh vào album. Hãy kiểm tra Cài đặt của điện thoại.');
+      await MediaLibrary.Asset.create(selected.uri);
+      setAlbumMessage('Đã lưu ảnh vào album trên điện thoại.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không lưu được ảnh vào album.');
+    } finally { setAlbumBusy(false); }
   };
   const verifyOne = async (id:string) => {
     if (checkingId || target.type === 'general') return;
@@ -166,6 +186,10 @@ export function CameraHub({targetType,targetId,initialKind}: {
     </BrandCard>:<BrandCard style={styles.previewCard}>
       <Image source={{uri:selected.uri}} style={styles.preview} resizeMode="contain" accessibilityLabel="Ảnh đang xem trước"/>
       <BrandBadge label={kindLabel(selected.kind)} tone="neutral" />
+      <BrandButton title={albumBusy ? 'Đang lưu vào album...' : 'Lưu ảnh về album'}
+        variant="outline" fullWidth disabled={albumBusy || busy || saveBusy}
+        loading={albumBusy} onPress={() => { void saveSelectedToAlbum(); }} />
+      {albumMessage ? <Text accessibilityLiveRegion="polite" style={styles.noticeText}>{albumMessage}</Text> : null}
       <Text style={styles.inputLabel}>Ghi chú ảnh (chưa gửi)</Text>
       <TextInput accessibilityLabel="Ghi chú ảnh minh chứng" value={selected.note}
         onChangeText={text=>updateEvidenceNote(selected.id,text)}
@@ -232,7 +256,7 @@ const styles=StyleSheet.create({
   contextSub:{color:palette.textSecondary,fontSize:13,marginBottom:spacing.xs},
   categories:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},
   category:{minHeight:controls.minTouch,flexGrow:1,flexBasis:'45%',borderRadius:radii.md,
-    borderWidth:1,borderColor:palette.border,backgroundColor:palette.white,padding:spacing.sm,
+    borderWidth:1,borderColor:palette.border,backgroundColor:palette.subtle,padding:spacing.sm,
     alignItems:'center',justifyContent:'center'},
   active:{backgroundColor:palette.burgundy,borderColor:palette.burgundy},
   categoryText:{color:palette.burgundy,fontWeight:'700',fontSize:13,textAlign:'center'},
@@ -247,11 +271,11 @@ const styles=StyleSheet.create({
   preview:{width:'100%',height:265,backgroundColor:palette.subtle,borderRadius:radii.md},
   inputLabel:{color:palette.text,fontSize:14,fontWeight:'700'},
   noteInput:{minHeight:82,textAlignVertical:'top',borderWidth:1,borderColor:palette.border,
-    borderRadius:radii.md,padding:spacing.sm,fontSize:15,color:palette.text,backgroundColor:palette.white},
+    borderRadius:radii.md,padding:spacing.sm,fontSize:15,color:palette.text,backgroundColor:palette.subtle},
   counter:{fontSize:12,color:palette.textSecondary,textAlign:'right'},
-  thumbnails:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},
-  thumbWrap:{borderRadius:radii.md,borderWidth:2,borderColor:palette.border,padding:3,alignItems:'center'},
+  thumbnails:{width:'100%',flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:spacing.sm,paddingHorizontal:spacing.xs},
+  thumbWrap:{width:88,borderRadius:radii.md,borderWidth:2,borderColor:palette.border,padding:4,alignItems:'center',backgroundColor:palette.subtle},
   thumbActive:{borderColor:palette.orange},
-  thumb:{width:64,height:64,borderRadius:radii.sm},
+  thumb:{width:74,height:74,borderRadius:radii.sm},
   thumbNumber:{color:palette.burgundy,fontSize:12,fontWeight:'700'},
 });

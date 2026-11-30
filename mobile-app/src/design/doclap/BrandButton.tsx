@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   fullWidth: { width: '100%' },
   primary: { backgroundColor: palette.burgundy },
   accent: { backgroundColor: palette.orange },
-  outline: { borderWidth: 1.5, borderColor: palette.burgundy, backgroundColor: palette.white },
+  outline: { borderWidth: 1.5, borderColor: palette.burgundy, backgroundColor: palette.coffeeCream },
   ghost: { backgroundColor: 'transparent' },
   disabled: { backgroundColor: palette.disabledBackground, borderColor: palette.border },
   pressed: { opacity: 0.78 },

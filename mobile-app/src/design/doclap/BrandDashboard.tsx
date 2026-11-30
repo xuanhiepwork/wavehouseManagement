@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BrandActionTile } from './BrandActionTile';
 import { BrandBadge } from './BrandBadge';
@@ -65,6 +65,13 @@ export function BrandDashboard({
   onActionPress,
   isPreview = false,
 }: BrandDashboardProps) {
+  const [actionWidth, setActionWidth] = useState(0);
+  const [recommendWidth, setRecommendWidth] = useState(0);
+  const actionsCols = actionWidth > 0 && actionWidth < 268 ? 1 : 2;
+  const recCols = recommendWidth > 0 && recommendWidth < 268 ? 1 : 2;
+  const actionCell = actionWidth > 0 ? (actionWidth - spacing.sm * (actionsCols - 1)) / actionsCols : undefined;
+  const recCell = recommendWidth > 0 ? (recommendWidth - spacing.sm * (recCols - 1)) / recCols : undefined;
+
   return (
     <ScrollView
       style={styles.root}
@@ -122,9 +129,16 @@ export function BrandDashboard({
           ) : null}
         </View>
         {actions.length ? (
-          <View style={styles.grid}>
-            {actions.map((action) => (
-              <View key={action.id} style={styles.gridSlot}>
+          <View style={styles.grid} onLayout={event => {
+            const w = Math.round(event.nativeEvent.layout.width);
+            setActionWidth(previous => previous === w ? previous : w);
+          }}>
+            {actions.map((action, index) => (
+              <View key={action.id} style={[styles.gridSlot, {
+                width: actionCell ?? '48%',
+                marginLeft: actionsCols === 2 && actions.length % 2 === 1 && index === actions.length - 1 && actionCell
+                  ? (actionWidth - actionCell) / 2 : 0,
+              }]}>
                 <BrandActionTile
                   testID={`doclap-action-${action.id}`}
                   label={action.title}
@@ -143,24 +157,32 @@ export function BrandDashboard({
 
       {recommendations.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>ĐỘC LẬP đề xuất</Text>
-          {recommendations.map((action) => (
+          <Text style={styles.sectionTitle}>Đề Xuất</Text>
+          <View style={styles.grid} onLayout={event => {
+            const w = Math.round(event.nativeEvent.layout.width);
+            setRecommendWidth(previous => previous === w ? previous : w);
+          }}>
+          {recommendations.map((action, index) => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={action.title}
               disabled={action.disabled}
               onPress={() => onActionPress(action)}
               key={action.id}
-              style={({ pressed }) => [styles.recommendation, pressed && styles.pressed, action.disabled && styles.inactive]}
+              style={({ pressed }) => [styles.recommendation, {
+                width: recCell ?? '48%',
+                marginLeft: recCols === 2 && recommendations.length % 2 === 1 && index === recommendations.length - 1 && recCell
+                  ? (recommendWidth - recCell) / 2 : 0,
+              }, pressed && styles.pressed, action.disabled && styles.inactive]}
             >
               <View style={styles.recommendationIcon}>{action.icon}</View>
               <View style={styles.recommendationText}>
                 <Text style={styles.recommendationTitle}>{action.title}</Text>
                 {action.description ? <Text style={styles.description}>{action.description}</Text> : null}
               </View>
-              <Text style={styles.chevron} accessibilityElementsHidden>›</Text>
             </Pressable>
           ))}
+          </View>
         </View>
       ) : null}
       {footerNote ? <Text allowFontScaling style={styles.footerNote}>{footerNote}</Text> : null}
@@ -189,15 +211,15 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: typography.section, fontWeight: '800', color: palette.burgundy },
   sectionSubtitle: { fontSize: typography.label, color: palette.textSecondary, marginTop: -spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  gridSlot: { width: '48%', flexGrow: 1 },
+  gridSlot: { minWidth: 0 },
   notice: { gap: spacing.sm },
   noticeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
   noticeTitle: { color: palette.text, fontSize: typography.body, fontWeight: '700', flexShrink: 1 },
-  description: { fontSize: typography.label, color: palette.textSecondary, lineHeight: 20 },
-  recommendation: { minHeight: controls.minTouch, padding: spacing.sm, borderRadius: radii.card, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.white, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  description: { fontSize: 12, color: palette.textSecondary, lineHeight: 17 },
+  recommendation: { minHeight: 110, minWidth: 0, padding: spacing.sm, borderRadius: radii.card, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.coffeeCream, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.xs },
   recommendationIcon: { width: 38, height: 38, borderRadius: radii.md, backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'center' },
-  recommendationText: { flex: 1, gap: 3 },
-  recommendationTitle: { color: palette.text, fontWeight: '700', fontSize: typography.body },
+  recommendationText: { gap: 3, flexShrink: 1 },
+  recommendationTitle: { color: palette.text, fontWeight: '800', fontSize: 13, lineHeight: 18 },
   chevron: { fontSize: 28, color: palette.burgundy },
   pressed: { opacity: 0.74 },
   inactive: { opacity: 0.5 },

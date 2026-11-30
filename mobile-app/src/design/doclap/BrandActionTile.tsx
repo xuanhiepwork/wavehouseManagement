@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
     minWidth: controls.minTouch,
     padding: spacing.sm,
     borderRadius: radii.card,
-    backgroundColor: palette.white,
+    backgroundColor: palette.subtle,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: 'center',

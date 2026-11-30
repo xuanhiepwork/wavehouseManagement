@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
   rowValue: { color: palette.text, fontSize: typography.label, fontWeight: '700', textAlign: 'right', flexShrink: 1 },
   divider: { height: 1, backgroundColor: palette.border },
   links: { gap: spacing.sm },
-  link: { minHeight: controls.buttonHeight, borderRadius: radii.card, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.white, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' },
+  link: { minHeight: controls.buttonHeight, borderRadius: radii.card, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.subtle, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' },
   linkText: { flex: 1, fontWeight: '700', fontSize: typography.body, color: palette.burgundy },
   arrow: { fontWeight: '600', fontSize: 27, color: palette.burgundy },
   security: { fontSize: typography.label, lineHeight: 22, color: palette.textSecondary },
