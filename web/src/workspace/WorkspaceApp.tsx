@@ -25,6 +25,7 @@ import { SESSION_EXPIRED_EVENT } from './api';
 import SessionRefresh from './SessionRefresh';
 import { useWorkspaceForms } from './useWorkspaceForms';
 import './WorkspaceApp.css';
+import GroupedSidebar from './GroupedSidebar';
 
 type Section =
     | 'overview'
@@ -249,11 +250,19 @@ export default function WorkspaceApp() {
         <aside className="wh-sidebar">
             <div className="wh-brand"><span className="wh-brand-mark">W</span><span>WAVEHOUSE <small>MANAGEMENT</small></span></div>
             <p className="wh-sidebar-label">ĐIỀU HÀNH</p>
-            <nav aria-label="Điều hướng chính" className="wh-nav">
-                {allowed.map(item => <button key={item.id} type="button" disabled={forms.working || loggingOut}
-                    aria-current={selected.id === item.id ? 'page' : undefined} className={`wh-nav-item ${selected.id === item.id ? 'is-active' : ''}`}
-                    onClick={() => navigate(item.id)}><span className="wh-nav-symbol" aria-hidden="true">{item.symbol}</span><span>{item.label}</span></button>)}
-            </nav>
+            <GroupedSidebar
+                visibleItems={allowed}
+                isActive={item => selected.id === item.id}
+                renderLink={(item, className, isActive) => (
+                    <button key={item.id} type="button" disabled={forms.working || loggingOut}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`wh-nav-item ${className} ${isActive ? 'is-active' : ''}`}
+                        onClick={() => navigate(item.id)}>
+                        <span className="wh-nav-symbol" aria-hidden="true">{item.symbol}</span>
+                        <span>{item.label}</span>
+                    </button>
+                )}
+            />
             <div className="wh-sidebar-bottom"><span className="wh-live-dot" /> Nội bộ · Quản lý vận hành</div>
         </aside>
         <div className="wh-main">

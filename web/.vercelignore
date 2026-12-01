@@ -1,0 +1,8 @@
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.backup*
+.vitest
+dist

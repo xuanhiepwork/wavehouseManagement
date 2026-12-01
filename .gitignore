@@ -61,3 +61,13 @@ Thumbs.db
 *.njsproj
 *.sln
 *.swp
+
+# Local environment and secret configuration
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+/WaveHouse_PhaseA3_Backups/
+/WaveHouse_UI_Backups/
+/mobile-app/.env.local.before-local-qa
+/TaiKhoan.md
