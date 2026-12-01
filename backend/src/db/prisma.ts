@@ -5,19 +5,39 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { postgresUrl } from '../config/postgres';
 
 export function createPrismaRuntime(env: Record<string, string | undefined> = process.env) {
-    const cloud = env.CATALOG_POSTGRES_TARGET === 'aiven';
 
-    if (cloud && !env.AIVEN_CA_PATH) {
-        throw new Error('Aiven CA certificate path is missing');
-    }
+    const cloud =
+        env.CATALOG_POSTGRES_TARGET === 'aiven' ||
+        env.NODE_ENV === 'production';
+
     let ca: string | undefined;
+
     if (cloud) {
-        try { ca = readFileSync(resolve(__dirname, '../..', env.AIVEN_CA_PATH!), 'utf8'); }
-        catch { throw new Error('Aiven CA certificate could not be read'); }
+        if (env.AIVEN_CA_PEM?.trim()) {
+            ca = env.AIVEN_CA_PEM.replace(/\\n/g, '\n');
+        } else if (env.AIVEN_CA_PATH) {
+            try {
+                ca = readFileSync(
+                    resolve(__dirname, '../..', env.AIVEN_CA_PATH),
+                    'utf8'
+                );
+            } catch {
+                throw new Error('Aiven CA certificate could not be read');
+            }
+        } else {
+            throw new Error('Aiven CA certificate is missing');
+        }
     }
+
+    const rawUrl = postgresUrl(env);
+    const productionUrl =
+        env.NODE_ENV === 'production' ? new URL(rawUrl) : null;
+
+    // TLS is configured explicitly below using the Aiven CA.
+    productionUrl?.searchParams.delete('sslmode');
 
     const adapter = new PrismaPg({
-        connectionString: postgresUrl(env),
+        connectionString: productionUrl?.toString() ?? rawUrl,
         max: 5,
         connectionTimeoutMillis: 5000,
         idleTimeoutMillis: 10000,
