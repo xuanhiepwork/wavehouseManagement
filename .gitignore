@@ -67,3 +67,7 @@ Thumbs.db
 **/.env.*
 !**/.env.example
 !**/.env.sample
+/WaveHouse_PhaseA3_Backups/
+/WaveHouse_UI_Backups/
+/mobile-app/.env.local.before-local-qa
+/TaiKhoan.md
