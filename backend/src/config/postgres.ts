@@ -29,33 +29,32 @@ export function loadPostgresEnvironment() {
     }
 }
 export function postgresUrl(env: Environment = process.env): string {
-    
-if (env.NODE_ENV === 'production') {
-    const value = env.DATABASE_URL;
-    let url: URL;
+    if (env.NODE_ENV === 'production') {
+        const value = env.DATABASE_URL;
+        let url: URL;
 
-    try {
-        url = new URL(value ?? '');
-    } catch {
-        throw new Error('Production PostgreSQL URL is invalid');
+        try {
+            url = new URL(value ?? '');
+        } catch {
+            throw new Error('Production PostgreSQL URL is invalid');
+        }
+
+        if (
+            !['postgres:', 'postgresql:'].includes(url.protocol) ||
+            url.hostname !== 'do-an-he-thong-quan-ly-kho-do-an-2026.b.aivencloud.com' ||
+            url.port !== '24631' ||
+            url.pathname !== '/wavehouse_dev' ||
+            url.username !== 'wavehouse_app' ||
+            !url.password ||
+            url.searchParams.get('sslmode') !== 'require' ||
+            [...url.searchParams.keys()].some(key => key !== 'sslmode') ||
+            url.hash
+        ) {
+            throw new Error('Unapproved production PostgreSQL connection');
+        }
+
+        return value!;
     }
-
-    if (
-        !['postgres:', 'postgresql:'].includes(url.protocol) ||
-        url.hostname !== 'do-an-he-thong-quan-ly-kho-do-an-2026.b.aivencloud.com' ||
-        url.port !== '24631' ||
-        url.pathname !== '/wavehouse_dev' ||
-        url.username !== 'wavehouse_app' ||
-        !url.password ||
-        url.searchParams.get('sslmode') !== 'require' ||
-        [...url.searchParams.keys()].some(key => key !== 'sslmode') ||
-        url.hash
-    ) {
-        throw new Error('Unapproved production PostgreSQL connection');
-    }
-
-    return value!;
-}
 
     if (!['development', 'test'].includes(env.NODE_ENV ?? '')) {
         throw new Error('PostgreSQL runtime requires explicit development or test environment');
