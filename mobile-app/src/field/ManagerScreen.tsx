@@ -16,7 +16,7 @@ export function ManagerScreen(){
   const discrepancy=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.discrepancies(day,signal),[day]));
   const counts=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.counts(day,signal),[day]));
   if(user?.role==='STAFF')return <Page title="Không có quyền"><Warning>Chức năng chỉ dành cho quản lý khu và quản trị.</Warning></Page>;
-  return <Page title="Điều hành khu vực" lead="Số liệu trực tiếp từ phạm vi máy chủ cho phép; không dùng bảng cũ khi mất mạng.">
+  return <Page compact title="Điều hành khu vực" lead="Số liệu trực tiếp từ phạm vi máy chủ cho phép; không dùng bảng cũ khi mất mạng.">
     <Panel><FieldInput label="Ngày kinh doanh (YYYY-MM-DD)" value={date} onChangeText={setDate}/>
       <Action label="Xem tình hình ngày" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date)} onPress={()=>setDay(date)}/>
     </Panel>
@@ -66,7 +66,7 @@ export function PlanScreen({id}: {id:string}) {
   const mutation=useSafeMutation();
   const data=plan.value;
   const canReview=user?.role==='ADMIN'&&data?.status==='SUBMITTED'&&data.createdById!==user.id;
-  return <Page title="Chi tiết kế hoạch" lead="Đối chiếu quầy, SKU và số lượng trước khi duyệt đề xuất.">
+  return <Page compact title="Chi tiết kế hoạch" lead="Đối chiếu quầy, SKU và số lượng trước khi duyệt đề xuất.">
     {data?<>
       <Panel><Header>{data.area?.name??'Khu vực'} · {data.warehouse?.name??'Kho'}</Header><Status>{data.status}</Status>
         <Copy>{data.lines.length} dòng nguyên liệu</Copy>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -17,6 +17,26 @@ export const theme = {
   border: palette.border, white: palette.surface,
   danger: palette.danger, amber: palette.warningInk, gold: palette.warningSurface,
 };
+/** Compact density is opt-in: it applies only to screens rendered with <Page compact />. */
+const CompactFieldContext = createContext(false);
+const useCompactField = () => useContext(CompactFieldContext);
+
+export const compactUx = StyleSheet.create({
+  content: { gap: 11, paddingTop: 14, paddingBottom: 64 },
+  title: { fontSize: 23, lineHeight: 30 },
+  sub: { fontSize: 13, lineHeight: 19 },
+  label: { fontSize: 16, lineHeight: 22 },
+  text: { fontSize: 14, lineHeight: 21 },
+  small: { fontSize: 12, lineHeight: 18 },
+  card: { borderRadius: 14, padding: 13, gap: 8 },
+  action: { minHeight: 44, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 8 },
+  actionText: { fontSize: 14, lineHeight: 20 },
+  input: { minHeight: 44, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
+  warning: { borderRadius: 11, padding: 12, gap: 4 },
+  badge: { borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 },
+  gap: { gap: 8 },
+});
+
 export const ux = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.bg },
   content: { gap: 16, paddingHorizontal: metrics.contentPadding, paddingTop: 22,
@@ -42,37 +62,60 @@ export const ux = StyleSheet.create({
   gap: { gap: 12 },
   row: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
 });
-export function Page({title,lead,children}: {title:string;lead?:string;children:ReactNode}) {
-  return <SafeAreaView edges={['left','right','bottom']} style={ux.screen}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ux.content}>
-      <Text allowFontScaling accessibilityRole="header" style={ux.title}>{title}</Text>
-      {lead ? <Text allowFontScaling style={ux.sub}>{lead}</Text> : null}
-      {children}
-    </ScrollView>
-  </SafeAreaView>;
+export function Page({title,lead,children,compact=false}: {title:string;lead?:string;children:ReactNode;compact?:boolean}) {
+  return <CompactFieldContext.Provider value={compact}>
+    <SafeAreaView edges={['left','right','bottom']} style={ux.screen}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[ux.content,compact&&compactUx.content]}>
+        <Text allowFontScaling accessibilityRole="header" style={[ux.title,compact&&compactUx.title]}>{title}</Text>
+        {lead ? <Text allowFontScaling style={[ux.sub,compact&&compactUx.sub]}>{lead}</Text> : null}
+        {children}
+      </ScrollView>
+    </SafeAreaView>
+  </CompactFieldContext.Provider>;
 }
-export function Panel({children}: {children:ReactNode}) {return <View style={ux.card}>{children}</View>;}
-export function Copy({children,small=false}: {children:ReactNode;small?:boolean}) {return <Text allowFontScaling style={small?ux.small:ux.text}>{children}</Text>;}
-export function Header({children}: {children:ReactNode}) {return <Text accessibilityRole="header" allowFontScaling style={ux.label}>{children}</Text>;}
+export function Panel({children}: {children:ReactNode}) {
+  const compact=useCompactField();
+  return <View style={[ux.card,compact&&compactUx.card]}>{children}</View>;
+}
+export function Copy({children,small=false}: {children:ReactNode;small?:boolean}) {
+  const compact=useCompactField();
+  return <Text allowFontScaling style={[small?ux.small:ux.text,compact&&(small?compactUx.small:compactUx.text)]}>{children}</Text>;
+}
+export function Header({children}: {children:ReactNode}) {
+  const compact=useCompactField();
+  return <Text accessibilityRole="header" allowFontScaling style={[ux.label,compact&&compactUx.label]}>{children}</Text>;
+}
 export function Action({label,onPress,secondary=false,disabled=false,testID}: {label:string;onPress:()=>void;secondary?:boolean;disabled?:boolean;testID?:string}) {
+  const compact=useCompactField();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} testID={testID}
-    disabled={disabled} onPress={onPress} style={({pressed})=>[ux.action,secondary&&ux.secondary,(pressed||disabled)&&ux.disabled]}>
-      <Text allowFontScaling style={[ux.actionText,secondary&&ux.secondaryText]}>{label}</Text>
+    disabled={disabled} onPress={onPress} style={({pressed})=>[ux.action,compact&&compactUx.action,secondary&&ux.secondary,(pressed||disabled)&&ux.disabled]}>
+      <Text allowFontScaling style={[ux.actionText,compact&&compactUx.actionText,secondary&&ux.secondaryText]}>{label}</Text>
     </Pressable>;
 }
 export function FieldInput({label,value,onChangeText,keyboardType='default',placeholder,multiline=false}: {
   label:string;value:string;onChangeText:(value:string)=>void;keyboardType?:KeyboardTypeOptions;placeholder?:string;multiline?:boolean;
-}) {return <View style={ux.gap}>
-  <Text allowFontScaling style={ux.label}>{label}</Text>
-  <TextInput allowFontScaling accessibilityLabel={label} value={value} onChangeText={onChangeText}
-    keyboardType={keyboardType} multiline={multiline} placeholder={placeholder} placeholderTextColor="#526759"
-    autoCorrect={false} selectionColor={theme.green} style={[ux.input,multiline&&{minHeight:100,textAlignVertical:'top'}]} />
-</View>;}
-export function Warning({children}: {children:ReactNode}) { return <View style={ux.warning}><Copy>{children}</Copy></View>; }
-export function StateNotice({error}: {error:unknown}) { return <View style={ux.warning}>
-  <Copy>{error instanceof Error ? error.message : 'Không thể tải dữ liệu. Vui lòng thử tải lại.'}</Copy>
-</View>; }
+}) {
+  const compact=useCompactField();
+  return <View style={[ux.gap,compact&&compactUx.gap]}>
+    <Text allowFontScaling style={[ux.label,compact&&compactUx.label]}>{label}</Text>
+    <TextInput allowFontScaling accessibilityLabel={label} value={value} onChangeText={onChangeText}
+      keyboardType={keyboardType} multiline={multiline} placeholder={placeholder} placeholderTextColor="#526759"
+      autoCorrect={false} selectionColor={theme.green}
+      style={[ux.input,compact&&compactUx.input,multiline&&{minHeight:100,textAlignVertical:'top'}]} />
+  </View>;
+}
+export function Warning({children}: {children:ReactNode}) {
+  const compact=useCompactField();
+  return <View style={[ux.warning,compact&&compactUx.warning]}><Copy>{children}</Copy></View>;
+}
+export function StateNotice({error}: {error:unknown}) {
+  const compact=useCompactField();
+  return <View style={[ux.warning,compact&&compactUx.warning]}>
+    <Copy>{error instanceof Error ? error.message : 'Không thể tải dữ liệu. Vui lòng thử tải lại.'}</Copy>
+  </View>;
+}
 export function Status({children}: {children:ReactNode}) {
+  const compact=useCompactField();
   const presentation = typeof children === 'string' ? fieldStatusPresentation(children) : null;
   const tone = presentation?.tone ?? 'neutral';
   const backgroundColor = tone === 'success' ? palette.successSurface
@@ -81,8 +124,8 @@ export function Status({children}: {children:ReactNode}) {
     : tone === 'info' ? palette.primarySoft : palette.beigeLight;
   const color = tone === 'success' ? palette.success : tone === 'danger' ? palette.danger
     : tone === 'warning' ? palette.warningInk : palette.primary;
-  return <View style={[ux.badge, {backgroundColor}]}>
-    <Text allowFontScaling style={{color, fontSize: 14, fontWeight: '700', lineHeight: 21}}>
+  return <View style={[ux.badge, compact&&compactUx.badge, {backgroundColor}]}>
+    <Text allowFontScaling style={[{color, fontSize: 14, fontWeight: '700', lineHeight: 21}, compact&&{fontSize: 12, lineHeight: 18}]}>
       {presentation?.label ?? children}
     </Text>
   </View>;
@@ -133,7 +176,8 @@ export function useFieldRead<T>(fetcher:(signal:AbortSignal)=>Promise<T>) {
   return {value,error,loading,refresh,clear:()=>setValue(null)};
 }
 export function LoadControl({loading,onRefresh,error}: {loading:boolean;onRefresh:()=>void;error:unknown}) {
-  return <View style={ux.gap}>
+  const compact=useCompactField();
+  return <View style={[ux.gap,compact&&compactUx.gap]}>
     {loading?<ActivityIndicator size="large" color={theme.green} accessibilityLabel="Đang tải dữ liệu" />:null}
     {error?<StateNotice error={error}/>:null}
     <Action label={loading?'Đang tải...':'Tải lại thông tin'} disabled={loading} secondary onPress={onRefresh}/>

@@ -1,9 +1,25 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BrandActionTile } from './BrandActionTile';
 import { BrandBadge } from './BrandBadge';
 import { BrandCard } from './BrandCard';
 import { controls, palette, radii, spacing, typography, type SemanticTone } from './theme';
+
+const GRID_GAP = 10;
+const MIN_CELL_WIDTH = 98;
+const MAX_COLUMNS = 3;
+
+function calculateColumns(width: number): number {
+  if (width <= 0) return MAX_COLUMNS;
+  return Math.min(MAX_COLUMNS, Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CELL_WIDTH + GRID_GAP))));
+}
+
+function splitIntoRows<T>(items: readonly T[], columns: number): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += columns) {
+    rows.push(items.slice(index, index + columns));
+  }
+  return rows;
+}
 
 export interface DashboardAction {
   id: string;
@@ -67,10 +83,8 @@ export function BrandDashboard({
 }: BrandDashboardProps) {
   const [actionWidth, setActionWidth] = useState(0);
   const [recommendWidth, setRecommendWidth] = useState(0);
-  const actionsCols = actionWidth > 0 && actionWidth < 268 ? 1 : 2;
-  const recCols = recommendWidth > 0 && recommendWidth < 268 ? 1 : 2;
-  const actionCell = actionWidth > 0 ? (actionWidth - spacing.sm * (actionsCols - 1)) / actionsCols : undefined;
-  const recCell = recommendWidth > 0 ? (recommendWidth - spacing.sm * (recCols - 1)) / recCols : undefined;
+  const actionsCols = calculateColumns(actionWidth);
+  const recCols = calculateColumns(recommendWidth);
 
   return (
     <ScrollView
@@ -130,23 +144,39 @@ export function BrandDashboard({
         </View>
         {actions.length ? (
           <View style={styles.grid} onLayout={event => {
-            const w = Math.round(event.nativeEvent.layout.width);
-            setActionWidth(previous => previous === w ? previous : w);
+            const width = Math.round(event.nativeEvent.layout.width);
+            setActionWidth(previous => previous === width ? previous : width);
           }}>
-            {actions.map((action, index) => (
-              <View key={action.id} style={[styles.gridSlot, {
-                width: actionCell ?? '48%',
-                marginLeft: actionsCols === 2 && actions.length % 2 === 1 && index === actions.length - 1 && actionCell
-                  ? (actionWidth - actionCell) / 2 : 0,
-              }]}>
-                <BrandActionTile
-                  testID={`doclap-action-${action.id}`}
-                  label={action.title}
-                  icon={action.icon}
-                  note={action.description}
-                  disabled={action.disabled}
-                  onPress={() => onActionPress(action)}
-                />
+            {splitIntoRows(actions, actionsCols).map((row, rowIndex) => (
+              <View key={`home-work-row-${rowIndex}`} style={styles.gridRow}>
+                {row.map((action) => (
+                  <View key={action.id} style={styles.gridColumn}>
+                    <Pressable
+                      testID={`doclap-action-${action.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={action.title}
+                      accessibilityHint={action.description}
+                      accessibilityState={{ disabled: Boolean(action.disabled) }}
+                      disabled={action.disabled}
+                      onPress={() => onActionPress(action)}
+                      style={({ pressed }) => [styles.workTile, pressed && styles.pressed, action.disabled && styles.inactive]}
+                    >
+                      <View style={styles.tileTop}>
+                        <View style={styles.tileIcon}>{action.icon}</View>
+                        <Text style={styles.tileChevron} accessibilityElementsHidden>›</Text>
+                      </View>
+                      <View style={styles.tileTitleArea}>
+                        <Text allowFontScaling numberOfLines={2} style={styles.tileTitle}>{action.title}</Text>
+                      </View>
+                      {action.description ? (
+                        <Text allowFontScaling numberOfLines={3} style={styles.tileDescription}>{action.description}</Text>
+                      ) : null}
+                    </Pressable>
+                  </View>
+                ))}
+                {Array.from({ length: actionsCols - row.length }, (_, emptyIndex) => (
+                  <View key={`home-work-empty-${emptyIndex}`} style={styles.gridColumn} />
+                ))}
               </View>
             ))}
           </View>
@@ -159,29 +189,35 @@ export function BrandDashboard({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Đề Xuất</Text>
           <View style={styles.grid} onLayout={event => {
-            const w = Math.round(event.nativeEvent.layout.width);
-            setRecommendWidth(previous => previous === w ? previous : w);
+            const width = Math.round(event.nativeEvent.layout.width);
+            setRecommendWidth(previous => previous === width ? previous : width);
           }}>
-          {recommendations.map((action, index) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={action.title}
-              disabled={action.disabled}
-              onPress={() => onActionPress(action)}
-              key={action.id}
-              style={({ pressed }) => [styles.recommendation, {
-                width: recCell ?? '48%',
-                marginLeft: recCols === 2 && recommendations.length % 2 === 1 && index === recommendations.length - 1 && recCell
-                  ? (recommendWidth - recCell) / 2 : 0,
-              }, pressed && styles.pressed, action.disabled && styles.inactive]}
-            >
-              <View style={styles.recommendationIcon}>{action.icon}</View>
-              <View style={styles.recommendationText}>
-                <Text style={styles.recommendationTitle}>{action.title}</Text>
-                {action.description ? <Text style={styles.description}>{action.description}</Text> : null}
+            {splitIntoRows(recommendations, recCols).map((row, rowIndex) => (
+              <View key={`home-suggest-row-${rowIndex}`} style={styles.gridRow}>
+                {row.map((action) => (
+                  <View key={action.id} style={styles.gridColumn}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={action.title}
+                      accessibilityHint={action.description}
+                      accessibilityState={{ disabled: Boolean(action.disabled) }}
+                      disabled={action.disabled}
+                      onPress={() => onActionPress(action)}
+                      style={({ pressed }) => [styles.suggestionTile, pressed && styles.pressed, action.disabled && styles.inactive]}
+                    >
+                      <View style={styles.suggestionIcon}>{action.icon}</View>
+                      <Text allowFontScaling numberOfLines={2} style={styles.suggestionTitle}>{action.title}</Text>
+                      {action.description ? (
+                        <Text allowFontScaling numberOfLines={3} style={styles.suggestionDescription}>{action.description}</Text>
+                      ) : null}
+                    </Pressable>
+                  </View>
+                ))}
+                {Array.from({ length: recCols - row.length }, (_, emptyIndex) => (
+                  <View key={`home-suggest-empty-${emptyIndex}`} style={styles.gridColumn} />
+                ))}
               </View>
-            </Pressable>
-          ))}
+            ))}
           </View>
         </View>
       ) : null}
@@ -210,17 +246,32 @@ const styles = StyleSheet.create({
   viewAllLabel: { color: palette.burgundy, fontSize: typography.label, fontWeight: '800' },
   sectionTitle: { fontSize: typography.section, fontWeight: '800', color: palette.burgundy },
   sectionSubtitle: { fontSize: typography.label, color: palette.textSecondary, marginTop: -spacing.xs },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  gridSlot: { minWidth: 0 },
+  grid: { width: '100%', rowGap: 12 },
+  gridRow: { width: '100%', flexDirection: 'row', columnGap: GRID_GAP, alignItems: 'stretch' },
+  gridColumn: { flex: 1, minWidth: 0 },
+  workTile: {
+    width: '100%', minHeight: 142, paddingHorizontal: 6, paddingTop: 9, paddingBottom: 9,
+    borderWidth: 1, borderColor: palette.border, borderRadius: 15,
+    backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'flex-start',
+  },
+  tileTop: { width: '100%', height: 44, alignItems: 'center', justifyContent: 'center' },
+  tileIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: palette.coffeeCream, alignItems: 'center', justifyContent: 'center' },
+  tileChevron: { position: 'absolute', right: 0, top: 8, color: palette.burgundy, fontSize: 15, fontWeight: '800' },
+  tileTitleArea: { width: '100%', height: 32, marginTop: 5, alignItems: 'center', justifyContent: 'flex-end' },
+  tileTitle: { width: '100%', fontSize: 12, lineHeight: 15, color: palette.text, fontWeight: '800', textAlign: 'center' },
+  tileDescription: { width: '100%', marginTop: 2, fontSize: 10, lineHeight: 13, color: palette.textSecondary, textAlign: 'center' },
   notice: { gap: spacing.sm },
   noticeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
   noticeTitle: { color: palette.text, fontSize: typography.body, fontWeight: '700', flexShrink: 1 },
   description: { fontSize: 12, color: palette.textSecondary, lineHeight: 17 },
-  recommendation: { minHeight: 110, minWidth: 0, padding: spacing.sm, borderRadius: radii.card, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.coffeeCream, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.xs },
-  recommendationIcon: { width: 38, height: 38, borderRadius: radii.md, backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'center' },
-  recommendationText: { gap: 3, flexShrink: 1 },
-  recommendationTitle: { color: palette.text, fontWeight: '800', fontSize: 13, lineHeight: 18 },
-  chevron: { fontSize: 28, color: palette.burgundy },
+  suggestionTile: {
+    width: '100%', minHeight: 138, paddingHorizontal: 5, paddingTop: 10, paddingBottom: 10,
+    borderWidth: 1, borderColor: palette.border, borderRadius: 15,
+    backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'flex-start',
+  },
+  suggestionIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: palette.coffeeCream, alignItems: 'center', justifyContent: 'center' },
+  suggestionTitle: { width: '100%', marginTop: 5, fontSize: 12, lineHeight: 16, color: palette.burgundy, fontWeight: '800', textAlign: 'center' },
+  suggestionDescription: { width: '100%', marginTop: 2, fontSize: 10, lineHeight: 13, color: palette.textSecondary, textAlign: 'center' },
   pressed: { opacity: 0.74 },
   inactive: { opacity: 0.5 },
   footerNote: { color: palette.textSecondary, fontSize: typography.caption, lineHeight: 19 },
