@@ -99,6 +99,10 @@ export const fieldApi = {
     items<Availability>(await call<unknown>(`/scheduling/availability${qs({from,to,areaId})}`, 'GET', undefined, signal)),
   setAvailability: async (businessDate: string, shift: WorkShift, available: boolean) =>
     data<Availability>(await call<unknown>('/scheduling/availability','POST',{businessDate,shift,available})),
+  registrationWindow: async (signal?: AbortSignal) =>
+    data<{open:boolean;weekStart:string;weekEnd:string}>(await call<unknown>('/scheduling/registration-window','GET',undefined,signal)),
+  setWeeklyAvailability: async (weekStart:string, slots:{businessDate:string;shift:WorkShift}[]) =>
+    data<{weekStart:string;count:number}>(await call<unknown>('/scheduling/availability/week','POST',{weekStart,slots})),
   branches: async (businessDate: string, shift?: WorkShift, signal?: AbortSignal) =>
     items<NamedPlace>(await call<unknown>(`/operational-branches${qs({businessDate,shift})}`,'GET',undefined,signal)),
   trips: async (date: string, signal?: AbortSignal) =>

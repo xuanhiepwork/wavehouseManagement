@@ -3,15 +3,15 @@ export type CatalogErrorCode =
   | 'HTTP_ERROR' | 'NETWORK' | 'MALFORMED_RESPONSE' | 'TIMEOUT'
 
 const messages: Record<CatalogErrorCode, string> = {
-  CONFIGURATION: 'Set VITE_API_BASE_URL to an explicit loopback HTTP(S) URL (origin or /api).',
-  BAD_REQUEST: 'The catalog request is invalid.',
-  NOT_FOUND: 'The requested catalog record was not found.',
-  CONFLICT: 'The catalog request conflicts with the current data.',
-  SERVER_ERROR: 'The catalog service encountered an error.',
-  HTTP_ERROR: 'The catalog request failed.',
-  NETWORK: 'The catalog service could not be reached.',
-  MALFORMED_RESPONSE: 'The catalog service returned an invalid response.',
-  TIMEOUT: 'The catalog request timed out. Its outcome may be unknown.',
+  CONFIGURATION: "Cấu hình VITE_API_BASE_URL bằng địa chỉ HTTP(S) cục bộ hợp lệ (tên miền hoặc /api).",
+  BAD_REQUEST: "Yêu cầu danh mục không hợp lệ.",
+  NOT_FOUND: "Không tìm thấy bản ghi danh mục.",
+  CONFLICT: "Yêu cầu danh mục xung đột với dữ liệu hiện tại.",
+  SERVER_ERROR: "Dịch vụ danh mục gặp lỗi.",
+  HTTP_ERROR: "Yêu cầu danh mục thất bại.",
+  NETWORK: "Không thể kết nối dịch vụ danh mục.",
+  MALFORMED_RESPONSE: "Dịch vụ danh mục trả phản hồi không hợp lệ.",
+  TIMEOUT: "Yêu cầu danh mục hết thời gian. Kết quả có thể chưa xác định.",
 }
 
 /** Contains no server body, request payload, URL, or original exception/cause. */

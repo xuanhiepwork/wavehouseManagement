@@ -39,7 +39,9 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
     const [shift, setShift] = useState<Shift>('MORNING');
     const [employeeId, setEmployeeId] = useState('');
     const [branchId, setBranchId] = useState('');
-    const [available, setAvailable] = useState(true);
+    const [registration, setRegistration] = useState<{ open: boolean; weekStart: string; weekEnd: string } | null>(null);
+    const [weeklySlots, setWeeklySlots] = useState<string[]>([]);
+    const [weeklyLoaded, setWeeklyLoaded] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
@@ -76,13 +78,30 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
         return () => { active = false; };
     }, [session, areaId, week, revision, manager]);
 
+    useEffect(() => {
+        if (manager) return;
+        let active = true;
+        setWeeklyLoaded(false);
+        void (async () => {
+            try {
+                const { data } = await apiRequest<{ data: { open: boolean; weekStart: string; weekEnd: string } }>(session, '/scheduling/registration-window');
+                const { items } = await apiRequest<{ items: Availability[] }>(session, `/scheduling/availability?${new URLSearchParams({ from: data.weekStart, to: data.weekEnd })}`);
+                if (!active) return;
+                setRegistration(data);
+                setWeeklySlots(items.filter(item => item.available).map(item => `${asDay(item.businessDate)}:${item.shift}`));
+                setWeeklyLoaded(true);
+            } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : 'Không tải được đợt đăng ký.'); }
+        })();
+        return () => { active = false; };
+    }, [session, manager, revision]);
+
     async function sendAvailability(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault(); if (busy) return;
+        event.preventDefault(); if (busy || !registration?.open || weeklySlots.length < 4 || !weeklyLoaded) return;
         setBusy(true); setError(''); setMessage('');
         try {
-            await apiRequest(session, '/scheduling/availability', { method: 'POST', body: { businessDate: day, shift, available } });
-            setMessage('Đã ghi nhận thời gian có thể làm việc.'); setWeek(monday(new Date(`${day}T12:00:00`))); refresh();
-        } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể lưu thời gian rảnh.'); }
+            await apiRequest(session, '/scheduling/availability/week', { method: 'POST', body: { weekStart: registration.weekStart, slots: weeklySlots.map(slot => ({ businessDate: slot.slice(0, 10), shift: slot.slice(11) })) } });
+            setMessage('Đã ghi nhận đăng ký lịch rảnh tuần tiếp theo.'); setWeek(registration.weekStart); refresh();
+        } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể lưu lịch rảnh.'); }
         finally { setBusy(false); }
     }
     async function assign(event: FormEvent<HTMLFormElement>) {
@@ -109,6 +128,8 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
     }
 
     const validEmployees = employees.filter(item => item.role === 'STAFF' && item.workKind === 'SALES');
+    const dayInViewedWeek = day >= week && day <= offsetDay(week, 6);
+    const occupied = assignments.filter(item => item.branchId === branchId && asDay(item.businessDate) === day && item.shift === shift && item.status === 'SCHEDULED').length;
     const availableShifts = availability.filter(item => item.available);
     return <section className="wh-scheduling">
         <div className="wh-heading">
@@ -118,7 +139,7 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
         <p className="wh-intro">Nhân viên bán hàng thuộc khu vực; quầy làm việc được quản lý phân công theo từng ca. Lịch không tự thay đổi quyền báo cáo cũ.</p>
         {error && <p className="wh-schedule-error" role="alert">{error} Nếu không rõ kết quả thao tác, tải lại lịch trước khi gửi lần nữa.</p>}
         {message && <p className="wh-schedule-success" role="status">{message}</p>}
-        {!areas.length && <p className="wh-schedule-warning">Chưa có khu vực được phân công. ADMIN cần tạo khu vực, gán quầy và nhân viên trước khi lập lịch.</p>}
+        {!areas.length && <p className="wh-schedule-warning">Chưa có khu vực được phân công. Quản trị viên cần tạo khu vực, gán quầy và nhân viên trước khi lập lịch.</p>}
         <div className="wh-schedule-panel wh-schedule-toolbar">
             <label> Khu vực
                 <select value={areaId} onChange={event => setAreaId(event.target.value)} disabled={!areas.length || busy}>
@@ -132,15 +153,15 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
             </div>
         </div>
         {areaId && <div className="wh-schedule-grid">
-            <form className="wh-schedule-panel" onSubmit={manager ? assign : sendAvailability}>
-                <h3>{manager ? 'Phân công ca làm việc' : 'Đăng ký thời gian có thể làm'}</h3>
+            {manager ? <form className="wh-schedule-panel" onSubmit={assign}>
+                <h3>Phân công ca làm việc</h3>
                 <label>Ngày làm việc<input type="date" required value={day} onChange={event => setDay(event.target.value)} /></label>
                 <label>Ca
                     <select value={shift} onChange={event => setShift(event.target.value as Shift)}>
                         {SHIFTS.map(value => <option key={value} value={value}>{SHIFT_NAMES[value]}</option>)}
                     </select>
                 </label>
-                {manager ? <>
+                <>
                     <label>Nhân viên bán hàng
                         <select value={employeeId} required onChange={event => setEmployeeId(event.target.value)}>
                             <option value="">Chọn nhân viên</option>
@@ -153,16 +174,22 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
                             {branches.filter(x => x.isActive).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                     </label>
-                    <p className="wh-schedule-hint">Nhân viên phải đăng ký rảnh ở ca này. Backend sẽ từ chối trùng ca hoặc phân công khác khu vực.</p>
-                </> : <label>Khả năng làm việc
-                    <select value={available ? 'yes' : 'no'} onChange={event => setAvailable(event.target.value === 'yes')}>
-                        <option value="yes">Có thể làm</option><option value="no">Không thể làm</option>
-                    </select>
-                </label>}
-                <button type="submit" className="wh-primary" disabled={busy || (manager && (!employeeId || !branchId))}>
-                    {busy ? 'Đang lưu…' : manager ? 'Phân công nhân viên' : 'Lưu thời gian rảnh'}
-                </button>
-            </form>
+                    <p className="wh-schedule-hint">Nhân viên phải đăng ký rảnh ở ca này. Mỗi quầy tối đa 3 người. Backend kiểm tra giới hạn và trùng ca.</p>
+                    <p>{dayInViewedWeek ? `Đã phân công: ${occupied}/3 người` : "Ngày đã chọn không nằm trong tuần đang xem; máy chủ sẽ kiểm tra giới hạn."}</p>
+                </>
+                <button type="submit" className="wh-primary" disabled={busy || !employeeId || !branchId || (dayInViewedWeek && occupied >= 3)}>{busy ? 'Đang lưu…' : 'Phân công nhân viên'}</button>
+            </form> : <form className="wh-schedule-panel" onSubmit={sendAvailability}>
+                <h3>Đăng ký lịch rảnh tuần tiếp theo</h3>
+                {registration && <p>{registration.weekStart} – {registration.weekEnd}</p>}
+                <p className="wh-schedule-hint">Đăng ký thứ 5, tối thiểu 4 buổi. Đây là lịch rảnh, chưa phải phân công chính thức.</p>
+                {registration && !registration.open && <p className="wh-schedule-warning">Hiện chưa mở đăng ký.</p>}
+                {registration && <div className="wh-week-slots">{Array.from({ length: 7 }, (_, index) => offsetDay(registration.weekStart, index)).map(date => <fieldset key={date}><legend>{date}</legend>{SHIFTS.map(value => {
+                    const key = `${date}:${value}`;
+                    return <label key={key}><input type="checkbox" checked={weeklySlots.includes(key)} disabled={!registration.open || !weeklyLoaded || busy} onChange={event => setWeeklySlots(previous => event.target.checked ? [...previous, key] : previous.filter(item => item !== key))}/>{SHIFT_NAMES[value]}</label>;
+                })}</fieldset>)}</div>}
+                <p>Đã chọn {weeklySlots.length}/4 buổi tối thiểu</p>
+                <button type="submit" className="wh-primary" disabled={busy || !registration?.open || !weeklyLoaded || weeklySlots.length < 4}>{busy ? 'Đang lưu…' : 'Gửi đăng ký tuần'}</button>
+            </form>}
             <section className="wh-schedule-panel">
                 <h3>Đăng ký rảnh trong tuần</h3>
                 {!availableShifts.length ? <p className="wh-schedule-hint">Chưa có dữ liệu đăng ký trong tuần.</p> :

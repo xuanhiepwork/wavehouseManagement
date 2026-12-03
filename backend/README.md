@@ -528,3 +528,10 @@ theo quy trình được cho phép rồi kiểm tra biên dịch, DTO, auth/role
 phân trang, active/inactive metadata, decimal/piece, POST/hủy, concurrent writes,
 timeout/mất phản hồi, khôi phục bộ phiếu, refresh session, unsaved state, keyboard/UI
 desktop và toàn bộ hồi quy W7.2/W7.3/W7.4. Không có kiểm tra nào được tuyên bố đã pass.
+
+
+--- 
+# TIẾN HÀNH DEPLOY VERCEL
+```
+npx vercel@latest deploy --logs
+```

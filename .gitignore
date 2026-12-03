@@ -71,3 +71,6 @@ Thumbs.db
 /WaveHouse_UI_Backups/
 /mobile-app/.env.local.before-local-qa
 /TaiKhoan.md
+
+.vercel
+.env*

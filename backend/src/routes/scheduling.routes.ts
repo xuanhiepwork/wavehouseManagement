@@ -1,5 +1,6 @@
 import { Router, type Response } from 'express';
 import type { Prisma, PrismaClient, WorkShift } from '../generated/prisma/client';
+import { addDays, MAX_COUNTER_STAFF, registrationWeek, validateWeeklySlots } from '../services/weekly-schedule-policy';
 import { UUID_RE, onlyKeys, prismaErrorCode, readBody } from '../utils/admin-api';
 
 type Role = 'ADMIN' | 'BRANCH_MANAGER' | 'STAFF';
@@ -21,13 +22,13 @@ function dateSpan(from: unknown, to: unknown): { from: Date; to: Date } | null {
 }
 function handleError(res: Response, error: unknown) {
     const code = prismaErrorCode(error);
-    if (code === 'P2002' || code === 'P2003') return void res.status(409).json({ error: 'Ca làm việc hoặc dữ liệu phân công đã tồn tại.' });
+    if (code === 'P2002' || code === 'P2003' || code === 'P2034') return void res.status(409).json({ error: 'Ca làm việc hoặc dữ liệu phân công đã tồn tại.' });
     res.status(503).json({ error: 'Không thể xử lý lịch làm việc.' });
 }
 async function actorOf(prisma: PrismaClient, res: Response) {
     const id = actorId(res);
     if (!id) return null;
-    return prisma.user.findUnique({ where: { id }, select: { id: true, role: true, areaId: true, workKind: true, isActive: true } });
+    return prisma.user.findUnique({ where: { id }, select: { id: true, role: true, areaId: true, branchId: true, workKind: true, isActive: true } });
 }
 const assignmentSelect = {
     id: true, businessDate: true, shift: true, status: true, version: true, branchId: true, userId: true,
@@ -38,32 +39,45 @@ const assignmentSelect = {
 export function createSchedulingRouter(prisma: PrismaClient) {
     const router = Router();
 
-    // Staff availability is always written by the authenticated employee, never on someone else's behalf.
-    router.post('/availability', async (req, res) => {
+    // The old single-slot write cannot enforce a four-slot weekly minimum.
+    router.post('/availability', (_req, res) => {
+        res.status(409).json({ error: 'Hãy cập nhật ứng dụng và gửi đăng ký lịch theo tuần.' });
+    });
+
+    router.get('/registration-window', (_req, res) => {
+        res.json({ data: registrationWeek() });
+    });
+
+    // Replace the next week's availability atomically; preserve assigned slots.
+    router.post('/availability/week', async (req, res) => {
         const body = readBody(req.body);
-        const date = body && businessDate(body.businessDate);
-        if (!body || !onlyKeys(body, ['businessDate', 'shift', 'available']) || !date ||
-            !validShift(body.shift) || typeof body.available !== 'boolean') {
-            return void res.status(400).json({ error: 'Ngày, ca hoặc trạng thái đăng ký không hợp lệ.' });
-        }
+        const slots = body && onlyKeys(body, ['weekStart', 'slots']) ? validateWeeklySlots(body.weekStart, body.slots) : null;
+        if (!body || !slots) return void res.status(400).json({ error: 'Chỉ đăng ký vào thứ 5 cho tuần tiếp theo, tối thiểu 4 buổi khác nhau.' });
+        const from = businessDate(body.weekStart)!;
+        const to = addDays(from, 6);
         try {
             const actor = await actorOf(prisma, res);
             if (!actor?.isActive || actor.role !== 'STAFF' || actor.workKind !== 'SALES' || !actor.areaId) {
-                return void res.status(403).json({ error: 'Chỉ nhân viên bán hàng đã được gán khu vực mới có thể đăng ký lịch rảnh.' });
+                return void res.status(403).json({ error: 'Chỉ nhân viên bán hàng đã được gán khu vực được đăng ký tại đây.' });
             }
-            if (!body.available) {
-                const scheduled = await prisma.shiftAssignment.findUnique({ where: { userId_businessDate_shift: {
-                    userId: actor.id, businessDate: date, shift: body.shift as WorkShift } } });
-                if (scheduled?.status === 'SCHEDULED') {
-                    return void res.status(409).json({ error: 'Ca này đã được phân công. Hãy liên hệ quản lý để đổi hoặc hủy lịch.' });
+            const result = await prisma.$transaction(async tx => {
+                const current = await tx.user.findUnique({ where: { id: actor.id }, select: { role: true, areaId: true, workKind: true, isActive: true } });
+                if (!current?.isActive || current.role !== 'STAFF' || current.workKind !== 'SALES' || current.areaId !== actor.areaId) return { forbidden: true };
+                // Recheck the window after obtaining the transaction, not only at request entry.
+                if (!validateWeeklySlots(body.weekStart, body.slots)) return { issue: 'Đã đóng thời gian đăng ký.' };
+                const assignments = await tx.shiftAssignment.findMany({ where: { userId: actor.id, businessDate: { gte: from, lte: to }, status: 'SCHEDULED' }, select: { businessDate: true, shift: true } });
+                const selected = new Set(slots.map(slot => `${slot.businessDate}:${slot.shift}`));
+                if (assignments.some(item => !selected.has(`${item.businessDate.toISOString().slice(0, 10)}:${item.shift}`))) return { issue: 'Không thể bỏ đăng ký ca đã được phân công.' };
+                await tx.staffAvailability.updateMany({ where: { userId: actor.id, businessDate: { gte: from, lte: to } }, data: { available: false } });
+                for (const slot of slots) {
+                    const date = businessDate(slot.businessDate)!;
+                    await tx.staffAvailability.upsert({ where: { userId_businessDate_shift: { userId: actor.id, businessDate: date, shift: slot.shift } }, create: { userId: actor.id, businessDate: date, shift: slot.shift, available: true }, update: { available: true } });
                 }
-            }
-            const data = await prisma.staffAvailability.upsert({
-                where: { userId_businessDate_shift: { userId: actor.id, businessDate: date, shift: body.shift as WorkShift } },
-                create: { userId: actor.id, businessDate: date, shift: body.shift as WorkShift, available: body.available },
-                update: { available: body.available },
-            });
-            res.json({ data });
+                return { data: { weekStart: body.weekStart, count: slots.length } };
+            }, { isolationLevel: 'Serializable' });
+            if ('forbidden' in result) return void res.status(403).json({ error: 'Phạm vi tài khoản đã thay đổi.' });
+            if ('issue' in result) return void res.status(409).json({ error: result.issue });
+            res.json(result);
         } catch (error) { handleError(res, error); }
     });
 
@@ -77,13 +91,13 @@ export function createSchedulingRouter(prisma: PrismaClient) {
             const actor = await actorOf(prisma, res);
             if (!actor?.isActive) return void res.status(403).json({ error: 'Tài khoản không hoạt động.' });
             const areaId = actor.role === 'ADMIN' ? req.query.areaId as string | undefined : actor.areaId;
-            if (actor.role !== 'STAFF' && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
+            if (actor.role === 'BRANCH_MANAGER' && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
             if (actor.role !== 'ADMIN' && req.query.areaId && req.query.areaId !== actor.areaId) {
                 return void res.status(403).json({ error: 'Ngoài khu vực được quản lý.' });
             }
             const where: Prisma.StaffAvailabilityWhereInput = {
                 businessDate: { gte: span.from, lte: span.to },
-                user: actor.role === 'STAFF' ? { id: actor.id } : { areaId: areaId! },
+                ...(actor.role === 'STAFF' ? { user: { id: actor.id } } : areaId ? { user: { areaId } } : {}),
             };
             const items = await prisma.staffAvailability.findMany({ where,
                 select: { id: true, userId: true, businessDate: true, shift: true, available: true,
@@ -105,9 +119,9 @@ export function createSchedulingRouter(prisma: PrismaClient) {
                 return void res.status(403).json({ error: 'Ngoài khu vực được quản lý.' });
             }
             const areaId = actor.role === 'ADMIN' ? req.query.areaId as string | undefined : actor.areaId;
-            if (actor.role !== 'STAFF' && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
+            if (actor.role === 'BRANCH_MANAGER' && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
             const where: Prisma.ShiftAssignmentWhereInput = { businessDate: { gte: span.from, lte: span.to },
-                ...(actor.role === 'STAFF' ? { userId: actor.id } : { branch: { areaId: areaId! } }) };
+                ...(actor.role === 'STAFF' ? (actor.workKind === 'SALES' && actor.areaId ? { branch: { areaId: actor.areaId }, status: 'SCHEDULED' } : actor.workKind === 'SALES' && actor.branchId ? { branchId: actor.branchId, status: 'SCHEDULED' } : { userId: actor.id }) : areaId ? { branch: { areaId } } : {}) };
             const items = await prisma.shiftAssignment.findMany({ where, select: assignmentSelect,
                 orderBy: [{ businessDate: 'asc' }, { shift: 'asc' }], take: 1000 });
             res.json({ items });
@@ -142,6 +156,8 @@ export function createSchedulingRouter(prisma: PrismaClient) {
                 const existing = await tx.shiftAssignment.findUnique({ where: { userId_businessDate_shift: {
                     userId: staff.id, businessDate: date, shift: body.shift as WorkShift } } });
                 if (existing) return { issue: 'Nhân viên đã có phân công trong ca. Dùng chức năng sửa lịch.' };
+                const occupied = await tx.shiftAssignment.count({ where: { branchId: branch.id, businessDate: date, shift: body.shift as WorkShift, status: 'SCHEDULED' } });
+                if (occupied >= MAX_COUNTER_STAFF) return { issue: 'Quầy đã đủ 3 nhân viên trong ca này.' };
                 const created = await tx.shiftAssignment.create({ data: {
                     userId: staff.id, branchId: branch.id, businessDate: date, shift: body.shift as WorkShift,
                     assignedById: actor.id,
@@ -170,7 +186,7 @@ export function createSchedulingRouter(prisma: PrismaClient) {
             if (!actor?.isActive || actor.role === 'STAFF') return void res.status(403).json({ error: 'Yêu cầu quyền quản lý.' });
             const result = await prisma.$transaction(async tx => {
                 const old = await tx.shiftAssignment.findUnique({ where: { id: req.params.id },
-                    include: { branch: { select: { areaId: true } }, user: { select: { areaId: true, isActive: true } } } });
+                    include: { branch: { select: { areaId: true } }, user: { select: { areaId: true, isActive: true, role: true, workKind: true } } } });
                 if (!old) return { status: 404, error: 'Không tìm thấy phân ca.' };
                 if (old.version !== body.expectedVersion) return { status: 409, error: 'Lịch đã thay đổi. Tải lại trước khi sửa.' };
                 if (actor.role !== 'ADMIN' && actor.areaId !== old.branch.areaId) return { status: 403, error: 'Ngoài khu vực được quản lý.' };
@@ -182,10 +198,12 @@ export function createSchedulingRouter(prisma: PrismaClient) {
                 }
                 const status = (body.status as 'SCHEDULED' | 'CANCELLED' | undefined) ?? old.status;
                 if (status === 'SCHEDULED') {
-                    if (!old.user.isActive) return { status: 409, error: 'Nhân viên không còn hoạt động.' };
+                    if (!old.user.isActive || old.user.role !== 'STAFF' || old.user.workKind !== 'SALES') return { status: 409, error: 'Nhân viên không còn thuộc nhóm bán hàng đang hoạt động.' };
                     const availability = await tx.staffAvailability.findUnique({ where: { userId_businessDate_shift: {
                         userId: old.userId, businessDate: old.businessDate, shift: old.shift } } });
                     if (!availability?.available) return { status: 409, error: 'Nhân viên không đăng ký rảnh tại ca này.' };
+                    const occupied = await tx.shiftAssignment.count({ where: { branchId: targetId, businessDate: old.businessDate, shift: old.shift, status: 'SCHEDULED', id: { not: old.id } } });
+                    if (occupied >= MAX_COUNTER_STAFF) return { status: 409, error: 'Quầy đã đủ 3 nhân viên trong ca này.' };
                 }
                 const changed = await tx.shiftAssignment.updateMany({ where: { id: old.id, version: old.version },
                     data: { branchId: targetId, status, version: { increment: 1 }, assignedById: actor.id } });

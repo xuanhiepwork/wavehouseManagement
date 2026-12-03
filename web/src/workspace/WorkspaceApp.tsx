@@ -26,6 +26,7 @@ import SessionRefresh from './SessionRefresh';
 import { useWorkspaceForms } from './useWorkspaceForms';
 import './WorkspaceApp.css';
 import GroupedSidebar from './GroupedSidebar';
+import './BrandV2.css';
 
 type Section =
     | 'overview'
@@ -44,6 +45,7 @@ type Section =
     | 'ai-forecast'
     | 'ai-evidence'
     | 'catalog'
+    | 'settings'
     | 'branches'
     | 'users'
     | 'scheduling'
@@ -65,6 +67,7 @@ const everyone: UserRole[] = ['ADMIN', 'BRANCH_MANAGER', 'STAFF'];
 const managers: UserRole[] = ['ADMIN', 'BRANCH_MANAGER'];
 
 const navigation: NavItem[] = [
+    { id: 'settings', label: 'Cài đặt', symbol: '⚙', roles: everyone, detail: 'Thông tin tài khoản và cấu hình' },
     { id: 'kitchen', label: 'Kho bếp trung tâm', symbol: '♨', roles: ['ADMIN', 'STAFF'], detail: 'Nhập kho, pha chế và ghi nhận mẻ tại kho trung tâm' },
     { id: 'scheduling', label: 'Lịch làm việc', symbol: '▦', roles: everyone, detail: 'Đăng ký lịch rảnh và phân ca linh hoạt theo khu vực' },
     { id: 'overview', label: 'Tổng quan', symbol: '▦', roles: everyone, detail: 'Các công việc cần thực hiện theo vai trò' },
@@ -94,7 +97,7 @@ const navigation: NavItem[] = [
 function roleName(role: UserRole, workKind?: string): string {
     if (role === 'ADMIN') return 'Quản trị hệ thống';
     if (role === 'BRANCH_MANAGER') return 'Quản lý khu vực';
-    return workKind === 'KITCHEN_DELIVERY' ? 'Nhân viên kho/giao hàng' : 'Nhân viên quầy';
+    return workKind === 'KITCHEN_DELIVERY' ? 'Nhân viên vận hành' : 'Nhân viên bán hàng';
 }
 
 function StartingPage({ role, onOpen }: { role: UserRole; onOpen: (section: Section) => void }) {
@@ -155,7 +158,7 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (session: AuthSessi
     return (
         <div className="wh-login-screen">
             <section className="wh-login-story">
-                <div className="wh-brand"><span className="wh-brand-mark">W</span><span>WAVEHOUSE <small>MANAGEMENT</small></span></div>
+                <div className="wh-brand"><span className="wh-brand-mark">W</span><span>ĐỘC LẬP <small>QUẢN LÝ VẬN HÀNH</small></span></div>
                 <div>
                     <p className="wh-eyebrow">QUẢN LÝ VẬN HÀNH CHUỖI CỬA HÀNG</p>
                     <h1>Mọi ca bán đều có số liệu rõ ràng.</h1>
@@ -194,6 +197,7 @@ export default function WorkspaceApp() {
     const [transferRequest, setTransferRequest] = useState(0);
     const [receivingRequest, setReceivingRequest] = useState(0);
     const forms = useWorkspaceForms();
+    const [catalogSection, setCatalogSection] = useState<'ingredients' | 'products' | 'recipes'>('ingredients');
     const logoutLock = useRef(false);
 
     useEffect(() => {
@@ -248,10 +252,13 @@ export default function WorkspaceApp() {
 
     return <div className="wh-root">
         <aside className="wh-sidebar">
-            <div className="wh-brand"><span className="wh-brand-mark">W</span><span>WAVEHOUSE <small>MANAGEMENT</small></span></div>
+            <div className="wh-brand"><span className="wh-brand-mark">W</span><span>ĐỘC LẬP <small>QUẢN LÝ VẬN HÀNH</small></span></div>
             <p className="wh-sidebar-label">ĐIỀU HÀNH</p>
             <GroupedSidebar
                 visibleItems={allowed}
+                catalogSection={catalogSection}
+                onCatalogSection={section => { if (navigate('catalog')) setCatalogSection(section); }}
+                navigationDisabled={forms.working || loggingOut}
                 isActive={item => selected.id === item.id}
                 renderLink={(item, className, isActive) => (
                     <button key={item.id} type="button" disabled={forms.working || loggingOut}
@@ -267,7 +274,7 @@ export default function WorkspaceApp() {
         </aside>
         <div className="wh-main">
             <header className="wh-topbar">
-                <div><p className="wh-eyebrow">WAVEHOUSE / VẬN HÀNH</p><h1>{selected.label}</h1></div>
+                <div><p className="wh-eyebrow">ĐỘC LẬP / VẬN HÀNH</p><h1>{selected.label}</h1></div>
                 <div className="wh-account"><span className="wh-avatar">{(session.user.displayName || session.user.email || 'W').slice(0, 1).toUpperCase()}</span>
                     <div><strong>{session.user.displayName || session.user.email}</strong><small>{roleName(session.user.role, session.user.workKind)}</small></div>
                     <button type="button" disabled={loggingOut || forms.working} onClick={() => { void logout(); }} className="wh-logout">{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button></div>
@@ -282,6 +289,7 @@ export default function WorkspaceApp() {
                             mode={selected.id === 'reconciliation' ? 'reconciliation' : 'sales'}
                             onUnsavedChange={forms.callbacks.sales.onDirtyChange} onWorkingChange={forms.callbacks.sales.onWorkingChange} />
                     </div>}
+                    {selected.id === 'settings' && <section className="wh-settings-card"><h2>Thông tin cá nhân</h2><dl><dt>Họ và tên</dt><dd>{session.user.displayName}</dd><dt>Email</dt><dd>{session.user.email}</dd><dt>Vai trò</dt><dd>{roleName(session.user.role, session.user.workKind)}</dd></dl><h3>Thông tin doanh nghiệp</h3><p>Độc Lập Cà Phê</p><h3>Đổi mật khẩu và cấu hình hệ thống</h3><p>Chưa hỗ trợ tự thay đổi tại đây. Liên hệ quản trị viên để được hỗ trợ.</p></section>}
                     {selected.id === 'overview' && (isCentralStaff
                         ? <section className="wh-kitchen-card"><h2>Công việc tại kho trung tâm</h2><p>Nhập nguyên liệu, chuẩn bị mẻ và ghi sổ tồn kho.</p><button className="wh-primary" type="button" onClick={() => navigate('kitchen')}>Mở kho bếp trung tâm</button></section>
                         : session.user.role === 'STAFF' ? <StartingPage role={session.user.role} onOpen={navigate} />
@@ -312,7 +320,7 @@ export default function WorkspaceApp() {
                         </div>}
                         {visited.has('ai-forecast') && <div hidden={selected.id !== 'ai-forecast'}><AIAdvisoryPage session={session} /></div>}
                         {visited.has('ai-evidence') && <div hidden={selected.id !== 'ai-evidence'}><RecipeEvidencePage session={session} /></div>}
-                        {visited.has('catalog') && <div className="wh-catalog-wrap" hidden={selected.id !== 'catalog'}><ExistingCatalog session={session} {...forms.callbacks.catalog} /></div>}
+                        {visited.has('catalog') && <div className="wh-catalog-wrap" hidden={selected.id !== 'catalog'}><ExistingCatalog session={session} section={catalogSection} {...forms.callbacks.catalog} /></div>}
                         {visited.has('areas') && <div hidden={selected.id !== 'areas'}><AreaManagement session={session} /></div>}
                         {(['branches', 'users'] as const).map(mode => visited.has(mode) && <div key={mode} hidden={selected.id !== mode}>
                             <ManagementPage session={session} mode={mode} {...forms.callbacks[mode]} />

@@ -52,7 +52,7 @@ export function useCatalogCreation(kind: CreationKind, client: CreationClient) {
         : (await client.products.create(payload.input)).data
     } catch (error) {
       const definiteRejection = error instanceof CatalogApiError && ['BAD_REQUEST', 'CONFLICT', 'NOT_FOUND', 'CONFIGURATION'].includes(error.code)
-      setMessage(error instanceof CatalogApiError ? error.message : 'The creation request could not be confirmed.')
+      setMessage(error instanceof CatalogApiError ? error.message : "Không xác nhận được yêu cầu tạo.")
       setGate(definiteRejection ? 'editing' : 'uncertain')
       setAcknowledged(false)
       setExisting(undefined)
@@ -92,7 +92,7 @@ export function useCatalogCreation(kind: CreationKind, client: CreationClient) {
       setGate('reviewed')
       onRefreshed()
     } catch (error) {
-      setMessage(error instanceof CatalogApiError ? error.message : 'Server state could not be checked. Please try refreshing again.')
+      setMessage(error instanceof CatalogApiError ? error.message : "Không kiểm tra được dữ liệu máy chủ. Hãy tải lại.")
       setGate('uncertain')
     }
   }

@@ -11,7 +11,7 @@ type Props = ActivityProps & { session: AuthSession };
 type Form = { email: string; displayName: string; role: UserRole; branchId: string; isActive: boolean; password: string };
 const emptyForm = (): Form => ({ email: '', displayName: '', role: 'STAFF', branchId: '', isActive: true, password: '' });
 const emptyFilters = (): UserFilters => ({ q: '', role: '', branchId: '', isActive: '' });
-const ROLE_LABELS: Record<UserRole, string> = { ADMIN: 'Quản trị viên', BRANCH_MANAGER: 'Quản lý chi nhánh', STAFF: 'Nhân viên' };
+const ROLE_LABELS: Record<UserRole, string> = { ADMIN: 'Quản trị viên', BRANCH_MANAGER: 'Quản lý khu vực / chi nhánh', STAFF: 'Nhân viên' };
 
 export default function UserManagement({ session, ...activity }: Props) {
     const [result, setResult] = useState<Page<UserRecord>>({ items: [], page: 1, total: 0 });
@@ -88,7 +88,7 @@ export default function UserManagement({ session, ...activity }: Props) {
         const displayName = form.displayName.trim();
         const email = form.email.trim().toLowerCase();
         if (!displayName || displayName.length > 120 || (form.role !== 'STAFF' && form.role !== 'BRANCH_MANAGER')) {
-            setError('Tên hiển thị cần 1–120 ký tự. Chỉ tạo hoặc quản lý tài khoản STAFF và BRANCH_MANAGER.'); return;
+            setError('Tên hiển thị cần 1–120 ký tự. Chỉ tạo hoặc quản lý tài khoản nhân viên và quản lý khu vực / chi nhánh.'); return;
         }
         if (!selected && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || form.password.length < 12 || form.password.length > 128)) {
             setError('Email không hợp lệ hoặc mật khẩu chưa đủ 12–128 ký tự.'); return;
@@ -135,7 +135,7 @@ export default function UserManagement({ session, ...activity }: Props) {
     return <section className="wh-management" aria-busy={busy}>
         <div className="wh-heading"><div><p className="wh-eyebrow">QUẢN TRỊ HỆ THỐNG</p><h2>Tài khoản nhân sự</h2></div>
             <button type="button" className="wh-management-primary" disabled={busy} onClick={startNew}>Tạo tài khoản</button></div>
-        <p className="wh-intro">Quản lý STAFF và BRANCH_MANAGER. Tài khoản ADMIN chỉ được xem tại đây; quyền quản trị được máy chủ kiểm tra.</p>
+        <p className="wh-intro">Quản lý nhân viên và quản lý khu vực / chi nhánh. Tài khoản quản trị viên chỉ được xem tại đây; quyền quản trị được máy chủ kiểm tra.</p>
         {error && <p className="wh-error" role="alert">{error}</p>}
         {notice && <p className="wh-note" role="status">{notice}</p>}
         <form className="wh-management-filters" onSubmit={event => { event.preventDefault(); void loadPage(1, { ...filters }); }}>
@@ -143,7 +143,7 @@ export default function UserManagement({ session, ...activity }: Props) {
                 onChange={event => setFilters(previous => ({ ...previous, q: event.target.value }))} /></label>
             <label>Vai trò<select value={filters.role} disabled={busy}
                 onChange={event => setFilters(previous => ({ ...previous, role: event.target.value as UserFilters['role'] }))}>
-                <option value="">Tất cả</option><option value="STAFF">Nhân viên</option><option value="BRANCH_MANAGER">Quản lý chi nhánh</option><option value="ADMIN">ADMIN (chỉ xem)</option></select></label>
+                <option value="">Tất cả</option><option value="STAFF">Nhân viên</option><option value="BRANCH_MANAGER">Quản lý khu vực / chi nhánh</option><option value="ADMIN">Quản trị viên (chỉ xem)</option></select></label>
             <label>Chi nhánh<select value={filters.branchId} disabled={busy}
                 onChange={event => setFilters(previous => ({ ...previous, branchId: event.target.value }))}>
                 <option value="">Tất cả</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}{branch.isActive ? '' : ' (ngừng hoạt động)'}</option>)}</select></label>
@@ -169,14 +169,14 @@ export default function UserManagement({ session, ...activity }: Props) {
                 <form onSubmit={event => void save(event)}>
                     <h3>{selected ? 'Chi tiết tài khoản' : 'Tạo tài khoản'}</h3>
                     {dirty && <p className="wh-management-unsaved">Có thay đổi chưa lưu</p>}
-                    {!editable && <p className="wh-note">API nhân sự chỉ cho phép xem tài khoản ADMIN. Chỉnh sửa, vô hiệu hóa và đặt lại mật khẩu ADMIN không được hỗ trợ tại đây.</p>}
+                    {!editable && <p className="wh-note">Tài khoản quản trị viên chỉ được xem. Không thể chỉnh sửa, vô hiệu hóa hoặc đặt lại mật khẩu tại đây.</p>}
                     <fieldset disabled={busy || !editable}>
                         <label>Email<input type="email" value={form.email} maxLength={254} required disabled={!!selected} autoComplete="off"
                             onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} /></label>
                         <label>Tên hiển thị<input value={form.displayName} maxLength={120} required
                             onChange={event => setForm(previous => ({ ...previous, displayName: event.target.value }))} /></label>
                         <label>Vai trò<select value={form.role} onChange={event => setForm(previous => ({ ...previous, role: event.target.value as UserRole }))}>
-                            {!editable && <option value="ADMIN">ADMIN</option>}<option value="STAFF">Nhân viên (STAFF)</option><option value="BRANCH_MANAGER">Quản lý chi nhánh (BRANCH_MANAGER)</option></select></label>
+                            {!editable && <option value="ADMIN">Quản trị viên</option>}<option value="STAFF">Nhân viên</option><option value="BRANCH_MANAGER">Quản lý khu vực / chi nhánh</option></select></label>
                         <label>Chi nhánh<select value={form.branchId} required onChange={event => setForm(previous => ({ ...previous, branchId: event.target.value }))}>
                             <option value="">Chọn chi nhánh đang hoạt động</option>
                             {form.branchId && !branches.some(branch => branch.id === form.branchId) && <option value={form.branchId} disabled>{form.branchId}</option>}
@@ -197,7 +197,7 @@ export default function UserManagement({ session, ...activity }: Props) {
                         onChange={event => setPasswordReset(event.target.value)} /></label>
                         <button type="submit" disabled={busy || !passwordReset}>Xác nhận đặt lại mật khẩu</button></fieldset>
                 </form>}
-            </> : <p className="wh-management-empty">Chọn “Chi tiết” để xem tài khoản hoặc tạo STAFF / BRANCH_MANAGER mới.</p>}
+            </> : <p className="wh-management-empty">Chọn “Chi tiết” để xem tài khoản hoặc tạo tài khoản nhân viên hoặc quản lý mới.</p>}
         </div></div>
     </section>;
 }

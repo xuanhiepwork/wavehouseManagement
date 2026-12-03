@@ -31,7 +31,7 @@ export interface RecipeLifecycleSnapshot {
 type Phase = 'idle' | 'checking' | 'ready' | 'blocked' | 'rechecking' | 'saving'
   | 'uncertain' | 'reconciling' | 'confirmed' | 'reconciled' | 'rejected'
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-const safeMessage = (error: unknown) => error instanceof CatalogApiError ? error.message : 'Server state could not be verified. Please refresh.'
+const safeMessage = (error: unknown) => error instanceof CatalogApiError ? error.message : "Không xác minh được dữ liệu máy chủ. Hãy tải lại."
 const malformed = () => { throw new CatalogApiError('MALFORMED_RESPONSE') }
 
 // Compare semantic records, independent of JSON property and Ingredient membership order.
@@ -92,19 +92,19 @@ async function readSnapshot(client: RecipeLifecycleClient, selection: Selection)
   const issues: string[] = [], referenceErrors: string[] = [], ingredients: Ingredient[] = []
   let product: Product | undefined
   if (productResult.status === 'fulfilled' && sameId(productResult.value.data._id, target.productId)) product = productResult.value.data
-  else referenceErrors.push('Product reference could not be verified.')
+  else referenceErrors.push("Không xác minh được tham chiếu sản phẩm.")
   ingredientResults.forEach((result, index) => {
     if (result.status === 'fulfilled' && sameId(result.value.data._id, target.ingredients[index].ingredientId)) ingredients.push(result.value.data)
-    else referenceErrors.push(`Ingredient ${target.ingredients[index].ingredientId} could not be verified.`)
+    else referenceErrors.push(`Nguyên liệu ${target.ingredients[index].ingredientId} chưa được xác minh.`)
   })
   if (selection.action === 'activate') {
     issues.push(...referenceErrors)
-    if (!target.ingredients.length) issues.push('This Recipe has empty Ingredient membership and cannot be activated.')
-    if (product && !product.isAvailable) issues.push('The Product is unavailable. Activation is blocked.')
-    if (product && !product.prices.some(price => price.size === target.size)) issues.push('The Product no longer supports this size.')
-    ingredients.filter(row => !row.isActive).forEach(row => issues.push(`Ingredient ${row.name} (${row._id}) is inactive. Activation is blocked.`))
-    if (target.isActive) issues.push('This Recipe is already active. No activation request will be sent.')
-  } else if (!target.isActive) issues.push('This Recipe is no longer the current active version. A different active version will not be deactivated.')
+    if (!target.ingredients.length) issues.push("Công thức không có nguyên liệu nên không thể kích hoạt.")
+    if (product && !product.isAvailable) issues.push("Sản phẩm ngừng bán. Không thể kích hoạt.")
+    if (product && !product.prices.some(price => price.size === target.size)) issues.push("Sản phẩm không còn hỗ trợ kích cỡ này.")
+    ingredients.filter(row => !row.isActive).forEach(row => issues.push(`Nguyên liệu ${row.name} (${row._id}) đã ngừng hoạt động. Không thể kích hoạt.`))
+    if (target.isActive) issues.push("Công thức đã hoạt động. Không gửi yêu cầu kích hoạt.")
+  } else if (!target.isActive) issues.push("Công thức không còn là phiên bản đang hoạt động. Không ngừng kích hoạt phiên bản khác.")
   return { target, active, history, product, ingredients, issues, referenceErrors }
 }
 function fingerprint(snapshot: RecipeLifecycleSnapshot) {
@@ -145,7 +145,7 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
   async function begin(action: RecipeLifecycleAction, target: Recipe, button?: HTMLElement) {
     if (lock.current.current || !['idle', 'confirmed', 'reconciled', 'rejected'].includes(gate.current) || !lock.acquire('lifecycle')) return
     const next = { action, target }, token = ++generation.current
-    opener.current = button; returnRegion.current = button?.closest('[aria-label="Recipe version history"]') ?? null
+    opener.current = button; returnRegion.current = button?.closest("[aria-label=\"Lịch sử phiên bản công thức\"]") ?? null
     selected.current = next; setSelection(next)
     observed.current = undefined; setSnapshot(undefined); setMessage(''); wasConfirmed.current = false; setConfirmed(false)
     setVisible(true); transition('checking')
@@ -155,7 +155,7 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
       remember(result); transition(result.issues.length ? 'blocked' : 'ready')
     } catch (error) {
       if (!current(token)) return
-      setMessage(`No mutation request was sent. ${safeMessage(error)}`); transition('blocked')
+      setMessage(`Chưa gửi yêu cầu ghi dữ liệu. ${safeMessage(error)}`); transition('blocked')
     }
   }
   function cancel() {
@@ -173,12 +173,12 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
       if (!current(token)) return
       remember(result)
       setMessage(wasConfirmed.current
-        ? 'The operation was confirmed. Server reads have been refreshed.'
-        : 'Server state was observed after refresh. These observations do not establish which request or actor caused this state. Start a new action for fresh confirmation.')
+        ? "Thao tác đã được xác nhận. Đã tải lại dữ liệu máy chủ."
+        : "Đã quan sát trạng thái sau tải lại. Chưa xác định yêu cầu hoặc người gây ra trạng thái đó. Bắt đầu thao tác mới để xác nhận.")
       transition(wasConfirmed.current ? 'confirmed' : 'reconciled'); lock.release('lifecycle')
     } catch (error) {
       if (!current(token)) return
-      setMessage(`${wasConfirmed.current ? 'The operation was confirmed, but displayed data may be outdated.' : 'Server state could not be fully reconciled; Recipe mutations remain blocked.'} ${safeMessage(error)}`)
+      setMessage(`${wasConfirmed.current ? "Thao tác đã được xác nhận nhưng dữ liệu hiển thị có thể cũ." : "Chưa đối chiếu đầy đủ dữ liệu máy chủ; thao tác ghi công thức vẫn bị chặn."} ${safeMessage(error)}`)
       transition(wasConfirmed.current ? 'confirmed' : previous === 'uncertain' ? 'uncertain' : 'blocked')
       if (wasConfirmed.current) lock.release('lifecycle')
     }
@@ -194,12 +194,12 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
       if (!current(token)) return
       remember(fresh)
       if (fingerprint(before) !== fingerprint(fresh) || fresh.issues.length) {
-        setMessage('Server state changed. No mutation request was sent. Review the updated context and confirm again.')
+        setMessage("Dữ liệu máy chủ đã thay đổi. Chưa gửi yêu cầu ghi. Kiểm tra dữ liệu mới và xác nhận lại.")
         transition(fresh.issues.length ? 'blocked' : 'ready'); return
       }
     } catch (error) {
       if (!current(token)) return
-      setMessage(`Confirmation recheck failed. No mutation request was sent. ${safeMessage(error)}`); transition('blocked'); return
+      setMessage(`Kiểm tra lại xác nhận thất bại. Chưa gửi yêu cầu ghi. ${safeMessage(error)}`); transition('blocked'); return
     }
     transition('saving')
     try {
@@ -208,8 +208,8 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
     } catch (error) {
       if (!current(token)) return
       const rejected = error instanceof CatalogApiError && ['BAD_REQUEST', 'NOT_FOUND', 'CONFLICT', 'CONFIGURATION'].includes(error.code)
-      setMessage(rejected ? `The operation was rejected. ${safeMessage(error)} Start a new action for fresh confirmation.`
-        : `The lifecycle outcome is unknown. The request may have been applied. Refresh server state before any further Recipe mutation. ${safeMessage(error)}`)
+      setMessage(rejected ? `Thao tác bị từ chối. ${safeMessage(error)} Bắt đầu thao tác mới để xác nhận.`
+        : `Chưa xác định kết quả. Yêu cầu có thể đã được thực hiện. Tải lại dữ liệu máy chủ trước khi ghi tiếp. ${safeMessage(error)}`)
       transition(rejected ? 'rejected' : 'uncertain')
       if (rejected) lock.release('lifecycle')
       return
@@ -217,16 +217,16 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
     if (!current(token)) return
     // POST confirmation is permanent even if any subsequent GET fails.
     wasConfirmed.current = true; setConfirmed(true); transition('reconciling')
-    setMessage(`Recipe ${attempt.action === 'activate' ? 'activation' : 'deactivation'} was confirmed. Refreshing server reads...`)
+    setMessage(`Công thức ${attempt.action === 'activate' ? 'activation' : 'deactivation'} đã được xác nhận. Đang tải lại dữ liệu máy chủ…`)
     onInvalidated()
     try {
       const result = await readSnapshot(client, attempt)
       if (!current(token)) return
       remember(result)
-      setMessage(`Recipe ${attempt.action === 'activate' ? 'activation' : 'deactivation'} was confirmed. Server reads have been refreshed.`)
+      setMessage(`Công thức ${attempt.action === 'activate' ? 'activation' : 'deactivation'} đã được xác nhận. Đã tải lại dữ liệu máy chủ.`)
     } catch (error) {
       if (!current(token)) return
-      setMessage(`The operation was confirmed, but displayed data may be outdated. Use Refresh server state for GET-only reads. ${safeMessage(error)}`)
+      setMessage(`Thao tác được xác nhận nhưng dữ liệu hiển thị có thể cũ. Chỉ tải lại dữ liệu máy chủ. ${safeMessage(error)}`)
     }
     if (!current(token)) return
     transition('confirmed'); lock.release('lifecycle')

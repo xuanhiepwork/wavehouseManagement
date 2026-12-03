@@ -112,7 +112,7 @@ export default function AreaManagement({ session }: { session: AuthSession }) {
                 </select></label>
                 <button disabled={busy || !areaId} type="submit">Gán nhân sự bán hàng vào khu vực</button>
                 <h4>Nhân sự thuộc khu vực</h4>
-                {areaUsers.length ? <ul>{areaUsers.map(row => <li key={row.id}>{row.displayName} — {row.role === 'BRANCH_MANAGER' ? 'Quản lý' : row.workKind}</li>)}</ul> : <p>Chưa có nhân sự.</p>}
+                {areaUsers.length ? <ul>{areaUsers.map(row => <li key={row.id}>{row.displayName} — {row.role === 'BRANCH_MANAGER' ? 'Quản lý' : row.workKind === 'KITCHEN_DELIVERY' ? 'Nhân viên vận hành' : 'Nhân viên bán hàng'}</li>)}</ul> : <p>Chưa có nhân sự.</p>}
             </form>
             <form className="wh-area-panel" onSubmit={markCentralStaff}>
                 <h3>Nhóm kho bếp / giao hàng trung tâm</h3>
