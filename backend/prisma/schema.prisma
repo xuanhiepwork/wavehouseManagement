@@ -438,6 +438,10 @@ model ScheduleChangeLog {
   assignment ShiftAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actor User @relation("ScheduleChangeActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  reason String? @db.VarChar(500)
+  amendmentId String? @map("amendment_id") @db.Uuid
+  @@index([amendmentId])
+
   @@index([assignmentId, createdAt])
   @@map("schedule_change_logs")
 }
@@ -1244,6 +1248,10 @@ model OperationShiftChange {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   operationShift OperationShift @relation(fields: [operationShiftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actor User @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reason String? @db.VarChar(500)
+  amendmentId String? @map("amendment_id") @db.Uuid
+  @@index([amendmentId])
+
   @@index([operationShiftId, createdAt])
   @@map("operation_shift_changes")
 }

@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { createTransferDraft, findTransferByCode, type StockDocument } from '../stock-documents/stock-documents.api';
@@ -183,7 +184,7 @@ export default function DispatchTransfersPanel(props: Props) {
             <p>{preview.groups.length} điểm nhận; {preview.groups.reduce((count, [, lines]) => count + lines.length, 0)} dòng nguyên liệu có lượng giao lớn hơn 0.</p>
             <button type="button" className="w5-primary" disabled={busy || Boolean(preview.error) || Boolean(initial.error) || !preview.groups.length} onClick={start}>Xác nhận tạo {preview.groups.length} phiếu DRAFT</button>
         </> : <>
-            <p>Bộ phiếu ngày {batch.businessDate} · {batch.shift} · tạo lúc {new Date(batch.createdAt).toLocaleString('vi-VN')}. Nội dung bộ này đã được cố định; thay đổi bảng nháp không sửa các phiếu đã lưu.</p>
+            <p>Bộ phiếu ngày {batch.businessDate} · {viLabel(batch.shift)} · tạo lúc {new Date(batch.createdAt).toLocaleString('vi-VN')}. Nội dung bộ này đã được cố định; thay đổi bảng nháp không sửa các phiếu đã lưu.</p>
             <div className="w5-table-wrap"><table className="w5-table"><thead><tr><th>Điểm nhận</th><th>Mã phiếu duy nhất</th><th>Kết quả</th><th>Chi tiết</th></tr></thead>
                 <tbody>{batch.rows.map(row => <tr key={row.input.code}><td>{row.destinationLabel}</td><td>{row.input.code}</td><td>{row.state === 'SAVED' ? `Đã lưu · ${row.status}` : row.state === 'UNKNOWN' ? 'Cần đối chiếu máy chủ' : 'Chưa tồn tại / sẵn sàng gửi'}</td>
                     <td>{row.id && <button type="button" disabled={busy} onClick={() => onOpenTransfer?.(row.id!)}>Mở phiếu B5</button>}</td></tr>)}</tbody></table></div>

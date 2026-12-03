@@ -106,3 +106,9 @@ body:has(.wh-root), body:has(.wh-login-screen), body:has(.wh-loading),
 .wh-root .w6-root .w6-filters label { min-width: min(100%,155px); }
 .wh-root .w6-root .w6-filters label:first-child { min-width: min(100%,230px); }
 @media (max-width: 690px) { .wh-root .w74-trend-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
+
+.wh-root .wh-settings-card h2,.wh-root .wh-settings-card h3 { color: var(--brand-primary); }
+.wh-root .wh-settings-form { display: grid; gap: 12px; max-width: 480px; margin: 16px 0 24px; }
+.wh-root .wh-settings-form label { display: grid; gap: 6px; color: var(--brand-text); }
+.wh-root .wh-settings-form input { border: 1px solid var(--brand-border); border-radius: 8px; padding: 10px; width: 100%; }
+.wh-root .wh-settings-error { color: #991b1b; }

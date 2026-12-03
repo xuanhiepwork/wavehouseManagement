@@ -47,6 +47,8 @@ export function createAuthService(prisma: PrismaClient) {
                 return null;
             }
 
+            const unchanged = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, isActive: true } });
+            if (!unchanged?.isActive || unchanged.passwordHash !== user.passwordHash) return null;
             return {
                 id: user.id,
                 email: user.email,

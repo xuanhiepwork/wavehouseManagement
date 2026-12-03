@@ -35,5 +35,21 @@ export function generalManagerRouteAllowed(method: string, url: string): boolean
     if (method === 'POST' && ['/api/scheduling/assignments', '/api/scheduling/plans', '/api/scheduling/publish', '/api/scheduling/operations/assignments', '/api/scheduling/operations/publish'].includes(path)) return true;
     if (method === 'PATCH' && /^\/api\/scheduling\/(?:operations\/)?assignments\/[0-9a-f-]+$/i.test(path)) return true;
     if (method === 'POST' && /^\/api\/(sales-reports|shift-stock-counts)\/[0-9a-f-]+\/(approve|return)$/i.test(path)) return true;
+    if (read && /^\/api\/inventory\/(balances|movements)$/.test(path)) return true;
+    if (read && /^\/api\/kitchen\/(warehouses|ingredients|warehouses\/[0-9a-f-]+\/(balances|movements|receipts|batches|workers))$/i.test(path)) return true;
+    if (method === 'POST' && /^\/api\/kitchen\/(warehouses\/[0-9a-f-]+\/(receipts|batches)|(receipts|batches)\/[0-9a-f-]+\/post)$/i.test(path)) return true;
+    if (read && /^\/api\/distribution\/(branches|trips(?:\/[0-9a-f-]+)?)$/i.test(path)) return true;
+    if (method === 'POST' && /^\/api\/distribution\/(trips\/[0-9a-f-]+\/dispatch|stops\/[0-9a-f-]+\/receive)$/i.test(path)) return true;
+    if (read && /^\/api\/kitchen-planning\/(reference|recommendations|operations)$/.test(path)) return true;
+    if (read && /^\/api\/restock-approval\/plans(?:\/[0-9a-f-]+)?$/i.test(path)) return true;
+    if (method === 'POST' && /^\/api\/restock-approval\/plans(?:\/[0-9a-f-]+\/(review|convert))?$/i.test(path)) return true;
+    if (read && /^\/api\/delivery-discrepancies\/cases(?:\/[0-9a-f-]+)?$/i.test(path)) return true;
+    if (method === 'POST' && /^\/api\/delivery-discrepancies\/cases\/[0-9a-f-]+\/resolve$/i.test(path)) return true;
+    if (read && /^\/api\/delivery-reconciliation\/(report|requests)$/.test(path)) return true;
+    if (method === 'POST' && /^\/api\/delivery-reconciliation\/requests(?:\/[0-9a-f-]+\/review)?$/i.test(path)) return true;
+    if (read && /^\/api\/stock-writeoffs\/(targets|balances|requests)$/.test(path)) return true;
+    if (method === 'POST' && /^\/api\/stock-writeoffs\/requests(?:\/[0-9a-f-]+\/review)?$/i.test(path)) return true;
+    if (read && path === '/api/stock-audit/snapshot') return true;
+    if (method === 'POST' && (path === '/api/auth/change-password' || /^\/api\/scheduling\/(operations\/)?assignments\/[0-9a-f-]+\/amend$/i.test(path))) return true;
     return false;
 }

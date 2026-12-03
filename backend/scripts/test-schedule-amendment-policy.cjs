@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {amendmentReason,mayAmendPublished,mayReplaceAtSite}=require(process.argv[2]||'../dist/services/schedule-amendment-policy.js');
+const now=new Date('2026-12-03T18:00:00Z'); // already December 4 in Vietnam
+const future=new Date('2026-12-05T00:00:00Z');
+test('reason requires meaningful bounded text',()=>{assert.equal(amendmentReason('  Đổi ca theo yêu cầu  '),'Đổi ca theo yêu cầu');for(const x of [null,{},'   ','short','x'.repeat(501)])assert.equal(amendmentReason(x),null);});
+test('only future published shifts with matching integer version',()=>{assert.equal(mayAmendPublished('SCHEDULED',future,2,2,now),true);for(const status of ['DRAFT','CANCELLED'])assert.equal(mayAmendPublished(status,future,2,2,now),false);for(const v of [1,3,'2',null,2.1])assert.equal(mayAmendPublished('SCHEDULED',future,2,v,now),false);});
+test('same Vietnam date and past are locked',()=>{for(const d of ['2026-12-03','2026-12-04'])assert.equal(mayAmendPublished('SCHEDULED',new Date(d),2,2,now),false);});
+test('counter replacement preserves one to three workers',()=>{for(const n of [1,2,3])assert.equal(mayReplaceAtSite('COUNTER',n,false),true);for(const n of [0,4,-1,1.5])assert.equal(mayReplaceAtSite('COUNTER',n,false),false);});
+test('documents lock site regardless of capacity',()=>{assert.equal(mayReplaceAtSite('COUNTER',2,true),false);assert.equal(mayReplaceAtSite('STORE',4,true),false);});
+test('store has no unapproved capacity ceiling; unclassified is blocked',()=>{assert.equal(mayReplaceAtSite('STORE',4,false),true);assert.equal(mayReplaceAtSite('UNCLASSIFIED',1,false),false);});

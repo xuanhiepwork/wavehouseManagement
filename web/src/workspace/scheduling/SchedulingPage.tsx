@@ -43,6 +43,9 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
     const [employees, setEmployees] = useState<Staff[]>([]);
     const [availability, setAvailability] = useState<Availability[]>([]);
     const [plans, setPlans] = useState<Plan[]>([]);
+    const [amend,setAmend] = useState<Assignment|null>(null);
+    const [replacement,setReplacement] = useState('');
+    const [amendReason,setAmendReason] = useState('');
     const [moveTargets,setMoveTargets] = useState<Record<string,string>>({});
     const [loading,setLoading] = useState(false);
     const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -72,7 +75,7 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
     useEffect(() => {
         if (!areaId) return;
         let active = true;
-        setLoading(true); setBranches([]); setEmployees([]); setAvailability([]); setAssignments([]); setPlans([]); setMoveTargets({});
+        setLoading(true); setBranches([]); setEmployees([]); setAvailability([]); setAssignments([]); setPlans([]); setMoveTargets({}); setAmend(null); setReplacement(''); setAmendReason('');
         const from = week, to = offsetDay(week, 6);
         const query = new URLSearchParams({ from, to, areaId }).toString();
         const requests = [
@@ -151,11 +154,23 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
         finally { setBusy(false); }
     }
     async function publish() {
-        if (busy || !areaId || !window.confirm('Công bố toàn bộ ca nháp trong tuần của khu vực này? Lịch chính thức chưa hỗ trợ chỉnh sửa trong phiên bản này.')) return;
+        if (busy || !areaId || !window.confirm('Công bố toàn bộ ca nháp trong tuần của khu vực này? Lịch chính thức chỉ được thay người cho ca tương lai đủ điều kiện.')) return;
         setBusy(true); setError(''); setMessage('');
         try { await apiRequest(session,'/scheduling/publish',{method:'POST',body:{areaId,weekStart:week}}); setMessage('Đã công bố lịch chính thức.'); refresh(); }
         catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể công bố.'); }
         finally { setBusy(false); }
+    }
+    const future = (item:Assignment) => asDay(item.businessDate) > new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const amendCandidates = amend ? employees.filter(u => u.id!==amend.userId && u.role==='STAFF' &&
+        (branches.find(b=>b.id===amend.branchId)?.siteKind==='COUNTER'?u.workKind==='SALES':u.workKind==='STORE'&&u.branchId===amend.branchId) &&
+        availability.some(a=>a.userId===u.id&&a.available&&asDay(a.businessDate)===asDay(amend.businessDate)&&a.shift===amend.shift) &&
+        !assignments.some(a=>a.userId===u.id&&asDay(a.businessDate)===asDay(amend.businessDate)&&a.shift===amend.shift)) : [];
+    async function submitAmend(event:FormEvent<HTMLFormElement>) {
+        event.preventDefault(); if(busy||loading||!amend||!amendCandidates.some(u=>u.id===replacement)||amendReason.trim().length<8)return;
+        if(!window.confirm('Xác nhận thay nhân viên trong lịch chính thức? Lịch sử sẽ được lưu.'))return;
+        setBusy(true);setError('');setMessage('');
+        try {await apiRequest(session,`/scheduling/assignments/${amend.id}/amend`,{method:'POST',body:{expectedVersion:amend.version,replacementUserId:replacement,reason:amendReason}});setAmend(null);setMessage('Đã thay nhân viên và lưu lịch sử.');refresh();}
+        catch(e){setError(e instanceof Error?e.message:'Không thể xác nhận thay ca.');}finally{setBusy(false);}
     }
     const targetPlans = (item: Assignment) => plans.filter(p=>p.status==='DRAFT'&&p.shift===item.shift&&asDay(p.businessDate)===asDay(item.businessDate)&&p.branchId!==item.branchId);
     const dayInViewedWeek = day >= week && day <= offsetDay(week, 6);
@@ -247,9 +262,17 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
                 <tbody>{assignments.map(item => <tr key={item.id}>
                     <td>{asDay(item.businessDate)}</td><td>{SHIFT_NAMES[item.shift]}</td><td>{item.user.displayName}</td>
                     <td>{item.branch.name}</td><td>{item.status === 'SCHEDULED' ? 'Chính thức' : item.status==='DRAFT'?'Nháp':'Đã hủy'}</td>
-                    {manager && <td>{item.status==='SCHEDULED'?'Chỉ đọc':<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
+                    {manager && <td>{item.status==='SCHEDULED'?(future(item)?<button type="button" disabled={busy||loading} onClick={()=>{setAmend(item);setReplacement('');setAmendReason('');}}>Thay nhân viên</button>:'Chỉ đọc'):<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
                 </tr>)}{!assignments.length && <tr><td colSpan={manager ? 6 : 5}>Chưa có phân công cho tuần này.</td></tr>}</tbody>
             </table></div>
         </section>
+        {amend&&<form className="wh-schedule-panel wh-amend-form" onSubmit={submitAmend}>
+            <h3>Thay nhân viên — {amend.branch.name}</h3>
+            <p>{amend.user.displayName} · {asDay(amend.businessDate)} · {SHIFT_NAMES[amend.shift]}</p>
+            <label>Nhân viên thay thế<select required value={replacement} disabled={busy||loading} onChange={e=>setReplacement(e.target.value)}><option value="">Chọn người đã đăng ký rảnh</option>{amendCandidates.map(u=><option key={u.id} value={u.id}>{u.displayName}</option>)}</select></label>
+            <label>Lý do điều chỉnh<textarea required minLength={8} maxLength={500} disabled={busy||loading} value={amendReason} onChange={e=>setAmendReason(e.target.value)}/></label>
+            <button type="submit" className="wh-primary" disabled={busy||loading||!replacement||amendReason.trim().length<8}>Xác nhận thay ca</button>
+            <button type="button" disabled={busy} onClick={()=>setAmend(null)}>Đóng</button>
+        </form>}
     </section>;
 }

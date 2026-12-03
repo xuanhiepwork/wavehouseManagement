@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import { fetchAI4View, listAllBranches, type AI4Input, type Branch } from './ai4.api';
@@ -169,13 +170,13 @@ export default function AIAdvisoryPage({ session }: Props) {
                         <th>Chi nhánh</th><th>Nguyên liệu</th><th>Nguồn dự báo</th><th>Nhu cầu B7</th><th>Nhu cầu sử dụng</th><th>Khoảng bất định ML</th><th>Đề xuất giao B7</th><th>Phiên bản / lý do</th>
                     </tr></thead><tbody>{visible.map(row => <tr key={`${row.destinationBranchId}/${row.ingredientId}`}>
                         <td>{row.destinationBranchCode || row.destinationBranchName}</td>
-                        <td><strong>{row.ingredientCode ? `${row.ingredientCode} · ` : ''}{row.ingredientName}</strong><small>{row.unit}</small></td>
+                        <td><strong>{row.ingredientCode ? `${row.ingredientCode} · ` : ''}{row.ingredientName}</strong><small>{viLabel(row.unit)}</small></td>
                         <td><span className={`wh-ai4-origin ${row.source === 'AI2_ML' ? 'is-ml' : ''}`}>{sourceLabel(row.source)}</span></td>
-                        <td className="wh-ai4-num">{formatQuantity(row.predictedConsumption)} {row.unit}</td>
-                        <td className="wh-ai4-num"><strong>{formatQuantity(row.effectiveDemand)}</strong> {row.unit}</td>
+                        <td className="wh-ai4-num">{formatQuantity(row.predictedConsumption)} {viLabel(row.unit)}</td>
+                        <td className="wh-ai4-num"><strong>{formatQuantity(row.effectiveDemand)}</strong> {viLabel(row.unit)}</td>
                         <td className="wh-ai4-num">{row.uncertaintyLower !== null && row.uncertaintyUpper !== null
                             ? `${formatQuantity(row.uncertaintyLower)} – ${formatQuantity(row.uncertaintyUpper)} ${row.unit}` : 'Chưa có khoảng'}</td>
-                        <td className="wh-ai4-num">{formatQuantity(row.proposedDeliveryQuantity)} {row.unit}</td>
+                        <td className="wh-ai4-num">{formatQuantity(row.proposedDeliveryQuantity)} {viLabel(row.unit)}</td>
                         <td><small>{row.modelVersion || row.reason || 'Nguồn dự phòng B7'}</small>
                             {row.forecastMethod && <small>B7: {row.forecastMethod}{row.historySamples !== null ? ` · ${row.historySamples} mẫu` : ''}</small>}</td>
                     </tr>)}</tbody></table></div>

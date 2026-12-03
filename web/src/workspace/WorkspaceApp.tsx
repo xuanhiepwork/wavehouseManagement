@@ -1,7 +1,8 @@
+import SettingsPage from './settings/SettingsPage';
 import { positionLabel } from './workforce';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ExistingCatalog from '../App';
-import { restoreSession, signIn, signOut, type AuthSession, type UserRole } from './auth';
+import { restoreSession, signIn, signOut, clearLocalSessionIfMatching, type AuthSession, type UserRole } from './auth';
 import ReceivingPage from './receiving/ReceivingPage';
 import ShiftStockCountPage from './shift/ShiftStockCountPage';
 import PersistentSalesReportPage from './sales/PersistentSalesReportPage';
@@ -84,7 +85,7 @@ const navigation: NavItem[] = [
     { id: 'kitchen-planning', label: 'Kế hoạch & duyệt G6', symbol: '◉', roles: managers, detail: 'Gửi, duyệt và chuyển đề xuất bổ sung từ kho bếp' },
     { id: 'delivery-discrepancies', label: 'Chênh lệch giao nhận G6', symbol: '⚑', roles: managers, detail: 'Phân loại và kết luận hàng giao thiếu/hỏng có lịch sử' },
     { id: 'delivery-reconciliation', label: 'Đối soát & thu hồi G7', symbol: '≋', roles: managers, detail: 'Đối soát giao thiếu và phê duyệt ghi nhận hàng tìm thấy' },
-    { id: 'stock-writeoffs', label: 'Hao hụt & hủy hàng G8', symbol: '⊖', roles: everyone, detail: 'Đề xuất ghi giảm quầy/kho bếp; ADMIN khác phê duyệt' },
+    { id: 'stock-writeoffs', label: 'Hao hụt & hủy hàng G8', symbol: '⊖', roles: everyone, detail: 'Đề xuất ghi giảm quầy/kho bếp; cấp quản lý khác người lập phê duyệt' },
     { id: 'stock-audit', label: 'Đối soát tồn kho G9', symbol: '≡', roles: managers, detail: 'Đối soát tồn kho bếp, tồn quầy, giao nhận và hao hụt' },
     { id: 'planning', label: 'Đề xuất bổ sung', symbol: '▥', roles: ['ADMIN'], detail: 'Dự báo theo chi nhánh, ca và loại ngày (B7)' },
     { id: 'ai-forecast', label: 'Dự báo AI', symbol: '✦', roles: ['ADMIN'], detail: 'So sánh AI2 và B7, khoảng bất định và cảnh báo dữ liệu' },
@@ -186,6 +187,7 @@ export default function WorkspaceApp() {
     const [visited, setVisited] = useState<Set<Section>>(() => new Set(['sales']));
     const [expired, setExpired] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
+    const [settingsBusy, setSettingsBusy] = useState(false);
     const [plan, setPlan] = useState<ForecastPlan | null>(null);
     const [warehouseMode, setWarehouseMode] = useState<'planning' | 'delivery'>('planning');
     const [transferId, setTransferId] = useState<string | null>(null);
@@ -211,8 +213,8 @@ export default function WorkspaceApp() {
     }, [session]);
 
     function navigate(section: Section): boolean {
-        if (!session || forms.working || logoutLock.current || !navigation.some(item => item.id === section && (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && item.id === 'ai-forecast')) &&
-            (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast'].includes(item.id)) &&
+        if (!session || forms.working || settingsBusy || logoutLock.current || !navigation.some(item => item.id === section && (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && ['ai-forecast','kitchen'].includes(item.id))) &&
+            (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast','kitchen','inventory','delivery','kitchen-planning','delivery-discrepancies','delivery-reconciliation','stock-writeoffs','stock-audit'].includes(item.id)) &&
             !(session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY' &&
             ['sales', 'reconciliation', 'shift'].includes(item.id)) &&
             !(session.user.role === 'STAFF' && session.user.workKind !== 'KITCHEN_DELIVERY' && ['kitchen', 'stock-writeoffs'].includes(item.id)))) return false;
@@ -229,13 +231,13 @@ export default function WorkspaceApp() {
     if (session === null) return <LoginScreen onAuthenticated={authenticated} />;
 
     const isCentralStaff = session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY';
-    const allowed = navigation.filter(item => (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && item.id === 'ai-forecast')) &&
-            (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast'].includes(item.id)) &&
+    const allowed = navigation.filter(item => (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && ['ai-forecast','kitchen'].includes(item.id))) &&
+            (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast','kitchen','inventory','delivery','kitchen-planning','delivery-discrepancies','delivery-reconciliation','stock-writeoffs','stock-audit'].includes(item.id)) &&
         !(isCentralStaff && ['sales', 'reconciliation', 'shift'].includes(item.id)) &&
         !(session.user.role === 'STAFF' && !isCentralStaff && ['kitchen', 'stock-writeoffs'].includes(item.id)));
     const selected = allowed.find(item => item.id === active) ?? allowed[0];
     async function logout() {
-        if (logoutLock.current || forms.working || (forms.dirty && !window.confirm('Có dữ liệu chưa lưu hoặc kết quả ghi cần đối chiếu. Đăng xuất sẽ đóng các biểu mẫu đang mở. Bạn đã lưu/sao lưu và muốn đăng xuất?'))) return;
+        if (logoutLock.current || forms.working || settingsBusy || (forms.dirty && !window.confirm('Có dữ liệu chưa lưu hoặc kết quả ghi cần đối chiếu. Đăng xuất sẽ đóng các biểu mẫu đang mở. Bạn đã lưu/sao lưu và muốn đăng xuất?'))) return;
         logoutLock.current = true; setLoggingOut(true);
         try { await signOut(session!.token); }
         catch { /* The single local token store is cleared even if logout cannot reach the server. */ }
@@ -256,10 +258,10 @@ export default function WorkspaceApp() {
                 visibleItems={allowed}
                 catalogSection={catalogSection}
                 onCatalogSection={section => { if (navigate('catalog')) setCatalogSection(section); }}
-                navigationDisabled={forms.working || loggingOut}
+                navigationDisabled={forms.working || loggingOut || settingsBusy}
                 isActive={item => selected.id === item.id}
                 renderLink={(item, className, isActive) => (
-                    <button key={item.id} type="button" disabled={forms.working || loggingOut}
+                    <button key={item.id} type="button" disabled={forms.working || loggingOut || settingsBusy}
                         aria-current={isActive ? 'page' : undefined}
                         className={`wh-nav-item ${className} ${isActive ? 'is-active' : ''}`}
                         onClick={() => navigate(item.id)}>
@@ -275,7 +277,7 @@ export default function WorkspaceApp() {
                 <div><p className="wh-eyebrow">ĐỘC LẬP / VẬN HÀNH</p><h1>{selected.label}</h1></div>
                 <div className="wh-account"><span className="wh-avatar">{(session.user.displayName || session.user.email || 'W').slice(0, 1).toUpperCase()}</span>
                     <div><strong>{session.user.displayName || session.user.email}</strong><small>{positionLabel(session.user)}</small></div>
-                    <button type="button" disabled={loggingOut || forms.working} onClick={() => { void logout(); }} className="wh-logout">{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button></div>
+                    <button type="button" disabled={loggingOut || forms.working || settingsBusy} onClick={() => { void logout(); }} className="wh-logout">{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button></div>
             </header>
             <main className="wh-content">
                 {expired && <SessionRefresh session={session} onRestored={value => { setSession(value); setExpired(false); }} />}
@@ -287,7 +289,7 @@ export default function WorkspaceApp() {
                             mode={selected.id === 'reconciliation' ? 'reconciliation' : 'sales'}
                             onUnsavedChange={forms.callbacks.sales.onDirtyChange} onWorkingChange={forms.callbacks.sales.onWorkingChange} />
                     </div>}
-                    {selected.id === 'settings' && <section className="wh-settings-card"><h2>Thông tin cá nhân</h2><dl><dt>Họ và tên</dt><dd>{session.user.displayName}</dd><dt>Email</dt><dd>{session.user.email}</dd><dt>Vai trò</dt><dd>{positionLabel(session.user)}</dd></dl><h3>Thông tin doanh nghiệp</h3><p>Độc Lập Cà Phê</p><h3>Đổi mật khẩu và cấu hình hệ thống</h3><p>Chưa hỗ trợ tự thay đổi tại đây. Liên hệ quản trị viên để được hỗ trợ.</p></section>}
+                    {selected.id === 'settings' && <SettingsPage session={session} blocked={forms.dirty || forms.working || loggingOut} onBusyChange={setSettingsBusy} onChanged={()=>{clearLocalSessionIfMatching(session.token); forms.reset(); setSession(null); setActive('overview'); setExpired(false); setVisited(new Set(['sales'])); setPlan(null); setTransferId(null); setReceivingId(null);}}/>}
                     {selected.id === 'overview' && (isCentralStaff
                         ? <section className="wh-kitchen-card"><h2>Công việc tại kho trung tâm</h2><p>Nhập nguyên liệu, chuẩn bị mẻ và ghi sổ tồn kho.</p><button className="wh-primary" type="button" onClick={() => navigate('kitchen')}>Mở kho bếp trung tâm</button></section>
                         : session.user.role === 'STAFF' ? <StartingPage role={session.user.role} onOpen={navigate} />

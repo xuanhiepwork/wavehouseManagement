@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { distributionApi, type DeliveryTrip } from './distribution.api';
@@ -79,10 +80,10 @@ export default function DistributionPage({ session, onOpenPlanning }: {
         void run(() => distributionApi.receive(session, stop.id, { items, note: notes[stop.id] ?? '' }),
             'Đã xác nhận điểm giao. Chỉ lượng thực nhận được cộng vào tồn quầy.');
     }
-    const canDispatch = (trip: DeliveryTrip) => session.user.role === 'ADMIN' ||
+    const canDispatch = (trip: DeliveryTrip) => (session.user.role === 'ADMIN' || session.user.workKind === 'GENERAL_MANAGER') ||
         (session.user.workKind === 'KITCHEN_DELIVERY' && trip.courierId === session.user.id);
     const canReceive = session.user.workKind !== 'KITCHEN_DELIVERY' &&
-        (session.user.role === 'ADMIN' || session.user.role === 'BRANCH_MANAGER' || session.user.workKind === 'SALES');
+        (session.user.role === 'ADMIN' || session.user.role === 'BRANCH_MANAGER' || ['SALES','STORE'].includes(session.user.workKind));
     const canPlan = session.user.role === 'ADMIN' || session.user.role === 'BRANCH_MANAGER';
 
     return <section className="wh-distribution">
@@ -90,7 +91,7 @@ export default function DistributionPage({ session, onOpenPlanning }: {
             <button type="button" disabled={busy || loading} onClick={() => { void refresh().catch(() => undefined); }}>Tải lại từ máy chủ</button></div>
         <p className="wh-intro">Chuyến nháp chỉ được tạo từ kế hoạch G6 đã phê duyệt. Kho xuất hàng; quầy xác nhận số thực nhận. Hàng đang vận chuyển chưa được cộng vào tồn quầy.</p>
         {canPlan && <div className="wh-dist-panel">
-            <strong>Quy trình bắt buộc: đề xuất → ADMIN khác người lập duyệt → chuyển chuyến nháp.</strong>
+            <strong>Quy trình bắt buộc: đề xuất → quản lý tổng hoặc quản trị viên khác người lập duyệt → chuyển chuyến nháp.</strong>
             <div className="wh-dist-actions"><button type="button" onClick={onOpenPlanning}>Mở Kế hoạch & duyệt G6</button></div>
         </div>}
         <label className="wh-dist-date">Ngày giao <input type="date" value={day} disabled={busy}
@@ -120,7 +121,7 @@ export default function DistributionPage({ session, onOpenPlanning }: {
                             const actual = stopActual(stop.id, item.ingredientId, item.plannedQuantity);
                             const editable = canReceive && stop.status === 'DISPATCHED' && !busy && !uncertain;
                             return <tr key={item.ingredientId}><td>{item.ingredient.code} — {item.ingredient.name}</td>
-                                <td>{item.plannedQuantity} {item.ingredient.unit}</td>
+                                <td>{item.plannedQuantity} {viLabel(item.ingredient.unit)}</td>
                                 <td>{editable ? <input aria-label={`Thực nhận ${item.ingredient.code}`} value={actual.receivedQuantity}
                                     onChange={event => editActual(stop.id, item.ingredientId, 'receivedQuantity', event.target.value, item.plannedQuantity)} /> : (item.receivedQuantity ?? '—')}</td>
                                 <td>{editable ? <input aria-label={`Hỏng ${item.ingredient.code}`} value={actual.damagedQuantity}

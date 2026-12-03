@@ -9,7 +9,7 @@ export type AuditRow = {
 };
 export type StockAuditSnapshot = {
     period:{from:string;to:string};asOf:string;
-    scope:{role:'ADMIN'|'BRANCH_MANAGER';
+    scope:{role:'ADMIN'|'BRANCH_MANAGER';chainWide?:boolean;
         branches:{id:string;code:string;name:string;isActive:boolean}[];
         warehouses:{id:string;code:string;name:string;isActive:boolean}[]};
     counts:{pendingStops:number;receivedStops:number;openDiscrepancies:number;

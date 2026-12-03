@@ -103,3 +103,7 @@ export async function signOut(token: string): Promise<void> {
         sessionStorage.removeItem(TOKEN_KEY);
     }
 }
+
+export function clearLocalSessionIfMatching(token: string): void {
+    try { if (sessionStorage.getItem(TOKEN_KEY) === token) sessionStorage.removeItem(TOKEN_KEY); } catch { /* Storage unavailable. */ }
+}

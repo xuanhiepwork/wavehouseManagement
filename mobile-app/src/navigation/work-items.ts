@@ -44,14 +44,14 @@ export function workItemsFor(user: MobileUser): readonly WorkItem[] {
   if (user.role === 'ADMIN') {
     return [...manager, { href: '/field/deliveries', title: 'Phân phối', subtitle: 'Theo dõi chuyến giao', icon: 'delivery' }];
   }
-  if (user.role === 'BRANCH_MANAGER') return user.workKind === 'GENERAL_MANAGER' ? manager.filter(i=>['/field/sales','/field/schedule'].includes(i.href)) : manager;
+  if (user.role === 'BRANCH_MANAGER') return user.workKind === 'GENERAL_MANAGER' ? [...manager.filter(i=>['/field/manager','/field/sales','/field/schedule','/field/roster','/field/inventory'].includes(i.href)).map(i=>i.href==='/field/manager'?{...i,title:'Quản lý toàn chuỗi'}:i), {href:'/field/deliveries',title:'Phân phối',subtitle:'Theo dõi chuyến giao',icon:'delivery'}] as const : manager;
   if (user.role === 'STAFF' && (user.workKind === 'SALES' || user.workKind === 'STORE')) return sales;
   if (user.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY') return delivery;
   return [];
 }
 export function suggestedItems(): readonly WorkItem[] { return recommendations; }
 export function historyItemsFor(user: MobileUser): readonly WorkItem[] {
-  if (user.workKind === 'GENERAL_MANAGER') return [manager[1]];
+  if (user.workKind === 'GENERAL_MANAGER') return [manager[1],manager[4]];
   if (user.role !== 'STAFF') return [manager[1], manager[2], manager[4]];
   if ((user.workKind === 'SALES' || user.workKind === 'STORE')) return [sales[0], sales[1], sales[2]];
   if (user.workKind === 'KITCHEN_DELIVERY') return [delivery[0]];

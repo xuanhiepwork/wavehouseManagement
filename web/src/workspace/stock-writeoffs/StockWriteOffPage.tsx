@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { stockWriteOffApi, type LocationType, type StockLocation, type StockBalance,
@@ -89,7 +90,7 @@ export default function StockWriteOffPage({session}:{session:AuthSession}) {
     }
     return <section className="wh-g8">
         <div className="wh-heading"><div><p className="wh-eyebrow">G8 / QUẢN LÝ HAO HỤT</p><h2>Hủy hàng và ghi giảm tồn có phê duyệt</h2></div></div>
-        <p className="wh-intro">Chỉ xử lý hàng đã nằm trong tồn kho quầy/kho bếp. Không dùng G8 để trừ tiếp hàng thiếu, hàng hỏng của chuyến G4 chưa từng được cộng vào tồn. Mọi thay đổi phải qua ADMIN khác người lập.</p>
+        <p className="wh-intro">Chỉ xử lý hàng đã nằm trong tồn kho quầy/kho bếp. Không dùng G8 để trừ tiếp hàng thiếu, hàng hỏng của chuyến G4 chưa từng được cộng vào tồn. Mọi thay đổi phải qua quản lý tổng hoặc quản trị viên khác người lập.</p>
         <div className="wh-g8-toolbar"><button type="button" disabled={busy} onClick={()=>{void reload();}}>Tải lại / đối chiếu</button><span>{requests.filter(x=>x.status==='SUBMITTED').length} chứng từ chờ duyệt</span></div>
         {error && <p className="wh-error" role="alert">{error}</p>}
         {message && <p role="status" className="wh-g8-success">{message}</p>}
@@ -105,7 +106,7 @@ export default function StockWriteOffPage({session}:{session:AuthSession}) {
             <label>Chứng cứ và giải trình (10–500 ký tự)<textarea value={evidence} disabled={busy} rows={3} maxLength={500}
                 onChange={e=>{setEvidence(e.target.value);submissionKey.current=null;}} placeholder="Vị trí, ngày phát hiện, đối chiếu số lượng, người kiểm đếm…" /></label>
             {locationId && <div className="wh-g8-table"><table><thead><tr><th>SKU</th><th>Tồn hiện có</th><th>Lượng xin giảm</th></tr></thead><tbody>
-                {balances.map(row=><tr key={row.ingredientId}><td>{row.ingredient.code} — {row.ingredient.name} ({row.ingredient.unit})</td>
+                {balances.map(row=><tr key={row.ingredientId}><td>{row.ingredient.code} — {row.ingredient.name} ({viLabel(row.ingredient.unit)})</td>
                     <td>{row.quantity}</td><td><input aria-label={`Số lượng ${row.ingredient.code}`} inputMode="decimal"
                         value={quantities[row.ingredientId]??''} disabled={busy} placeholder="0" onChange={e=>{setQuantities(curr=>({...curr,[row.ingredientId]:e.target.value}));submissionKey.current=null;}} /></td></tr>)}
                 </tbody></table></div>}
@@ -116,9 +117,9 @@ export default function StockWriteOffPage({session}:{session:AuthSession}) {
             <header><strong>{record.branch?.code??record.warehouse?.code} · {labels[record.reason]}</strong>
                 <span>{record.status==='SUBMITTED'?'Chờ duyệt':record.status==='POSTED'?'Đã ghi giảm':'Từ chối'}</span></header>
             <p>Người lập: {record.createdBy.displayName} · Ngày {new Date(record.createdAt).toLocaleString('vi-VN')} · {record.evidence}</p>
-            <ul>{record.lines.map(line=><li key={line.ingredientId}>{line.ingredient.code}: {line.quantity} {line.ingredient.unit}</li>)}</ul>
-            {record.events.map((event,i)=><p className="wh-g8-event" key={i}>{event.action} · {event.actor.displayName} · {event.note??''}</p>)}
-            {session.user.role==='ADMIN' && record.status==='SUBMITTED' && record.createdById!==session.user.id &&
+            <ul>{record.lines.map(line=><li key={line.ingredientId}>{line.ingredient.code}: {line.quantity} {viLabel(line.ingredient.unit)}</li>)}</ul>
+            {record.events.map((event,i)=><p className="wh-g8-event" key={i}>{viLabel(event.action)} · {event.actor.displayName} · {event.note??''}</p>)}
+            {(session.user.role==='ADMIN'||session.user.workKind==='GENERAL_MANAGER') && record.status==='SUBMITTED' && record.createdById!==session.user.id &&
                 <div className="wh-g8-review"><label>Giải trình phê duyệt<textarea value={notes[record.id]??''} maxLength={500} rows={2}
                     disabled={busy} onChange={e=>setNotes(curr=>({...curr,[record.id]:e.target.value}))} /></label>
                     <button disabled={busy||uncertain} onClick={()=>{void review(record,'POSTED');}}>Phê duyệt và ghi giảm</button>

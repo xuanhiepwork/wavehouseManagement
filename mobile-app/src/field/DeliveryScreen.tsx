@@ -40,12 +40,12 @@ export function TripScreen({id}: {id:string}) {
   const source=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.trip(id,signal),[id]));
   const mutation=useSafeMutation();
   const trip=source.value;
-  const canDispatch=!!trip&&trip.status==='DRAFT'&&(user?.role==='ADMIN'||
+  const canDispatch=!!trip&&trip.status==='DRAFT'&&(user?.role==='ADMIN'||user?.workKind==='GENERAL_MANAGER'||
     (user?.role==='STAFF'&&user.workKind==='KITCHEN_DELIVERY'&&trip.courierId===user.id));
   return <Page title="Chi tiết chuyến" lead="Đọc thông tin trước khi xuất kho. Không tạo chuyến mới hoặc sửa kế hoạch đã duyệt từ điện thoại.">
     <FieldFormNotice tone="warning" title="An toàn giao hàng" message="Chỉ thao tác sau khi dừng xe an toàn. Không dùng màn hình khi đang chạy xe, kể cả để xem điểm kế tiếp."/>
     {trip?<>
-      <Panel><Header>{trip.code}</Header><Status>{trip.status}</Status>
+      <Panel><Header>{trip.code}</Header><Status>{trip.status==='DRAFT'?'Chờ xuất kho':trip.status==='IN_TRANSIT'?'Đang giao':'Đã hoàn tất'}</Status>
         <FieldFactRow label="Kho xuất" value={trip.warehouse?.name}/>
         <FieldFactRow label="Ngày" value={String(trip.businessDate).slice(0,10)}/>
         <FieldFactRow label="Điểm giao" value={trip.stops.length}/>

@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { onlyKeys, readBody, UUID_RE, prismaErrorCode } from '../utils/admin-api';
 import { assertKitchenAccess, parseKitchenLines, type KitchenActor, KitchenError } from './kitchen.service';
@@ -54,7 +55,7 @@ const localDate = () => {
 };
 
 async function warehouseIds(prisma: PrismaClient, actor: DistributionActor): Promise<string[]> {
-    if (actor.role === 'ADMIN') return (await prisma.warehouse.findMany({ where: { isActive: true }, select: { id: true } })).map(x => x.id);
+    if (isChainManager(actor)) return (await prisma.warehouse.findMany({ where: { isActive: true }, select: { id: true } })).map(x => x.id);
     if (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY') {
         return (await prisma.warehouseWorkerAssignment.findMany({
             where: { userId: actor.id, isActive: true, warehouse: { isActive: true } }, select: { warehouseId: true },
@@ -64,8 +65,8 @@ async function warehouseIds(prisma: PrismaClient, actor: DistributionActor): Pro
 }
 
 export async function distributionBranches(prisma: PrismaClient, actor: DistributionActor, businessDate?: string) {
-    if (actor.role === 'ADMIN' || (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY')) {
-        if (actor.role !== 'ADMIN' && !(await warehouseIds(prisma, actor)).length) return [];
+    if (isChainManager(actor) || (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY')) {
+        if (!isChainManager(actor) && !(await warehouseIds(prisma, actor)).length) return [];
         return prisma.branch.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' }, take: 500 });
     }
     const ids = await operationalBranchIds(prisma, actor, date(businessDate ?? localDate()), 'MORNING');
@@ -74,7 +75,7 @@ export async function distributionBranches(prisma: PrismaClient, actor: Distribu
 
 export async function listDistributionTrips(prisma: PrismaClient, actor: DistributionActor, businessDate: string) {
     const at = date(businessDate);
-    const kitchen = actor.role === 'ADMIN' || (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY');
+    const kitchen = isChainManager(actor) || (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY');
     const ids = kitchen ? await warehouseIds(prisma, actor) : await operationalBranchIds(prisma, actor, at, 'MORNING');
     if (!ids.length) return [];
     const trips = await prisma.deliveryTrip.findMany({ where: {
@@ -87,7 +88,7 @@ export async function listDistributionTrips(prisma: PrismaClient, actor: Distrib
 export async function getDistributionTrip(prisma: PrismaClient, actor: DistributionActor, tripId: string) {
     const trip = await prisma.deliveryTrip.findUnique({ where: { id: id(tripId) }, select: tripSelect });
     if (!trip) throw new DistributionError('Không tìm thấy chuyến giao.', 404);
-    const kitchen = actor.role === 'ADMIN' || (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY');
+    const kitchen = isChainManager(actor) || (actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY');
     const ids = kitchen ? await warehouseIds(prisma, actor)
         : await operationalBranchIds(prisma, actor, trip.businessDate, 'MORNING');
     const authorized = kitchen ? ids.includes(trip.warehouseId) : trip.stops.some(stop => ids.includes(stop.branchId));

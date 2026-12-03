@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import {
@@ -349,7 +350,7 @@ export default function ReceivingPage({ session, onUnsavedChange, onWorkingChang
                     <thead><tr><th>Mã / nguyên liệu</th><th>ĐVT</th><th>Theo phiếu</th><th>Thực nhận</th><th>Hỏng</th>
                         <th>Dùng được</th><th>Thiếu</th><th>Thừa</th><th>Giải thích chênh lệch</th></tr></thead>
                     <tbody>{rows.map(row => <tr key={row.ingredientId}>
-                        <td><strong>{row.code}</strong><br />{row.name}</td><td>{row.unit}</td>
+                        <td><strong>{row.code}</strong><br />{row.name}</td><td>{viLabel(row.unit)}</td>
                         <td className="w3-amount">{showQuantity(row.plannedQuantity)}</td>
                         <td><input aria-label={'Thực nhận ' + row.name} value={row.entry.received} disabled={readOnly}
                             inputMode="decimal" placeholder="Chưa đếm" onChange={event => edit(row.ingredientId, 'received', event.target.value)} /></td>

@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { deliveryReconciliationApi, type ReconciliationCase, type RecoveryRequest } from './delivery-reconciliation.api';
@@ -51,13 +52,13 @@ export default function DeliveryReconciliationPage({ session }: {session: AuthSe
             return amount(line.quantity) > amount(item.outstandingQuantity) ||
                 (item.ingredient.unit === 'piece' && !Number.isInteger(amount(line.quantity)));
         })) { setError('Số lượng không được vượt số hàng còn thiếu; đơn vị cái phải là số nguyên.'); return; }
-        if (!window.confirm('Gửi yêu cầu ghi nhận hàng tìm thấy? Chứng từ cần ADMIN khác duyệt; gửi chưa thay đổi tồn kho.')) return;
+        if (!window.confirm('Gửi yêu cầu ghi nhận hàng tìm thấy? Chứng từ cần quản lý tổng hoặc quản trị viên khác người lập duyệt; gửi chưa thay đổi tồn kho.')) return;
         if (!key.current) key.current = crypto.randomUUID();
         lock.current = true; setBusy(true); setError(''); setMessage('');
         try {
             await deliveryReconciliationApi.submit(session,{submissionKey:key.current,discrepancyId:record.id,
                 evidence:evidence.trim(),lines});
-            await refresh(); clearDraft(); setMessage('Đã gửi chứng từ. Tồn kho chưa thay đổi; chờ ADMIN xét duyệt.');
+            await refresh(); clearDraft(); setMessage('Đã gửi chứng từ. Tồn kho chưa thay đổi; chờ cấp quản lý có thẩm quyền xét duyệt.');
         } catch (cause) { setUncertain(true); setError(cause instanceof Error ? cause.message : 'Không gửi được chứng từ.'); }
         finally {lock.current=false;setBusy(false);}
     }
@@ -79,7 +80,7 @@ export default function DeliveryReconciliationPage({ session }: {session: AuthSe
     const totalPending = requests.filter(x=>x.status==='SUBMITTED').length;
     return <section className="wh-g5">
         <div className="wh-heading"><div><p className="wh-eyebrow">G7 / ĐỐI SOÁT KHO</p><h2>Đối soát giao hàng và thu hồi hàng thiếu</h2></div></div>
-        <p className="wh-intro">Hàng G4 đã thực nhận chỉ được ghi tồn một lần. Hàng hỏng và còn thiếu không tự động tạo bút toán. Chỉ hàng thiếu được tìm thấy, kiểm đếm lại và được ADMIN phê duyệt mới ghi tăng tồn quầy.</p>
+        <p className="wh-intro">Hàng G4 đã thực nhận chỉ được ghi tồn một lần. Hàng hỏng và còn thiếu không tự động tạo bút toán. Chỉ hàng thiếu được tìm thấy, kiểm đếm lại và được quản lý tổng hoặc quản trị viên phê duyệt mới ghi tăng tồn quầy.</p>
         <div className="wh-g6-toolbar"><label>Ngày giao <input type="date" value={day} onChange={event=>{setDay(event.target.value);clearDraft();}} /></label>
             <button type="button" disabled={busy} onClick={()=>{void reload();}}>Tải lại / đối chiếu</button>
             <span>{cases.length} hồ sơ · {totalPending} chứng từ chờ duyệt</span></div>
@@ -99,7 +100,7 @@ export default function DeliveryReconciliationPage({ session }: {session: AuthSe
                 {selected===record.id ? <div className="wh-g6-review">
                     <p><strong>Yêu cầu ghi nhận hàng tìm thấy:</strong> nhập lượng thực kiểm tại quầy; không ghi nhận hàng hỏng hoặc thiếu chưa tìm thấy.</p>
                     {record.items.filter(x=>amount(x.outstandingQuantity)>0).map(item=><label key={item.ingredientId}>
-                        {item.ingredient.code} (tối đa {item.outstandingQuantity} {item.ingredient.unit})
+                        {item.ingredient.code} (tối đa {item.outstandingQuantity} {viLabel(item.ingredient.unit)})
                         <input type="text" inputMode="decimal" placeholder="0" value={quantities[item.ingredientId]??''}
                             onChange={e=>setQuantities(old=>({...old,[item.ingredientId]:e.target.value}))} />
                     </label>)}
@@ -116,11 +117,11 @@ export default function DeliveryReconciliationPage({ session }: {session: AuthSe
         <h3>Chứng từ thu hồi và lịch sử phê duyệt</h3>
         <div className="wh-g6-list">{requests.map(request=><article key={request.id} className="wh-g6-card">
             <header><strong>{request.branch.code} · {request.discrepancy.stop.trip.code}</strong>
-                <span>{request.status==='SUBMITTED'?'Chờ ADMIN':request.status==='POSTED'?'Đã ghi sổ':'Từ chối'}</span></header>
+                <span>{request.status==='SUBMITTED'?'Chờ duyệt':request.status==='POSTED'?'Đã ghi sổ':'Từ chối'}</span></header>
             <p>Người lập: {request.createdBy.displayName} · Chứng cứ: {request.evidence}</p>
             <p>{request.lines.map(x=>`${x.ingredient.code}: ${x.quantity} ${x.ingredient.unit}`).join(' · ')}</p>
             {request.reviewNote && <p>Kết luận: {request.reviewNote} — {request.reviewedBy?.displayName}</p>}
-            {request.status==='SUBMITTED' && session.user.role==='ADMIN' && request.createdById!==session.user.id &&
+            {request.status==='SUBMITTED' && (session.user.role==='ADMIN'||session.user.workKind==='GENERAL_MANAGER') && request.createdById!==session.user.id &&
                 request.discrepancy.stop.receivedById!==session.user.id && <div className="wh-g6-review">
                 <label>Giải trình quyết định<textarea maxLength={500} value={reviewNote[request.id]??''}
                     onChange={e=>setReviewNote(old=>({...old,[request.id]:e.target.value}))} /></label>
@@ -128,7 +129,7 @@ export default function DeliveryReconciliationPage({ session }: {session: AuthSe
                 <button type="button" disabled={busy||uncertain} onClick={()=>{void review(request,'REJECTED');}}>Từ chối</button>
             </div>}
             {request.status==='SUBMITTED' && session.user.id===request.createdById && <p>Người lập không được tự phê duyệt.</p>}
-            <details><summary>Lịch sử chứng từ ({request.events.length})</summary><ul>{request.events.map((event,i)=><li key={i}>{new Date(event.createdAt).toLocaleString('vi-VN')}: {event.action} — {event.actor.displayName}. {event.note}</li>)}</ul></details>
+            <details><summary>Lịch sử chứng từ ({request.events.length})</summary><ul>{request.events.map((event,i)=><li key={i}>{new Date(event.createdAt).toLocaleString('vi-VN')}: {viLabel(event.action)} — {event.actor.displayName}. {event.note}</li>)}</ul></details>
         </article>)}
         {!requests.length && <p>Chưa có chứng từ thu hồi nào cho ngày được chọn.</p>}</div>
     </section>;

@@ -1,3 +1,4 @@
+import { isChainManager } from '../services/workforce-policy';
 /** G5: read-only kitchen-to-branch planning on top of existing B7/AI3.
  * No new forecast model, stock mutation, automatic approval or dispatch.
  * ADMIN may turn a reviewed result into a G4 DRAFT via the existing distribution API.
@@ -29,10 +30,10 @@ const ids = (value: unknown): string[] => {
 };
 async function scope(db: PrismaClient, actor: Actor) {
     const current = await db.user.findUnique({ where: { id: actor.id },
-        select: { role: true, isActive: true, areaId: true, area: { select: { isActive: true } } } });
+        select: { role: true, workKind: true, branchId: true, isActive: true, areaId: true, area: { select: { isActive: true } } } });
     if (!current?.isActive || !['ADMIN', 'BRANCH_MANAGER'].includes(current.role) ||
-        (current.role === 'BRANCH_MANAGER' && (!current.areaId || !current.area?.isActive))) {
-        throw new ScopeError('Chỉ ADMIN và quản lý khu vực còn hiệu lực được xem kế hoạch.');
+        (!isChainManager(current) && current.role === 'BRANCH_MANAGER' && (!current.areaId || !current.area?.isActive))) {
+        throw new ScopeError('Chỉ quản trị viên và quản lý còn hiệu lực được xem kế hoạch.');
     }
     return current;
 }
@@ -50,11 +51,11 @@ export function createKitchenPlanningRouter(db: PrismaClient) {
             const [warehouses, branches] = await Promise.all([
                 db.warehouse.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' }, take: 100 }),
                 db.branch.findMany({ where: { isActive: true,
-                    ...(current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}) },
+                    ...(!isChainManager(current) && current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}) },
                     select: { id: true, code: true, name: true, areaId: true }, orderBy: { code: 'asc' }, take: 500 }),
             ]);
             res.setHeader('Cache-Control', 'no-store');
-            res.json({ warehouses, branches, canCreateG4Draft: current.role === 'ADMIN' });
+            res.json({ warehouses, branches, canCreateG4Draft: isChainManager(current) });
         } catch (error) { failure(res, error); }
     });
     router.get('/recommendations', async (req, res) => {
@@ -70,7 +71,7 @@ export function createKitchenPlanningRouter(db: PrismaClient) {
             if (req.query.withAi !== undefined && !['true', 'false'].includes(String(req.query.withAi)))
                 throw new ScopeError('Tham số AI không hợp lệ.', 400);
             const count = await db.branch.count({ where: { id: { in: destinationBranchIds }, isActive: true,
-                ...(current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}) } });
+                ...(!isChainManager(current) && current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}) } });
             if (count !== destinationBranchIds.length) throw new ScopeError('Có quầy ngoài khu vực quản lý hoặc đã ngừng hoạt động.');
             const data = await buildRestockRecommendations(db, {
                 sourceWarehouseId: warehouseId.toLowerCase(), destinationBranchIds, businessDate, shift: 'MORNING',
@@ -97,7 +98,7 @@ export function createKitchenPlanningRouter(db: PrismaClient) {
             }
             res.setHeader('Cache-Control', 'no-store');
             res.json({ data, ai, draftCreationRequiresAdminConfirmation: true,
-                note: 'G5 chỉ xem trước. Tạo chuyến G4 DRAFT cần ADMIN xác nhận; chưa xuất hoặc giữ hàng.' });
+                note: 'G5 chỉ xem trước. Tạo chuyến G4 DRAFT cần quản lý tổng hoặc quản trị viên xác nhận; chưa xuất hoặc giữ hàng.' });
         } catch (error) { failure(res, error); }
     });
     router.get('/operations', async (req, res) => {
@@ -106,7 +107,7 @@ export function createKitchenPlanningRouter(db: PrismaClient) {
             const businessDate = day(req.query.businessDate);
             const current = await scope(db, res.locals.authUser as Actor);
             const branches = await db.branch.findMany({ where: { isActive: true,
-                ...(current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}) },
+                ...(!isChainManager(current) && current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}) },
                 select: { id: true, code: true, name: true, areaId: true }, take: 500 });
             const branchIds = branches.map(x => x.id);
             const [stops, reports, stockCounts] = await Promise.all([

@@ -28,3 +28,7 @@
 .wh-schedule-panel fieldset label { display: flex; align-items: center; gap: 8px; }
 .wh-schedule-panel input[type="checkbox"] { width: 18px; min-height: 18px; flex: none; }
 .wh-schedule-panel button[aria-pressed="true"] { background: #f0dcbc; color: #5b070d; }
+
+.wh-amend-form { display: grid; gap: 12px; }
+.wh-amend-form label { display: grid; gap: 5px; }
+.wh-amend-form textarea { min-height: 90px; resize: vertical; }

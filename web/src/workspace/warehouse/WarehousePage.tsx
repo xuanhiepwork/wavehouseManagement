@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import {
@@ -184,7 +185,7 @@ export default function WarehousePage({ session, mode, plan, onPlanChange, onDir
                                 <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Nhập từ khóa…" />
                             </label>
                             <div className="w5-table-wrap"><table className="w5-table"><thead><tr><th>Mã</th><th>Nguyên liệu</th><th>Đơn vị</th><th>Tồn hệ thống</th></tr></thead>
-                                <tbody>{filteredBalances.map(row => <tr key={`${row.branchId}:${row.ingredientId}`}><td>{row.code || '—'}</td><td>{row.name}</td><td>{row.unit}</td><td className="w5-number">{displayQuantity(row.quantity)}</td></tr>)}</tbody></table></div>
+                                <tbody>{filteredBalances.map(row => <tr key={`${row.branchId}:${row.ingredientId}`}><td>{row.code || '—'}</td><td>{row.name}</td><td>{viLabel(row.unit)}</td><td className="w5-number">{displayQuantity(row.quantity)}</td></tr>)}</tbody></table></div>
                             {filteredBalances.length === 0 && <p className="w5-empty">Không có dòng phù hợp trong dữ liệu vừa tải.</p>}
                         </div>
                     )}
@@ -231,7 +232,7 @@ export default function WarehousePage({ session, mode, plan, onPlanChange, onDir
                             <p className="w5-muted">Nguồn: {plan.sourceBranch.code} — {plan.sourceBranch.name}. Lịch sử: {plan.historyWindowDays} ngày. Hệ số dự phòng: {plan.safetyMultiplier}. Cập nhật lúc {new Date(plan.fetchedAt).toLocaleString('vi-VN')}.</p>
                             <div className="w5-table-wrap"><table className="w5-table"><thead><tr><th>Chi nhánh nhận</th><th>Nguyên liệu</th><th>Tồn điểm nhận</th><th>Nhu cầu dự báo</th><th>Cần bổ sung</th><th>Kho có thể cấp</th><th>Còn thiếu</th><th>Mẫu</th></tr></thead>
                                 <tbody>{plan.recommendations.map(row => <tr key={lineId(row)}>
-                                    <td>{row.destinationBranchCode || row.destinationBranchName}</td><td>{row.ingredientCode ? `${row.ingredientCode} — ` : ''}{row.ingredientName} <small>({row.unit})</small></td>
+                                    <td>{row.destinationBranchCode || row.destinationBranchName}</td><td>{row.ingredientCode ? `${row.ingredientCode} — ` : ''}{row.ingredientName} <small>({viLabel(row.unit)})</small></td>
                                     <td className="w5-number">{displayQuantity(row.onHand)}</td><td className="w5-number">{displayQuantity(row.predictedConsumption)}</td>
                                     <td className="w5-number">{displayQuantity(row.requestedQuantity)}</td><td className="w5-number w5-strong">{displayQuantity(row.proposedDeliveryQuantity)}</td>
                                     <td className="w5-number">{displayQuantity(row.unfulfilledQuantity)}</td><td title={row.forecastMethod}>{row.historySamples}{row.forecastMethod !== 'MATCHED_DAY_AND_SHIFT' ? ' ⚠' : ''}</td>
@@ -268,7 +269,7 @@ export default function WarehousePage({ session, mode, plan, onPlanChange, onDir
                                 return <tr key={id}>
                                     <td><input type="checkbox" checked={selected[id] !== false} onChange={event => setSelected(current => ({ ...current, [id]: event.target.checked }))} aria-label={`Chọn ${row.ingredientName} cho ${row.destinationBranchName}`} /></td>
                                     <td>{row.destinationBranchCode || row.destinationBranchName}</td>
-                                    <td>{row.ingredientName} <small>({row.unit})</small></td>
+                                    <td>{row.ingredientName} <small>({viLabel(row.unit)})</small></td>
                                     <td className="w5-number">{displayQuantity(row.requestedQuantity)}</td>
                                     <td className="w5-number">{displayQuantity(row.proposedDeliveryQuantity)}</td>
                                     <td><input className="w5-quantity" type="text" inputMode="decimal" value={quantity} onChange={event => setQuantities(current => ({ ...current, [id]: event.target.value }))} aria-label={`Lượng chuẩn bị ${row.ingredientName} tại ${row.destinationBranchName}`} aria-invalid={Boolean(error)} />{error && selected[id] !== false && <small className="w5-invalid">{error}</small>}</td>

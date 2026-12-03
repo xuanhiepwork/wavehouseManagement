@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 /** G8: submitted write-off requests are immutable; only a different ADMIN may post a decrement.
  * A write-off applies to exactly one physical location and never modifies a delivery case.
  */
@@ -34,10 +35,10 @@ function qty(value: unknown) {
 }
 async function identity(db: Database, actor: DistributionActor) {
     const user = await db.user.findUnique({ where: { id: actor.id }, select: {
-        id: true, role: true, workKind: true, isActive: true, areaId: true, area: { select: { isActive: true } },
+        id: true, role: true, workKind: true, isActive: true, branchId: true, areaId: true, area: { select: { isActive: true } },
     } });
     if (!user?.isActive) throw new WriteOffError('Tài khoản không còn hoạt động.', 403);
-    if (user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive))
+    if (!isChainManager(user) && user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive))
         throw new WriteOffError('Quản lý chưa có khu vực hoạt động.', 403);
     return user;
 }
@@ -48,13 +49,13 @@ async function authorize(db: Database, actor: DistributionActor, locationType: L
             id: true, code: true, name: true, isActive: true, areaId: true,
         } });
         if (!branch?.isActive) throw new WriteOffError('Quầy không còn hoạt động.', 404);
-        if (user.role !== 'ADMIN' && (user.role !== 'BRANCH_MANAGER' || branch.areaId !== user.areaId))
+        if (!isChainManager(user) && (user.role !== 'BRANCH_MANAGER' || branch.areaId !== user.areaId))
             throw new WriteOffError('Không có quyền điều chỉnh tồn tại quầy.', 403);
         return user;
     }
     const warehouse = await db.warehouse.findUnique({ where: { id: locationId }, select: { isActive: true } });
     if (!warehouse?.isActive) throw new WriteOffError('Kho không còn hoạt động.', 404);
-    if (user.role === 'ADMIN') return user;
+    if (isChainManager(user)) return user;
     if (user.role !== 'STAFF' || user.workKind !== 'KITCHEN_DELIVERY')
         throw new WriteOffError('Không có quyền với kho bếp.', 403);
     const assigned = await db.warehouseWorkerAssignment.findUnique({
@@ -91,9 +92,9 @@ export async function listWriteOffTargets(db: PrismaClient, actor: DistributionA
     const user = await identity(db, actor);
     const [branches, warehouses] = await Promise.all([
         user.role === 'STAFF' ? Promise.resolve([]) : db.branch.findMany({ where: {
-            isActive: true, ...(user.role === 'BRANCH_MANAGER' ? { areaId: user.areaId! } : {}),
+            isActive: true, ...(!isChainManager(user) && user.role === 'BRANCH_MANAGER' ? { areaId: user.areaId! } : {}),
         }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' }, take: 250 }),
-        user.role === 'BRANCH_MANAGER' || (user.role === 'STAFF' && user.workKind !== 'KITCHEN_DELIVERY')
+        !isChainManager(user) && user.role === 'BRANCH_MANAGER' || (user.role === 'STAFF' && user.workKind !== 'KITCHEN_DELIVERY')
             ? Promise.resolve([]) : db.warehouse.findMany({ where: {
                 isActive: true,
                 ...(user.role === 'STAFF' ? { workers: { some: { userId: user.id, isActive: true } } } : {}),
@@ -119,7 +120,7 @@ export async function listWriteOffs(db: PrismaClient, actor: DistributionActor) 
     const user = await identity(db, actor);
     if (user.role === 'STAFF' && user.workKind !== 'KITCHEN_DELIVERY')
         throw new WriteOffError('Không có quyền truy cập chứng từ G8.', 403);
-    return db.stockWriteOff.findMany({ where: user.role === 'ADMIN' ? {} : user.role === 'BRANCH_MANAGER'
+    return db.stockWriteOff.findMany({ where: isChainManager(user) ? {} : !isChainManager(user) && user.role === 'BRANCH_MANAGER'
         ? { branch: { areaId: user.areaId! } }
         : { warehouse: { workers: { some: { userId: user.id, isActive: true } } } },
         select: detailSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 150 });
@@ -190,7 +191,7 @@ export async function reviewWriteOff(db: PrismaClient, actor: DistributionActor,
     const reviewNote = note(body.note);
     return db.$transaction(async tx => {
         const reviewer = await identity(tx, actor);
-        if (reviewer.role !== 'ADMIN') throw new WriteOffError('Chỉ ADMIN được phê duyệt G8.', 403);
+        if (!isChainManager(reviewer)) throw new WriteOffError('Chỉ quản lý tổng hoặc quản trị viên được phê duyệt G8.', 403);
         const request = await tx.stockWriteOff.findUnique({ where: { id: uuid(id) }, include: {
             lines: { include: { ingredient: { select: { unit: true } } } },
         } });

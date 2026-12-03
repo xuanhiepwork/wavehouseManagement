@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { deliveryDiscrepancyApi, type DiscrepancyRecord } from './delivery-discrepancies.api';
@@ -69,7 +70,7 @@ export default function DeliveryDiscrepanciesPage({ session }:{session:AuthSessi
                         onClick={()=>{setSelected(item.id);setNote('');setClassification('SHORTAGE');}}>Phân loại và kết luận</button>}
                     {session.user.id===item.stop.receivedById && <p>Người đã nhận hàng phải chuyển hồ sơ cho quản lý/ADMIN khác kết luận.</p>}
                 </>}
-            <details><summary>Lịch sử xử lý ({item.events.length})</summary><ul>{item.events.map(e=><li key={e.id}>{new Date(e.createdAt).toLocaleString('vi-VN')}: {e.action} — {e.actor.displayName}. {e.note}</li>)}</ul></details>
+            <details><summary>Lịch sử xử lý ({item.events.length})</summary><ul>{item.events.map(e=><li key={e.id}>{new Date(e.createdAt).toLocaleString('vi-VN')}: {viLabel(e.action)} — {e.actor.displayName}. {e.note}</li>)}</ul></details>
         </article>)}
         {!items.length && <p>Không có hồ sơ chênh lệch được ghi nhận cho ngày này.</p>}</div>
     </section>;
