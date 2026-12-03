@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {isSiteKind,readTasks,isOperationsStaff,canStaffSite,siteCapacity,validCoverage,readWeek,isFutureSlot}=require(process.argv[2]||'../dist/services/schedule-publication-policy.js');
+const counter={role:'STAFF',workKind:'SALES',areaId:'area-a',branchId:null};
+const store={role:'STAFF',workKind:'STORE',areaId:null,branchId:'store-a'};
+const ops={role:'STAFF',workKind:'KITCHEN_DELIVERY',areaId:null,branchId:null};
+const quầy={id:'counter-a',areaId:'area-a',siteKind:'COUNTER'};
+const cửaHàng={id:'store-a',areaId:'area-a',siteKind:'STORE'};
+test('site kind explicit; no silent classification',()=>{assert.ok(isSiteKind('UNCLASSIFIED'));assert.ok(isSiteKind('COUNTER'));assert.ok(isSiteKind('STORE'));assert.equal(isSiteKind('WAREHOUSE'),false);});
+test('counter staff can move between counters in same area only',()=>{assert.ok(canStaffSite(counter,quầy));assert.ok(canStaffSite(counter,{...quầy,id:'counter-b'}));assert.equal(canStaffSite(counter,{...quầy,areaId:'area-b'}),false);assert.equal(canStaffSite(counter,cửaHàng),false);});
+test('store staff are fixed to a store, not counters or other stores',()=>{assert.ok(canStaffSite(store,cửaHàng));assert.equal(canStaffSite(store,{...cửaHàng,id:'store-b'}),false);assert.equal(canStaffSite(store,quầy),false);});
+test('unknown branch type and operations/manager cannot be assigned to sales',()=>{assert.equal(canStaffSite(counter,{...quầy,siteKind:'UNCLASSIFIED'}),false);assert.equal(canStaffSite(ops,quầy),false);assert.equal(canStaffSite({...counter,role:'BRANCH_MANAGER'},quầy),false);});
+test('counter coverage exactly 1–3, never zero or four',()=>{for(const n of [1,2,3])assert.ok(validCoverage('COUNTER',n));for(const n of [-1,0,4,2.5,NaN])assert.equal(validCoverage('COUNTER',n),false);assert.equal(siteCapacity('COUNTER'),3);});
+test('store requires coverage but no assumed maximum',()=>{assert.equal(siteCapacity('STORE'),null);assert.ok(validCoverage('STORE',4));assert.equal(validCoverage('STORE',0),false);assert.equal(validCoverage('UNCLASSIFIED',1),false);});
+test('operations tasks canonical order and nonempty unique values',()=>{assert.deepEqual(readTasks(['DELIVERY','KITCHEN']),['KITCHEN','DELIVERY']);for(const bad of [[],['KITCHEN','KITCHEN'],['MARKETING'],null,'KITCHEN',[{},'KITCHEN']])assert.equal(readTasks(bad),null);});
+test('only staff operations profile',()=>{assert.ok(isOperationsStaff(ops));assert.equal(isOperationsStaff(counter),false);assert.equal(isOperationsStaff({...ops,role:'ADMIN'}),false);});
+test('week starts Monday, valid dates only',()=>{assert.equal(readWeek('2026-12-07').to.toISOString().slice(0,10),'2026-12-13');assert.equal(readWeek('2026-12-08'),null);assert.equal(readWeek('2026-02-30'),null);});
+test('future slot boundary uses Vietnam calendar date',()=>{const now=new Date('2026-12-03T17:00:00Z');assert.equal(isFutureSlot(new Date('2026-12-04T00:00:00Z'),now),false);assert.ok(isFutureSlot(new Date('2026-12-05T00:00:00Z'),now));});

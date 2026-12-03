@@ -18,12 +18,16 @@ export function ScheduleScreen() {
   const allAreas = user?.role === 'ADMIN' || user?.workKind === 'GENERAL_MANAGER';
   const areas=useFieldRead(useCallback((signal:AbortSignal)=>allAreas?fieldApi.areas(signal):Promise.resolve([]),[allAreas]));
   const isSales=user?.role==='STAFF'&&((user.workKind==='SALES'&&!!user.areaId)||(user.workKind==='STORE'&&!!user.branchId));
+  const isOperations=user?.role==='STAFF'&&user.workKind==='KITCHEN_DELIVERY';
+  const [showOperations,setShowOperations]=useState(false);
+  const operationsView=isOperations||(allAreas&&showOperations);
+  const canRegister=isSales||isOperations;
   const registration=useFieldRead(useCallback(async(signal:AbortSignal)=>{
-    if(!isSales)return null;
+    if(!canRegister)return null;
     const window=await fieldApi.registrationWindow(signal);
     const entries=await fieldApi.availability(window.weekStart,window.weekEnd,signal);
     return {window,entries};
-  },[isSales,user?.id]));
+  },[canRegister,user?.id]));
   useEffect(()=>{
     const value=registration.value;
     if(value&&value.window.weekStart!==loadedWindow){
@@ -33,13 +37,15 @@ export function ScheduleScreen() {
   },[registration.value,loadedWindow]);
   const query=useFieldRead(useCallback(async(signal:AbortSignal)=>{
     if(!validDay(selectedDay))throw Error('Ngày cần đúng YYYY-MM-DD.');
-    if(allAreas&&!selectedArea)return {assignments:[]};
+    if(operationsView)return {assignments:[],operations:await fieldApi.operationAssignments(selectedDay,selectedDay,signal)};
+    if(allAreas&&!selectedArea)return {assignments:[],operations:[]};
     const assignments=await fieldApi.assignments(selectedDay,selectedDay,allAreas?selectedArea:user?.areaId??undefined,signal);
-    return {assignments};
-  },[selectedDay,allAreas,user?.areaId,isSales,selectedArea]));
+    return {assignments,operations:[]};
+  },[selectedDay,allAreas,user?.areaId,selectedArea,operationsView,user?.id]));
   const mutation=useSafeMutation();
   return <Page title="Lịch làm việc" lead="Hiển thị đúng quầy, ngày và ca trên máy chủ. Lưu lịch rảnh chỉ cho chính tài khoản nhân viên.">
-    {allAreas?<Panel>
+    {allAreas?<Panel><Action label={operationsView?'Chuyển sang lịch bán hàng':'Chuyển sang lịch vận hành'} onPress={()=>setShowOperations(v=>!v)}/></Panel>:null}
+    {allAreas&&!operationsView?<Panel>
       <Header>Chọn khu vực xem lịch</Header>
       {areas.value?.map(area=><Action key={area.id} secondary={selectedArea!==area.id}
         label={`${selectedArea===area.id?'✓ ':''}${area.name}`} onPress={()=>setSelectedArea(area.id)}/>)}
@@ -49,15 +55,16 @@ export function ScheduleScreen() {
       <FieldInput label="Ngày (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-11-26"/>
       <Action label="Xem ngày đã chọn" disabled={!validDay(date)} onPress={()=>setSelectedDay(date)}/>
     </Panel>
-    <FieldListHeading title={`Phân công ngày ${selectedDay}`} count={query.value?.assignments.length} unit="ca"/>
+    <FieldListHeading title={`Phân công ngày ${selectedDay}`} count={operationsView?query.value?.operations.length:query.value?.assignments.length} unit="ca"/>
     {query.value?.assignments.map(a=><Panel key={a.id}>
       <Header>{a.branch?.name??'Quầy'}</Header>
-      <Copy>{formatShift(a.shift)} · {a.status==='SCHEDULED'?'Đang phân công':'Đã hủy'}</Copy>
+      <Copy>{formatShift(a.shift)} · {a.status==='SCHEDULED'?'Chính thức':a.status==='DRAFT'?'Nháp':'Đã hủy'}</Copy>
       <Copy small>Nhân viên: {a.user?.displayName??'—'}</Copy>
     </Panel>)}
-    {query.value!==null&&query.value.assignments.length===0?<FieldEmptyRecords title="Chưa có lịch phân công" description="Không có ca được phân công trong ngày và phạm vi đã chọn."/>:null}
+    {query.value?.operations.map(a=><Panel key={a.id}><Header>{a.user.displayName}</Header><Copy>{formatShift(a.shift)} · {a.status==='SCHEDULED'?'Chính thức':a.status==='DRAFT'?'Nháp':'Đã hủy'}</Copy><Copy>Nhiệm vụ: {a.tasks.map(t=>({KITCHEN:'Bếp',WAREHOUSE:'Kho',DELIVERY:'Giao hàng'}[t])).join(', ')}</Copy></Panel>)}
+    {query.value!==null&&query.value.assignments.length===0&&query.value.operations.length===0?<FieldEmptyRecords title="Chưa có lịch phân công" description="Không có ca được phân công trong ngày và phạm vi đã chọn."/>:null}
     <LoadControl loading={query.loading} error={query.error} onRefresh={()=>{void query.refresh();}}/>
-    {isSales?<>
+    {canRegister?<>
       <Header>Đăng ký lịch rảnh tuần tiếp theo</Header>
       <FieldFormSection title="Đăng ký theo tuần" description="Chỉ đăng ký vào thứ 5, tối thiểu 4 buổi. Đây chưa phải lịch phân công chính thức.">
         <LoadControl loading={registration.loading} error={registration.error} onRefresh={()=>{setLoadedWindow('');void registration.refresh();}}/>

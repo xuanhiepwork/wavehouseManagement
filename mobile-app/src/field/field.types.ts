@@ -1,10 +1,15 @@
 export type WorkShift = 'MORNING' | 'AFTERNOON' | 'EVENING';
-export interface NamedPlace { id: string; code: string; name: string; isActive?: boolean }
+export interface NamedPlace { id: string; code: string; name: string; isActive?: boolean; siteKind?: 'UNCLASSIFIED'|'COUNTER'|'STORE' }
 export interface WorkAssignment {
   id: string; branchId: string; userId: string; businessDate: string; shift: WorkShift;
-  status: 'SCHEDULED' | 'CANCELLED'; version: number;
+  status: 'DRAFT' | 'SCHEDULED' | 'CANCELLED'; version: number;
   branch: NamedPlace; user: { id: string; displayName: string; areaId?: string | null };
 }
+export interface OperationAssignment {
+  id:string; userId:string; businessDate:string; shift:WorkShift; tasks: ('KITCHEN'|'WAREHOUSE'|'DELIVERY')[];
+  status:'DRAFT'|'SCHEDULED'|'CANCELLED'; version:number; user:{id:string;displayName:string};
+}
+export interface SchedulePlan { id:string; branchId:string; businessDate:string; shift:WorkShift; status:string; branch:{name:string;siteKind:string} }
 export interface Availability {
   id: string; userId: string; businessDate: string; shift: WorkShift; available: boolean;
   user?: { id: string; displayName: string };

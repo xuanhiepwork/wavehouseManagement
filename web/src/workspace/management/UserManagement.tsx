@@ -97,7 +97,7 @@ export default function UserManagement({ session, ...activity }: Props) {
         if (!selected && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || form.password.length < 12 || form.password.length > 128)) {
             setError('Email không hợp lệ hoặc mật khẩu chưa đủ 12–128 ký tự.'); return;
         }
-        if (!selected && form.position === 'STORE_STAFF' && !branches.some(branch => branch.id === form.branchId && branch.isActive)) {
+        if (!selected && form.position === 'STORE_STAFF' && !branches.some(branch => branch.id === form.branchId && branch.isActive && branch.siteKind === 'STORE')) {
             setError('Cần chọn một chi nhánh đang hoạt động. Hãy tải lại danh sách nếu trạng thái chi nhánh đã thay đổi.'); return;
         }
         if (!selected && (form.position === 'COUNTER_STAFF' || form.position === 'AREA_MANAGER') && !areas.some(a => a.id === form.areaId && a.isActive)) { setError('Cần chọn khu vực đang hoạt động.'); return; }
@@ -188,7 +188,7 @@ export default function UserManagement({ session, ...activity }: Props) {
                         {['COUNTER_STAFF','AREA_MANAGER'].includes(form.position) && <label>Khu vực<select value={form.areaId} required onChange={event=>setForm(previous=>({...previous,areaId:event.target.value}))}>
                             <option value="">Chọn khu vực đang hoạt động</option>{areas.filter(a=>a.isActive).map(a=><option key={a.id} value={a.id}>{a.name} ({a.code})</option>)}</select></label>}
                         {form.position === 'STORE_STAFF' && <label>Cửa hàng<select value={form.branchId} required onChange={event=>setForm(previous=>({...previous,branchId:event.target.value}))}>
-                            <option value="">Chọn cửa hàng đang hoạt động</option>{branches.filter(b=>b.isActive).map(b=><option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}</select></label>}
+                            <option value="">Chọn cửa hàng đang hoạt động</option>{branches.filter(b=>b.isActive && b.siteKind === 'STORE').map(b=><option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}</select></label>}
                         </>}
                         {!selected && <label>Mật khẩu ban đầu (12–128 ký tự)<input type="password" value={form.password} minLength={12} maxLength={128} required autoComplete="new-password"
                             onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} /></label>}

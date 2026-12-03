@@ -3,7 +3,9 @@ import type { AuthSession, UserRole } from '../auth';
 import { apiRequest } from '../api';
 
 export type ManagedRole = 'STAFF' | 'BRANCH_MANAGER';
+export type SiteKind = 'UNCLASSIFIED' | 'COUNTER' | 'STORE';
 export type BranchRecord = {
+    siteKind?: SiteKind;
     id: string; code: string; name: string; isActive: boolean; createdAt: string; updatedAt: string;
 };
 export type UserRecord = {
@@ -38,7 +40,7 @@ function active(value: unknown): boolean {
 function branch(value: unknown): BranchRecord {
     const row = record(value);
     return { id: id(row.id), code: requiredString(row.code), name: requiredString(row.name),
-        isActive: active(row.isActive), createdAt: requiredString(row.createdAt), updatedAt: requiredString(row.updatedAt) };
+        siteKind: row.siteKind === 'COUNTER' || row.siteKind === 'STORE' ? row.siteKind : 'UNCLASSIFIED', isActive: active(row.isActive), createdAt: requiredString(row.createdAt), updatedAt: requiredString(row.updatedAt) };
 }
 function user(value: unknown): UserRecord {
     const row = record(value);
@@ -81,10 +83,10 @@ export async function loadBranchOptions(session: AuthSession): Promise<BranchRec
 export function getBranch(session: AuthSession, branchId: string): Promise<BranchRecord> {
     return detail(session, `/branches/${encodeURIComponent(branchId)}`, branch);
 }
-export function createBranch(session: AuthSession, input: { code: string; name: string }): Promise<BranchRecord> {
+export function createBranch(session: AuthSession, input: { code: string; name: string; siteKind?: SiteKind }): Promise<BranchRecord> {
     return detail(session, '/branches', branch, { method: 'POST', body: input });
 }
-export function updateBranch(session: AuthSession, branchId: string, input: { name: string; isActive: boolean }): Promise<BranchRecord> {
+export function updateBranch(session: AuthSession, branchId: string, input: { name: string; isActive: boolean; siteKind?: SiteKind }): Promise<BranchRecord> {
     return detail(session, `/branches/${encodeURIComponent(branchId)}`, branch, { method: 'PATCH', body: input });
 }
 export async function listUsers(session: AuthSession, requestedPage: number, filters: UserFilters): Promise<Page<UserRecord>> {

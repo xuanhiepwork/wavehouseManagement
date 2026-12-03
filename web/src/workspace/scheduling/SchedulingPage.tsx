@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import { apiRequest } from '../api';
 import './SchedulingPage.css';
+import OperationsSchedulePage from './OperationsSchedulePage';
 
 type Shift = 'MORNING' | 'AFTERNOON' | 'EVENING';
 type Area = { id: string; code: string; name: string; isActive: boolean };
-type Branch = { id: string; code: string; name: string; isActive: boolean };
-type Staff = { id: string; displayName: string; role: string; workKind: string };
+type Branch = { id: string; code: string; name: string; isActive: boolean; siteKind?: 'COUNTER' | 'STORE' | 'UNCLASSIFIED' };
+type Plan = { id: string; branchId: string; businessDate: string; shift: Shift; status: string; branch: { name: string; siteKind: string } };
+type Staff = { id: string; displayName: string; role: string; workKind: string; branchId?: string | null };
 type Availability = { id: string; userId: string; businessDate: string; shift: Shift; available: boolean; user: { displayName: string } };
 type Assignment = { id: string; userId: string; branchId: string; businessDate: string; shift: Shift;
     status: string; version: number; user: { displayName: string }; branch: { name: string; code: string } };
@@ -27,6 +29,12 @@ function offsetDay(day: string, offset: number): string {
 function asDay(value: string) { return value.slice(0, 10); }
 
 export default function SchedulingPage({ session }: { session: AuthSession }) {
+    const [view, setView] = useState<'sales'|'operations'>('sales');
+    if (session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY') return <OperationsSchedulePage session={session}/>;
+    const chain = session.user.role === 'ADMIN' || session.user.workKind === 'GENERAL_MANAGER';
+    return <>{chain && <div className="wh-schedule-toolbar wh-schedule-panel"><button type="button" aria-pressed={view==='sales'} onClick={()=>setView('sales')}>Lịch bán hàng</button><button type="button" aria-pressed={view==='operations'} onClick={()=>setView('operations')}>Lịch vận hành</button></div>}{chain && view==='operations' ? <OperationsSchedulePage session={session}/> : <SalesSchedulingPage session={session}/>}</>;
+}
+function SalesSchedulingPage({ session }: { session: AuthSession }) {
     const manager = session.user.role !== 'STAFF';
     const [week, setWeek] = useState(() => monday(new Date()));
     const [areas, setAreas] = useState<Area[]>([]);
@@ -34,6 +42,9 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
     const [branches, setBranches] = useState<Branch[]>([]);
     const [employees, setEmployees] = useState<Staff[]>([]);
     const [availability, setAvailability] = useState<Availability[]>([]);
+    const [plans, setPlans] = useState<Plan[]>([]);
+    const [moveTargets,setMoveTargets] = useState<Record<string,string>>({});
+    const [loading,setLoading] = useState(false);
     const [assignments, setAssignments] = useState<Assignment[]>([]);
     const [day, setDay] = useState(() => formatDay(new Date()));
     const [shift, setShift] = useState<Shift>('MORNING');
@@ -61,6 +72,7 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
     useEffect(() => {
         if (!areaId) return;
         let active = true;
+        setLoading(true); setBranches([]); setEmployees([]); setAvailability([]); setAssignments([]); setPlans([]); setMoveTargets({});
         const from = week, to = offsetDay(week, 6);
         const query = new URLSearchParams({ from, to, areaId }).toString();
         const requests = [
@@ -68,13 +80,14 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
             manager ? apiRequest<{ items: Staff[] }>(session, `/areas/${areaId}/users`) : Promise.resolve({ items: [] as Staff[] }),
             apiRequest<{ items: Availability[] }>(session, `/scheduling/availability?${query}`),
             apiRequest<{ items: Assignment[] }>(session, `/scheduling/assignments?${query}`),
+            manager ? apiRequest<{ items: Plan[] }>(session, `/scheduling/plans?${new URLSearchParams({weekStart:week,areaId})}`) : Promise.resolve({items:[] as Plan[]}),
         ] as const;
-        void Promise.all(requests).then(([b, u, a, s]) => {
+        void Promise.all(requests).then(([b, u, a, s, p]) => {
             if (!active) return;
-            setBranches(b.items); setEmployees(u.items); setAvailability(a.items); setAssignments(s.items);
-            setBranchId(previous => b.items.some(item => item.id === previous) ? previous : b.items[0]?.id ?? '');
+            setBranches(b.items); setEmployees(u.items); setAvailability(a.items); setAssignments(s.items); setPlans(p.items);
+            setBranchId(previous => b.items.some(item => item.id === previous && item.isActive && ['COUNTER','STORE'].includes(item.siteKind??'')) ? previous : b.items.find(b=>b.isActive && ['COUNTER','STORE'].includes(b.siteKind??''))?.id ?? '');
             setEmployeeId(previous => u.items.some(item => item.id === previous) ? previous : u.items.find(x => x.role === 'STAFF' && ['SALES','STORE'].includes(x.workKind))?.id ?? '');
-        }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Không thể tải lịch.'); });
+        }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Không thể tải lịch.'); }).finally(()=>{if(active)setLoading(false);});
         return () => { active = false; };
     }, [session, areaId, week, revision, manager]);
 
@@ -111,32 +124,50 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
             await apiRequest(session, '/scheduling/assignments', { method: 'POST', body: {
                 userId: employeeId, branchId, businessDate: day, shift,
             } });
-            setMessage('Đã phân công nhân viên.'); setWeek(monday(new Date(`${day}T12:00:00`))); refresh();
+            setMessage('Đã lưu phân công nháp.'); setWeek(monday(new Date(`${day}T12:00:00`))); refresh();
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể phân công.'); }
         finally { setBusy(false); }
     }
-    async function changeAssignment(item: Assignment, status: 'CANCELLED' | 'SCHEDULED') {
+    async function changeAssignment(item: Assignment, status: 'CANCELLED' | 'DRAFT', target?: string) {
         if (busy) return;
-        const label = status === 'CANCELLED' ? 'hủy' : 'khôi phục';
+        const label = status === 'CANCELLED' ? 'hủy' : target ? 'chuyển hoặc khôi phục' : 'khôi phục';
         if (!window.confirm(`Xác nhận ${label} ca ${SHIFT_NAMES[item.shift]} của ${item.user.displayName} ngày ${asDay(item.businessDate)}?`)) return;
         setBusy(true); setError(''); setMessage('');
         try {
-            await apiRequest(session, `/scheduling/assignments/${item.id}`, { method: 'PATCH', body: { status, expectedVersion: item.version } });
+            await apiRequest(session, `/scheduling/assignments/${item.id}`, { method: 'PATCH', body: { status, expectedVersion: item.version, ...(target ? {branchId:target}: {}) } });
             setMessage('Đã cập nhật phân công.'); refresh();
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể cập nhật phân công.'); }
         finally { setBusy(false); }
     }
 
-    const validEmployees = employees.filter(item => item.role === 'STAFF' && ['SALES','STORE'].includes(item.workKind));
+    const selectedBranch = branches.find(b => b.id === branchId);
+    const validEmployees = employees.filter(item => item.role === 'STAFF' && (selectedBranch?.siteKind === 'COUNTER' ? item.workKind === 'SALES' : selectedBranch?.siteKind === 'STORE' && item.workKind === 'STORE' && item.branchId === branchId) && availability.some(a => a.userId === item.id && a.available && asDay(a.businessDate) === day && a.shift === shift) && !assignments.some(a => a.userId === item.id && asDay(a.businessDate) === day && a.shift === shift && a.status !== 'CANCELLED'));
+    const plan = plans.find(p=>p.branchId===branchId && asDay(p.businessDate)===day && p.shift===shift);
+    async function planSlot(open: boolean, target = {branchId, businessDate: day, shift}) {
+        if (busy || !target.branchId) return;
+        setBusy(true); setError(''); setMessage('');
+        try { await apiRequest(session, '/scheduling/plans', {method:'POST', body:{...target,open}}); setMessage(open?'Đã mở ca nháp.':'Đã đóng ca nháp.'); refresh(); }
+        catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể lưu ca hoạt động.'); }
+        finally { setBusy(false); }
+    }
+    async function publish() {
+        if (busy || !areaId || !window.confirm('Công bố toàn bộ ca nháp trong tuần của khu vực này? Lịch chính thức chưa hỗ trợ chỉnh sửa trong phiên bản này.')) return;
+        setBusy(true); setError(''); setMessage('');
+        try { await apiRequest(session,'/scheduling/publish',{method:'POST',body:{areaId,weekStart:week}}); setMessage('Đã công bố lịch chính thức.'); refresh(); }
+        catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể công bố.'); }
+        finally { setBusy(false); }
+    }
+    const targetPlans = (item: Assignment) => plans.filter(p=>p.status==='DRAFT'&&p.shift===item.shift&&asDay(p.businessDate)===asDay(item.businessDate)&&p.branchId!==item.branchId);
     const dayInViewedWeek = day >= week && day <= offsetDay(week, 6);
-    const occupied = assignments.filter(item => item.branchId === branchId && asDay(item.businessDate) === day && item.shift === shift && item.status === 'SCHEDULED').length;
+    const occupied = assignments.filter(item => item.branchId === branchId && asDay(item.businessDate) === day && item.shift === shift && item.status !== 'CANCELLED').length;
     const availableShifts = availability.filter(item => item.available);
+    const weekCounts = employees.filter(u=>u.role==='STAFF' && ['SALES','STORE'].includes(u.workKind)).map(u=>({name:u.displayName,count:availableShifts.filter(a=>a.userId===u.id).length}));
     return <section className="wh-scheduling">
         <div className="wh-heading">
             <div><p className="wh-eyebrow">WAVEHOUSE / NHÂN SỰ</p><h2>Lịch làm việc theo khu vực</h2></div>
             <button type="button" onClick={refresh} disabled={busy}>Tải lịch mới nhất</button>
         </div>
-        <p className="wh-intro">Nhân viên bán hàng thuộc khu vực; quầy làm việc được quản lý phân công theo từng ca. Lịch không tự thay đổi quyền báo cáo cũ.</p>
+        <p className="wh-intro">Mở ca hoạt động, xếp nhân viên đã đăng ký rảnh, sau đó công bố lịch tuần. Chỉ lịch chính thức mới cấp quyền tác nghiệp theo ca.</p>
         {error && <p className="wh-schedule-error" role="alert">{error} Nếu không rõ kết quả thao tác, tải lại lịch trước khi gửi lần nữa.</p>}
         {message && <p className="wh-schedule-success" role="status">{message}</p>}
         {!areas.length && <p className="wh-schedule-warning">Chưa có khu vực được phân công. Quản trị viên cần tạo khu vực, gán quầy và nhân viên trước khi lập lịch.</p>}
@@ -147,15 +178,15 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
                 </select>
             </label>
             <div className="wh-schedule-week">
-                <button type="button" disabled={busy} onClick={() => setWeek(day => offsetDay(day, -7))}>Tuần trước</button>
+                <button type="button" disabled={busy} onClick={() => {const next=offsetDay(week,-7);setWeek(next);setDay(next);setEmployeeId('');}}>Tuần trước</button>
                 <strong>{week} → {offsetDay(week, 6)}</strong>
-                <button type="button" disabled={busy} onClick={() => setWeek(day => offsetDay(day, 7))}>Tuần sau</button>
+                <button type="button" disabled={busy} onClick={() => {const next=offsetDay(week,7);setWeek(next);setDay(next);setEmployeeId('');}}>Tuần sau</button>
             </div>
         </div>
         {areaId && <div className="wh-schedule-grid">
             {manager ? <form className="wh-schedule-panel" onSubmit={assign}>
-                <h3>Phân công ca làm việc</h3>
-                <label>Ngày làm việc<input type="date" required value={day} onChange={event => setDay(event.target.value)} /></label>
+                <h3>Lập ca nháp và phân công</h3>
+                <label>Ngày làm việc<input type="date" required min={week} max={offsetDay(week,6)} value={day} onChange={event => setDay(event.target.value)} /></label>
                 <label>Ca
                     <select value={shift} onChange={event => setShift(event.target.value as Shift)}>
                         {SHIFTS.map(value => <option key={value} value={value}>{SHIFT_NAMES[value]}</option>)}
@@ -169,15 +200,17 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
                         </select>
                     </label>
                     <label>Quầy
-                        <select value={branchId} required onChange={event => setBranchId(event.target.value)}>
+                        <select value={branchId} required onChange={event => {setBranchId(event.target.value);setEmployeeId('');}}>
                             <option value="">Chọn quầy</option>
-                            {branches.filter(x => x.isActive).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                            {branches.filter(x => x.isActive && (x.siteKind==='COUNTER'||x.siteKind==='STORE')).map(item => <option key={item.id} value={item.id}>{item.name} ({item.siteKind==='COUNTER'?'Quầy mang đi':'Cửa hàng'})</option>)}
                         </select>
                     </label>
-                    <p className="wh-schedule-hint">Nhân viên phải đăng ký rảnh ở ca này. Mỗi quầy tối đa 3 người. Backend kiểm tra giới hạn và trùng ca.</p>
-                    <p>{dayInViewedWeek ? `Đã phân công: ${occupied}/3 người` : "Ngày đã chọn không nằm trong tuần đang xem; máy chủ sẽ kiểm tra giới hạn."}</p>
+                    <p className="wh-schedule-hint">Mỗi quầy mang đi có 1–3 người/ca. Cửa hàng chỉ nhận nhân viên được gán cố định. Mở ca nháp trước khi phân công.</p>
+                    <p>{dayInViewedWeek ? `Đã xếp: ${occupied}${selectedBranch?.siteKind==='COUNTER'?'/3':''} người` : "Ngày đã chọn không nằm trong tuần đang xem; máy chủ sẽ kiểm tra giới hạn."}</p>
                 </>
-                <button type="submit" className="wh-primary" disabled={busy || !employeeId || !branchId || (dayInViewedWeek && occupied >= 3)}>{busy ? 'Đang lưu…' : 'Phân công nhân viên'}</button>
+                <p>Trạng thái ca: {plan?.status==='DRAFT'?'Đang lập nháp':plan?.status==='PUBLISHED'?'Đã công bố':'Chưa mở'}</p>
+                <button type="button" disabled={busy || loading || !dayInViewedWeek || !selectedBranch || !['COUNTER','STORE'].includes(selectedBranch.siteKind??'') || plan?.status==='DRAFT'||plan?.status==='PUBLISHED'} onClick={()=>void planSlot(true)}>Mở ca hoạt động</button>
+                <button type="submit" className="wh-primary" disabled={busy || loading || !dayInViewedWeek || !validEmployees.some(e=>e.id===employeeId) || plan?.status!=='DRAFT' || (selectedBranch?.siteKind==='COUNTER' && occupied>=3)}>{busy ? 'Đang lưu…' : 'Lưu phân công nháp'}</button>
             </form> : <form className="wh-schedule-panel" onSubmit={sendAvailability}>
                 <h3>Đăng ký lịch rảnh tuần tiếp theo</h3>
                 {registration && <p>{registration.weekStart} – {registration.weekEnd}</p>}
@@ -192,21 +225,29 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
             </form>}
             <section className="wh-schedule-panel">
                 <h3>Đăng ký rảnh trong tuần</h3>
+                {manager && weekCounts.map((u,i)=><p key={i}>{u.name}: {u.count}/4 buổi {u.count<4?'— chưa đủ':''}</p>)}
                 {!availableShifts.length ? <p className="wh-schedule-hint">Chưa có dữ liệu đăng ký trong tuần.</p> :
                     <ul className="wh-schedule-availability">{availableShifts.map(item => <li key={item.id}>
                         <span>{asDay(item.businessDate)} · {SHIFT_NAMES[item.shift]}</span><strong>{item.user.displayName}</strong>
                     </li>)}</ul>}
             </section>
         </div>}
+        {manager && areaId && <section className="wh-schedule-panel"><h3>Ca hoạt động trong tuần</h3>
+            <p>Chỉ ca được mở mới cần bố trí nhân viên. Các ca chưa đủ người sẽ chặn công bố.</p>
+            <div className="wh-schedule-scroll"><table><thead><tr><th>Điểm bán</th><th>Ngày</th><th>Ca</th><th>Nhân sự</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{plans.filter(p=>p.status!=='CANCELLED').map(p=>{
+                const count=assignments.filter(a=>a.branchId===p.branchId&&asDay(a.businessDate)===asDay(p.businessDate)&&a.shift===p.shift&&a.status!=='CANCELLED').length;
+                return <tr key={p.id}><td>{p.branch.name}</td><td>{asDay(p.businessDate)}</td><td>{SHIFT_NAMES[p.shift]}</td><td>{count}{p.branch.siteKind==='COUNTER'?'/3':''}{count===0?' — thiếu người':''}</td><td>{p.status==='PUBLISHED'?'Đã công bố':'Nháp'}</td><td>{p.status==='DRAFT'&&<button type="button" disabled={busy||count>0} onClick={()=>void planSlot(false,{branchId:p.branchId,businessDate:asDay(p.businessDate),shift:p.shift})}>Đóng ca</button>}</td></tr>;
+            })}</tbody></table></div>
+            <button type="button" className="wh-primary" disabled={busy||loading||!plans.some(p=>p.status==='DRAFT')} onClick={()=>void publish()}>Công bố lịch tuần của khu vực</button>
+        </section>}
         <section className="wh-schedule-panel">
             <h3>Phân công trong tuần</h3>
             <div className="wh-schedule-scroll"><table>
                 <thead><tr><th>Ngày</th><th>Ca</th><th>Nhân viên</th><th>Quầy</th><th>Trạng thái</th>{manager && <th>Thao tác</th>}</tr></thead>
                 <tbody>{assignments.map(item => <tr key={item.id}>
                     <td>{asDay(item.businessDate)}</td><td>{SHIFT_NAMES[item.shift]}</td><td>{item.user.displayName}</td>
-                    <td>{item.branch.name}</td><td>{item.status === 'SCHEDULED' ? 'Đã phân công' : 'Đã hủy'}</td>
-                    {manager && <td><button type="button" disabled={busy} onClick={() => void changeAssignment(item, item.status === 'SCHEDULED' ? 'CANCELLED' : 'SCHEDULED')}>
-                        {item.status === 'SCHEDULED' ? 'Hủy ca' : 'Khôi phục'}</button></td>}
+                    <td>{item.branch.name}</td><td>{item.status === 'SCHEDULED' ? 'Chính thức' : item.status==='DRAFT'?'Nháp':'Đã hủy'}</td>
+                    {manager && <td>{item.status==='SCHEDULED'?'Chỉ đọc':<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
                 </tr>)}{!assignments.length && <tr><td colSpan={manager ? 6 : 5}>Chưa có phân công cho tuần này.</td></tr>}</tbody>
             </table></div>
         </section>

@@ -1,7 +1,7 @@
 import { getCatalogBaseUrl } from '../config/catalog.ts';
 import { clearAuthSessionIfTokenMatches, currentAccessToken } from '../auth/session.ts';
 import type { Availability, DeliveryTrip, NamedPlace, OperationsSummary, SalesInput, SalesReport,
-  StockBalance, StockCountSummary, WorkAssignment, WorkContext, WorkShift } from './field.types.ts';
+  StockBalance, StockCountSummary, WorkAssignment, WorkContext, WorkShift, OperationAssignment, SchedulePlan } from './field.types.ts';
 
 export type ApiFailure = 'CONFIGURATION' | 'SESSION' | 'FORBIDDEN' | 'CONFLICT' | 'INVALID' | 'NOT_FOUND'
   | 'NETWORK' | 'TIMEOUT' | 'SERVER' | 'MALFORMED';
@@ -95,6 +95,10 @@ export const fieldApi = {
   },
   assignments: async (from: string, to: string, areaId?: string, signal?: AbortSignal) =>
     items<WorkAssignment>(await call<unknown>(`/scheduling/assignments${qs({from,to,areaId})}`, 'GET', undefined, signal)),
+  operationAssignments: async(from:string,to:string,signal?:AbortSignal)=>items<OperationAssignment>(await call<unknown>(`/scheduling/operations/assignments${qs({from,to})}`,'GET',undefined,signal)),
+  schedulePlans: async(areaId:string,weekStart:string,signal?:AbortSignal)=>items<SchedulePlan>(await call<unknown>(`/scheduling/plans${qs({areaId,weekStart})}`,'GET',undefined,signal)),
+  openScheduleSlot: async(branchId:string,businessDate:string,shift:WorkShift)=>data<unknown>(await call<unknown>('/scheduling/plans','POST',{branchId,businessDate,shift,open:true})),
+  publishSchedule: async(areaId:string,weekStart:string)=>data<unknown>(await call<unknown>('/scheduling/publish','POST',{areaId,weekStart})),
   availability: async (from: string, to: string, signal?: AbortSignal, areaId?:string) =>
     items<Availability>(await call<unknown>(`/scheduling/availability${qs({from,to,areaId})}`, 'GET', undefined, signal)),
   setAvailability: async (businessDate: string, shift: WorkShift, available: boolean) =>
@@ -159,11 +163,11 @@ export const fieldApi = {
   areas: async(signal?:AbortSignal)=>items<NamedPlace>(await call<unknown>('/areas','GET',undefined,signal)),
   areaBranches: async(areaId:string,signal?:AbortSignal)=>items<NamedPlace>(await call<unknown>(
     `/areas/${validSegment(areaId)}/branches`,'GET',undefined,signal)),
-  areaUsers: async(areaId:string,signal?:AbortSignal)=>items<{id:string;displayName:string;role:string;workKind:string}>(
+  areaUsers: async(areaId:string,signal?:AbortSignal)=>items<{id:string;displayName:string;role:string;workKind:string;branchId?:string|null}>(
     await call<unknown>(`/areas/${validSegment(areaId)}/users`,'GET',undefined,signal)),
   createAssignment: async(payload:{userId:string;branchId:string;businessDate:string;shift:WorkShift})=>
     data<WorkAssignment>(await call<unknown>('/scheduling/assignments','POST',payload)),
-  changeAssignment: async(id:string,expectedVersion:number,body:{branchId?:string;status?:'SCHEDULED'|'CANCELLED'})=>
+  changeAssignment: async(id:string,expectedVersion:number,body:{branchId?:string;status?:'DRAFT'|'CANCELLED'})=>
     data<WorkAssignment>(await call<unknown>(`/scheduling/assignments/${validSegment(id)}`,'PATCH',{
       ...body,expectedVersion,
     })),

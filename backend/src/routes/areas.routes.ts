@@ -1,3 +1,4 @@
+import { vietnamDate } from '../services/weekly-schedule-policy';
 import { isChainManager, isStoreStaff } from '../services/workforce-policy';
 import { Router, type Response } from 'express';
 import type { PrismaClient } from '../generated/prisma/client';
@@ -96,7 +97,7 @@ export function createAreasRouter(prisma: PrismaClient) {
                 return void res.status(403).json({ error: 'Ngoài phạm vi khu vực được phân công.' });
             }
             const items = await prisma.branch.findMany({ where: { areaId: req.params.id, ...(isStoreStaff(actor) ? { id: actor.branchId! } : {}) },
-                select: { id: true, code: true, name: true, isActive: true }, orderBy: { code: 'asc' } });
+                select: { id: true, code: true, name: true, isActive: true, siteKind: true }, orderBy: { code: 'asc' } });
             res.json({ items });
         } catch (error) { sendFailure(res, error); }
     });
@@ -128,7 +129,7 @@ export function createAreasRouter(prisma: PrismaClient) {
                 return void res.status(403).json({ error: 'Ngoài phạm vi quản lý nhân sự.' });
             }
             const items = await prisma.user.findMany({ where: { isActive: true, OR: [{ areaId: req.params.id }, { role: 'STAFF', workKind: 'STORE', branch: { areaId: req.params.id } }] },
-                select: { id: true, displayName: true, role: true, workKind: true, areaId: true },
+                select: { id: true, displayName: true, role: true, workKind: true, areaId: true, branchId: true },
                 orderBy: { displayName: 'asc' }, take: 300 });
             res.json({ items });
         } catch (error) { sendFailure(res, error); }
@@ -144,7 +145,7 @@ export function createAreasRouter(prisma: PrismaClient) {
         try {
             const user = await prisma.user.findUnique({ where: { id: body.userId } });
             if (!user?.isActive || (user.role !== 'STAFF' || user.workKind === 'STORE')) return void res.status(409).json({ error: 'Chỉ STAFF đang hoạt động mới thuộc nhóm kho bếp/giao hàng.' });
-            const scheduled = await prisma.shiftAssignment.count({ where: { userId: user.id, status: 'SCHEDULED' } });
+            const scheduled = await prisma.shiftAssignment.count({ where: { userId: user.id, status: { in: ['DRAFT','SCHEDULED'] }, businessDate: { gte: vietnamDate() } } });
             if (scheduled) return void res.status(409).json({ error: 'Nhân viên vẫn có phân công quầy; cần hủy/chuyển phân công trước.' });
             const data = await prisma.user.update({ where: { id: user.id, areaId: user.areaId },
                 data: { areaId: null, workKind: 'KITCHEN_DELIVERY' },
@@ -172,6 +173,7 @@ export function createAreasRouter(prisma: PrismaClient) {
             if (user.branch?.areaId && user.branch.areaId !== area.id) {
                 return void res.status(409).json({ error: 'Chi nhánh cũ của nhân viên chưa thuộc khu vực này.' });
             }
+            if (user.workKind === 'KITCHEN_DELIVERY' && await prisma.operationShift.count({ where: { userId: user.id, status: { in: ['DRAFT','SCHEDULED'] }, businessDate: { gte: vietnamDate() } } })) return void res.status(409).json({ error: 'Nhân viên còn lịch vận hành chưa hủy.' });
             const workKind = 'SALES';
             const data = await prisma.user.update({ where: { id: user.id, areaId: user.areaId },
                 data: { areaId: area.id, workKind },

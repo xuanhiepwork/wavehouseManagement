@@ -214,7 +214,7 @@ export default function WorkspaceApp() {
         if (!session || forms.working || logoutLock.current || !navigation.some(item => item.id === section && (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && item.id === 'ai-forecast')) &&
             (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast'].includes(item.id)) &&
             !(session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY' &&
-            ['sales', 'reconciliation', 'scheduling', 'shift'].includes(item.id)) &&
+            ['sales', 'reconciliation', 'shift'].includes(item.id)) &&
             !(session.user.role === 'STAFF' && session.user.workKind !== 'KITCHEN_DELIVERY' && ['kitchen', 'stock-writeoffs'].includes(item.id)))) return false;
         setActive(section);
         setVisited(previous => new Set(previous).add(section));
@@ -231,7 +231,7 @@ export default function WorkspaceApp() {
     const isCentralStaff = session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY';
     const allowed = navigation.filter(item => (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && item.id === 'ai-forecast')) &&
             (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast'].includes(item.id)) &&
-        !(isCentralStaff && ['sales', 'reconciliation', 'scheduling', 'shift'].includes(item.id)) &&
+        !(isCentralStaff && ['sales', 'reconciliation', 'shift'].includes(item.id)) &&
         !(session.user.role === 'STAFF' && !isCentralStaff && ['kitchen', 'stock-writeoffs'].includes(item.id)));
     const selected = allowed.find(item => item.id === active) ?? allowed[0];
     async function logout() {

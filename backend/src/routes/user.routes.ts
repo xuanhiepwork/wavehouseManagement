@@ -148,7 +148,7 @@ export function createUserRouter(
             const passwordHash = await hashPassword(password);
             const user = await prisma.$transaction(async tx => {
                 if (typeof areaId === 'string' && !(await tx.area.findFirst({ where: { id: areaId, isActive: true } }))) return null;
-                if (typeof branchId === 'string' && !(await tx.branch.findFirst({ where: { id: branchId, isActive: true, area: { isActive: true } } }))) return null;
+                if (typeof branchId === 'string' && !(await tx.branch.findFirst({ where: { id: branchId, isActive: true, siteKind: 'STORE', area: { isActive: true } } }))) return null;
                 return tx.user.create({ data: { email, displayName, passwordHash, role: profile.role, workKind: profile.workKind,
                     areaId: typeof areaId === 'string' ? areaId : null, branchId: typeof branchId === 'string' ? branchId : null }, select: userSelect });
             }, { isolationLevel: 'Serializable' });
