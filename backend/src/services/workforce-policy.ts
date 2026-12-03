@@ -28,7 +28,7 @@ export function positionScope(position: Position) {
 }
 // Deny unreviewed routes for the new chain-manager profile; never grant admin middleware.
 export function generalManagerRouteAllowed(method: string, url: string): boolean {
-    const path = url.split('?')[0].replace(/\/+$/, '');
+    const path = (url.split('?')[0] ?? '').replace(/\/+$/, '');
     const read = method === 'GET' || method === 'HEAD';
     if (read && /^\/api\/(areas|scheduling|sales-reports|shift-stock-counts|operational-branches|ingredients|products|recipes)(?:\/|$)/.test(path)) return true;
     if (read && (path === '/api/branches' || path === '/api/dashboard/summary' || path === '/api/restock-planning/recommendations' || path === '/api/restock-planning/calendar')) return true;
