@@ -97,7 +97,7 @@ function RestockPlanner({ session, branches, branchError, onReloadBranches }: { 
 }
 
 function ManagementDashboard({ session, onNavigate }: Props) {
-    const isAdmin = session.user.role === 'ADMIN';
+    const isAdmin = session.user.role === 'ADMIN' || session.user.workKind === 'GENERAL_MANAGER';
     const [filters, setFilters] = useState<DashboardFilters>(() => ({ ...defaultDateRange(), branchId: '' }));
     const [branches, setBranches] = useState<DashboardBranch[]>([]);
     const [branchError, setBranchError] = useState('');
@@ -237,7 +237,7 @@ function ManagementDashboard({ session, onNavigate }: Props) {
 
 export default function AreaDashboard(props: Props) {
     if (props.session.user.role === 'STAFF' ||
-        (props.session.user.role === 'BRANCH_MANAGER' && !props.session.user.areaId)) {
+        (props.session.user.role === 'BRANCH_MANAGER' && props.session.user.workKind !== 'GENERAL_MANAGER' && !props.session.user.areaId)) {
         return <p className="wh-error" role="alert">Tài khoản không có quyền xem dashboard quản lý hoặc chưa được phân công khu vực.</p>;
     }
     return <ManagementDashboard key={`${props.session.user.id}:${props.session.user.areaId ?? ''}`} {...props} />;

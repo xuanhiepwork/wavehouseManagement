@@ -38,7 +38,7 @@ async function apiGet(session: AuthSession, endpoint: string, signal?: AbortSign
     return data;
 }
 function assertAdmin(session: AuthSession): void {
-    if (session.user.role !== 'ADMIN') throw new Error('Chỉ ADMIN được truy cập dữ liệu dự báo và kế hoạch bổ sung.');
+    if (session.user.role !== 'ADMIN' && session.user.workKind !== 'GENERAL_MANAGER') throw new Error('Chỉ quản trị viên và quản lý tổng được xem dự báo.');
 }
 function branchRow(value: unknown): Branch {
     const row = asRecord(value);

@@ -25,7 +25,7 @@ export function RosterScreen(){
   },[areaId,day]));
   const mutation=useSafeMutation();
   if(user?.role==='STAFF')return <Page title="Chỉ dành cho quản lý"><Warning>Nhân viên xem lịch của mình tại trang Ca làm.</Warning></Page>;
-  const available=roster.value?.users.filter(u=>u.role==='STAFF'&&u.workKind==='SALES'
+  const available=roster.value?.users.filter(u=>u.role==='STAFF'&&(u.workKind==='SALES'||u.workKind==='STORE')
     &&roster.value?.availability.some(a=>a.userId===u.id&&a.shift===shift&&a.available))??[];
   const assignments=roster.value?.assignments??[];
   return <Page title="Phân công ca trong khu" lead="Chọn nhân viên đã đăng ký rảnh. Backend kiểm tra trùng ca và phạm vi khu vực trước khi lưu.">

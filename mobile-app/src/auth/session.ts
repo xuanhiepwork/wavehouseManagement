@@ -1,6 +1,6 @@
 /** Session data is intentionally process-memory-only: no token on disk or in Expo public config. */
 export type MobileRole = 'ADMIN' | 'BRANCH_MANAGER' | 'STAFF';
-export type MobileWorkKind = 'SALES' | 'KITCHEN_DELIVERY' | null;
+export type MobileWorkKind = 'SALES' | 'KITCHEN_DELIVERY' | 'STORE' | 'GENERAL_MANAGER' | null;
 export interface MobileUser {
   readonly id: string;
   readonly email: string;

@@ -1,3 +1,4 @@
+import { isChainManager, isStoreStaff } from './workforce-policy';
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { onlyKeys, readBody, UUID_RE } from '../utils/admin-api';
 
@@ -109,33 +110,34 @@ type ScopedActor = SalesActor & { areaId: string | null; workKind: string };
 async function resolveActor(tx: Prisma.TransactionClient, actor: SalesActor): Promise<ScopedActor> {
     const user = await tx.user.findUnique({ where: { id: actor.id },
         select: { id: true, role: true, branchId: true, areaId: true, workKind: true, isActive: true,
-            area: { select: { isActive: true } } } });
+            area: { select: { isActive: true } }, branch: { select: { isActive: true } } } });
     if (!user?.isActive) throw new SalesReportError('Account inactive or unavailable', 403, 'FORBIDDEN');
-    if (user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive)) {
+    if (user.role === 'BRANCH_MANAGER' && !isChainManager(user) && (!user.areaId || !user.area?.isActive)) {
         throw new SalesReportError('Manager has no active area assignment', 403, 'FORBIDDEN');
     }
     if (user.role === 'STAFF' && (
-        user.workKind !== 'SALES' || !user.areaId || !user.area?.isActive
+        !(isStoreStaff(user) && user.branch?.isActive) && (user.workKind !== 'SALES' || !user.areaId || !user.area?.isActive)
     )) {
         throw new SalesReportError('Sales staff needs an active area assignment', 403, 'FORBIDDEN');
     }
     return { id: user.id, role: user.role, branchId: user.branchId, areaId: user.areaId, workKind: user.workKind };
 }
 function scope(actor: ScopedActor, reading = false): Prisma.SalesReportWhereInput {
-    if (actor.role === 'ADMIN') return {};
+    if (isChainManager(actor)) return {};
     if (actor.role === 'BRANCH_MANAGER') return { branch: { areaId: actor.areaId! } };
+    if (isStoreStaff(actor)) return reading ? { branchId: actor.branchId! } : { branchId: actor.branchId!, createdById: actor.id };
     if (reading && actor.areaId) return { branch: { areaId: actor.areaId } };
     return { createdById: actor.id };
 }
 async function assertStaffAssignment(tx: Prisma.TransactionClient, actor: ScopedActor,
     branchId: string, businessDate: Date, shift: Shift): Promise<void> {
     if (actor.role !== 'STAFF') return;
-    if (!actor.areaId) throw new SalesReportError('Sales staff has no assigned area', 403, 'FORBIDDEN');
+    if (!actor.areaId && !isStoreStaff(actor)) throw new SalesReportError('Sales staff has no assigned area', 403, 'FORBIDDEN');
     const assignment = await tx.shiftAssignment.findUnique({ where: { userId_businessDate_shift: {
         userId: actor.id, businessDate, shift,
     } }, select: { branchId: true, status: true, branch: { select: { areaId: true, isActive: true } } } });
     if (!assignment || assignment.status !== 'SCHEDULED' || assignment.branchId !== branchId ||
-        !assignment.branch.isActive || assignment.branch.areaId !== actor.areaId) {
+        !assignment.branch.isActive || (isStoreStaff(actor) ? branchId !== actor.branchId : assignment.branch.areaId !== actor.areaId)) {
         throw new SalesReportError('No active shift assignment at this branch/date/shift', 403, 'SHIFT_ASSIGNMENT_REQUIRED');
     }
 }
@@ -259,11 +261,11 @@ export function createSalesReportService(db: PrismaClient) {
         }),
         list: (actor: SalesActor, query: SalesQuery) => transaction(async tx => {
             const effective = await resolveActor(tx, actor);
-            if (effective.role === 'BRANCH_MANAGER' && query.branchId) {
+            if (effective.role === 'BRANCH_MANAGER' && !isChainManager(effective) && query.branchId) {
                 const branch = await tx.branch.findUnique({ where: { id: query.branchId }, select: { areaId: true } });
                 if (branch?.areaId !== effective.areaId) throw new SalesReportError('Forbidden branch', 403, 'FORBIDDEN');
             }
-            const where: Prisma.SalesReportWhereInput = { ...scope(effective, true),
+            const where: Prisma.SalesReportWhereInput = { AND: [scope(effective, true)],
                 ...(query.branchId ? { branchId: query.branchId } : {}), ...(query.shift ? { shift: query.shift } : {}),
                 ...(query.status ? { status: query.status } : {}),
                 ...((query.from || query.to) ? { businessDate: { ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lte: query.to } : {}) } } : {}) };

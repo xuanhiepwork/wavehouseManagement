@@ -1,3 +1,4 @@
+import { isGeneralManager, isStoreStaff } from '../services/workforce-policy';
 import { randomBytes } from 'node:crypto';
 import { Router, type Request } from 'express';
 import type { PrismaClient } from '../generated/prisma/client';
@@ -140,10 +141,13 @@ export function createAuthRouter(
             if (
                 !user ||
                 !user.isActive ||
-                (user.role === 'BRANCH_MANAGER' &&
+                (user.workKind === 'GENERAL_MANAGER' && !isGeneralManager(user)) ||
+                (user.workKind === 'STORE' && (!isStoreStaff(user) || !user.branch?.isActive)) ||
+                (user.role === 'BRANCH_MANAGER' && !isGeneralManager(user) &&
                     !((user.areaId && user.area?.isActive) || (user.branchId && user.branch?.isActive))) ||
                 (user.role === 'STAFF' && !(
-                    (user.workKind === 'SALES' && user.areaId && user.area?.isActive) ||
+                    (isStoreStaff(user) && user.branch?.isActive) ||
+                (user.workKind === 'SALES' && user.areaId && user.area?.isActive) ||
                     user.workKind === 'KITCHEN_DELIVERY' ||
                     (user.branchId && user.branch?.isActive)
                 ))

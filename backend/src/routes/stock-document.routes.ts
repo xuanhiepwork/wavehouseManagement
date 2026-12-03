@@ -1,3 +1,4 @@
+import { isStoreStaff } from '../services/workforce-policy';
 
 import { Router, type RequestHandler, type Response } from 'express';
 import { canOperateBranch, operationalBranchIds, type OperationalActor } from '../services/operational-access.service';
@@ -74,7 +75,7 @@ function readableScope(actor: Actor, kind: Kind, staffBranches: string[] = []): 
             ? { OR: [{ sourceBranchId: actor.branchId! }, { destinationBranchId: actor.branchId! }] }
             : { sourceBranchId: actor.branchId! };
     }
-    if (actor.areaId && actor.workKind === 'SALES') return kind === 'TRANSFER'
+    if ((actor.areaId && actor.workKind === 'SALES') || isStoreStaff(actor)) return kind === 'TRANSFER'
         ? { destinationBranchId: { in: staffBranches } } : { sourceBranchId: { in: staffBranches } };
     if (actor.areaId || actor.workKind === 'KITCHEN_DELIVERY' || !actor.branchId) return { id: { in: [] } };
     return kind === 'TRANSFER' ? { destinationBranchId: actor.branchId } : { sourceBranchId: actor.branchId };

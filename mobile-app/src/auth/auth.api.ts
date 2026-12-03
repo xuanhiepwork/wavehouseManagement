@@ -31,7 +31,7 @@ function isUser(value: unknown): value is MobileUser {
     && ['ADMIN', 'BRANCH_MANAGER', 'STAFF'].includes(String(value.role))
     && (value.branchId === null || (typeof value.branchId === 'string' && uuid.test(value.branchId)))
     && (value.areaId === null || (typeof value.areaId === 'string' && uuid.test(value.areaId)))
-    && (value.workKind === null || value.workKind === 'SALES' || value.workKind === 'KITCHEN_DELIVERY');
+    && (value.workKind === null || value.workKind === 'SALES' || value.workKind === 'KITCHEN_DELIVERY' || value.workKind === 'STORE' || value.workKind === 'GENERAL_MANAGER');
 }
 function errorForStatus(status: number): MobileAuthError {
   return new MobileAuthError(status === 401 ? 'INVALID_CREDENTIALS'

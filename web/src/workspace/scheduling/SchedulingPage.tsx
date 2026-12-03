@@ -73,7 +73,7 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
             if (!active) return;
             setBranches(b.items); setEmployees(u.items); setAvailability(a.items); setAssignments(s.items);
             setBranchId(previous => b.items.some(item => item.id === previous) ? previous : b.items[0]?.id ?? '');
-            setEmployeeId(previous => u.items.some(item => item.id === previous) ? previous : u.items.find(x => x.role === 'STAFF' && x.workKind === 'SALES')?.id ?? '');
+            setEmployeeId(previous => u.items.some(item => item.id === previous) ? previous : u.items.find(x => x.role === 'STAFF' && ['SALES','STORE'].includes(x.workKind))?.id ?? '');
         }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Không thể tải lịch.'); });
         return () => { active = false; };
     }, [session, areaId, week, revision, manager]);
@@ -127,7 +127,7 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
         finally { setBusy(false); }
     }
 
-    const validEmployees = employees.filter(item => item.role === 'STAFF' && item.workKind === 'SALES');
+    const validEmployees = employees.filter(item => item.role === 'STAFF' && ['SALES','STORE'].includes(item.workKind));
     const dayInViewedWeek = day >= week && day <= offsetDay(week, 6);
     const occupied = assignments.filter(item => item.branchId === branchId && asDay(item.businessDate) === day && item.shift === shift && item.status === 'SCHEDULED').length;
     const availableShifts = availability.filter(item => item.available);

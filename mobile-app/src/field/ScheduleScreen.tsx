@@ -15,8 +15,9 @@ export function ScheduleScreen() {
   const [loadedWindow,setLoadedWindow]=useState('');
   const [selectedDay,setSelectedDay]=useState(businessToday());
   const [selectedArea,setSelectedArea]=useState(user?.areaId??'');
-  const areas=useFieldRead(useCallback((signal:AbortSignal)=>user?.role==='ADMIN'?fieldApi.areas(signal):Promise.resolve([]),[user?.role]));
-  const isSales=user?.role==='STAFF'&&user.workKind==='SALES'&&!!user.areaId;
+  const allAreas = user?.role === 'ADMIN' || user?.workKind === 'GENERAL_MANAGER';
+  const areas=useFieldRead(useCallback((signal:AbortSignal)=>allAreas?fieldApi.areas(signal):Promise.resolve([]),[allAreas]));
+  const isSales=user?.role==='STAFF'&&((user.workKind==='SALES'&&!!user.areaId)||(user.workKind==='STORE'&&!!user.branchId));
   const registration=useFieldRead(useCallback(async(signal:AbortSignal)=>{
     if(!isSales)return null;
     const window=await fieldApi.registrationWindow(signal);
@@ -32,13 +33,13 @@ export function ScheduleScreen() {
   },[registration.value,loadedWindow]);
   const query=useFieldRead(useCallback(async(signal:AbortSignal)=>{
     if(!validDay(selectedDay))throw Error('Ngày cần đúng YYYY-MM-DD.');
-    if(user?.role==='ADMIN'&&!selectedArea)return {assignments:[]};
-    const assignments=await fieldApi.assignments(selectedDay,selectedDay,user?.role==='ADMIN'?selectedArea:user?.areaId??undefined,signal);
+    if(allAreas&&!selectedArea)return {assignments:[]};
+    const assignments=await fieldApi.assignments(selectedDay,selectedDay,allAreas?selectedArea:user?.areaId??undefined,signal);
     return {assignments};
-  },[selectedDay,user?.role,user?.areaId,isSales,selectedArea]));
+  },[selectedDay,allAreas,user?.areaId,isSales,selectedArea]));
   const mutation=useSafeMutation();
   return <Page title="Lịch làm việc" lead="Hiển thị đúng quầy, ngày và ca trên máy chủ. Lưu lịch rảnh chỉ cho chính tài khoản nhân viên.">
-    {user?.role==='ADMIN'?<Panel>
+    {allAreas?<Panel>
       <Header>Chọn khu vực xem lịch</Header>
       {areas.value?.map(area=><Action key={area.id} secondary={selectedArea!==area.id}
         label={`${selectedArea===area.id?'✓ ':''}${area.name}`} onPress={()=>setSelectedArea(area.id)}/>)}

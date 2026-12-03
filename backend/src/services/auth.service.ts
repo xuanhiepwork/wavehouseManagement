@@ -1,3 +1,4 @@
+import { isGeneralManager, isStoreStaff } from './workforce-policy';
 import type { PrismaClient } from '../generated/prisma/client';
 import { verifyPassword } from './password.service';
 
@@ -22,15 +23,16 @@ export function createAuthService(prisma: PrismaClient) {
                 },
             });
 
-            if (!user || !user.isActive) {
+            if (!user || !user.isActive || (user.workKind === 'GENERAL_MANAGER' && !isGeneralManager(user)) || (user.workKind === 'STORE' && (!isStoreStaff(user) || !user.branch?.isActive))) {
                 return null;
             }
 
-            if (user.role === 'BRANCH_MANAGER' &&
+            if (user.role === 'BRANCH_MANAGER' && !isGeneralManager(user) &&
                 !((user.areaId && user.area?.isActive) || (user.branchId && user.branch?.isActive))) {
                 return null;
             }
             if (user.role === 'STAFF' && !(
+                (isStoreStaff(user) && user.branch?.isActive) ||
                 (user.workKind === 'SALES' && user.areaId && user.area?.isActive) ||
                 user.workKind === 'KITCHEN_DELIVERY' ||
                 (user.branchId && user.branch?.isActive)

@@ -1,20 +1,23 @@
+import { POSITIONS, POSITION_LABELS, positionOf, positionLabel, type Position } from '../workforce';
+import { apiRequest } from '../api';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { AuthSession, UserRole } from '../auth';
+import type { AuthSession } from '../auth';
 import {
-    createUser, getUser, listUsers, loadBranchOptions, resetPassword, updateUser,
+    createPositionUser, getUser, listUsers, loadBranchOptions, resetPassword, updateUser,
     type BranchRecord, type Page, type UserChanges, type UserFilters, type UserRecord,
 } from './management.api';
 import { Pagination } from './management.shared';
 import { errorMessage, mayDiscard, timestamp, useManagementActivity, type ActivityProps } from './management.utils';
 
 type Props = ActivityProps & { session: AuthSession };
-type Form = { email: string; displayName: string; role: UserRole; branchId: string; isActive: boolean; password: string };
-const emptyForm = (): Form => ({ email: '', displayName: '', role: 'STAFF', branchId: '', isActive: true, password: '' });
+type Form = { email: string; displayName: string; position: Position | ''; areaId: string; branchId: string; isActive: boolean; password: string };
+const emptyForm = (): Form => ({ email: '', displayName: '', position: 'COUNTER_STAFF', areaId: '', branchId: '', isActive: true, password: '' });
 const emptyFilters = (): UserFilters => ({ q: '', role: '', branchId: '', isActive: '' });
-const ROLE_LABELS: Record<UserRole, string> = { ADMIN: 'Quản trị viên', BRANCH_MANAGER: 'Quản lý khu vực / chi nhánh', STAFF: 'Nhân viên' };
+type AreaOption = { id: string; name: string; code: string; isActive: boolean };
 
 export default function UserManagement({ session, ...activity }: Props) {
     const [result, setResult] = useState<Page<UserRecord>>({ items: [], page: 1, total: 0 });
+    const [areas, setAreas] = useState<AreaOption[]>([]);
     const [branches, setBranches] = useState<BranchRecord[]>([]);
     const [filters, setFilters] = useState<UserFilters>(emptyFilters);
     const [appliedFilters, setAppliedFilters] = useState<UserFilters>(emptyFilters);
@@ -35,9 +38,10 @@ export default function UserManagement({ session, ...activity }: Props) {
     useEffect(() => {
         let active = true;
         lock.current = true;
-        void Promise.allSettled([listUsers(session, 1, emptyFilters()), loadBranchOptions(session)]).then(results => {
+        void Promise.allSettled([listUsers(session, 1, emptyFilters()), loadBranchOptions(session), apiRequest<{ items: AreaOption[] }>(session, '/areas')]).then(results => {
             if (!active) return;
-            const [users, options] = results;
+            const [users, options, areaOptions] = results;
+            if (areaOptions.status === 'fulfilled') setAreas(areaOptions.value.items);
             if (users.status === 'fulfilled') { setResult(users.value); setAppliedFilters(emptyFilters()); }
             if (options.status === 'fulfilled') setBranches(options.value);
             const failures = results.filter((value): value is PromiseRejectedResult => value.status === 'rejected');
@@ -52,7 +56,7 @@ export default function UserManagement({ session, ...activity }: Props) {
         return branch ? `${branch.code} · ${branch.name}${branch.isActive ? '' : ' (ngừng hoạt động)'}` : branchId;
     }
     function adopt(value: UserRecord, preserveReset = false) {
-        const next: Form = { email: value.email, displayName: value.displayName, role: value.role,
+        const next: Form = { email: value.email, displayName: value.displayName, position: positionOf(value) ?? '', areaId: value.areaId ?? '',
             branchId: value.branchId ?? '', isActive: value.isActive, password: '' };
         setSelected(value); setForm(next); setBaseline(JSON.stringify(next)); setEditorOpen(true);
         if (!preserveReset) setPasswordReset('');
@@ -87,29 +91,32 @@ export default function UserManagement({ session, ...activity }: Props) {
         if (lock.current || !editable) return;
         const displayName = form.displayName.trim();
         const email = form.email.trim().toLowerCase();
-        if (!displayName || displayName.length > 120 || (form.role !== 'STAFF' && form.role !== 'BRANCH_MANAGER')) {
-            setError('Tên hiển thị cần 1–120 ký tự. Chỉ tạo hoặc quản lý tài khoản nhân viên và quản lý khu vực / chi nhánh.'); return;
+        if (!displayName || displayName.length > 120 || (!selected && !form.position)) {
+            setError('Tên hiển thị cần 1–120 ký tự và phải chọn vai trò khi tạo mới.'); return;
         }
         if (!selected && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || form.password.length < 12 || form.password.length > 128)) {
             setError('Email không hợp lệ hoặc mật khẩu chưa đủ 12–128 ký tự.'); return;
         }
-        if ((!selected || form.branchId !== selected.branchId) && !branches.some(branch => branch.id === form.branchId && branch.isActive)) {
+        if (!selected && form.position === 'STORE_STAFF' && !branches.some(branch => branch.id === form.branchId && branch.isActive)) {
             setError('Cần chọn một chi nhánh đang hoạt động. Hãy tải lại danh sách nếu trạng thái chi nhánh đã thay đổi.'); return;
         }
+        if (!selected && (form.position === 'COUNTER_STAFF' || form.position === 'AREA_MANAGER') && !areas.some(a => a.id === form.areaId && a.isActive)) { setError('Cần chọn khu vực đang hoạt động.'); return; }
+        if (!selected && form.position === 'ADMIN' && !window.confirm('Xác nhận tạo tài khoản có toàn quyền quản trị hệ thống?')) return;
         if (selected && selected.isActive !== form.isActive && !window.confirm(
             `${form.isActive ? 'Kích hoạt' : 'Vô hiệu hóa'} tài khoản ${selected.email}? Các phiên đăng nhập hiện tại của tài khoản sẽ bị thu hồi.`)) return;
         const changes: UserChanges = {};
         if (selected) {
             if (displayName !== selected.displayName) changes.displayName = displayName;
-            if (form.role !== selected.role) changes.role = form.role;
-            if (form.branchId !== selected.branchId) changes.branchId = form.branchId;
             if (form.isActive !== selected.isActive) changes.isActive = form.isActive;
             if (!Object.keys(changes).length) { setNotice('Không có thay đổi tài khoản cần lưu.'); return; }
         }
         lock.current = true; setBusy(true); setError(''); setNotice('');
         try {
-            const saved = selected ? await updateUser(session, selected.id, changes) : await createUser(session,
-                { email, displayName, role: form.role, branchId: form.branchId, password: form.password });
+            const saved = selected ? await updateUser(session, selected.id, changes) : await createPositionUser(session,
+                { email, displayName, position: form.position as Position, password: form.password,
+                    ...(form.position === 'STORE_STAFF' ? { branchId: form.branchId } : {}),
+                    ...(['COUNTER_STAFF','AREA_MANAGER'].includes(form.position) ? { areaId: form.areaId } : {}),
+                    ...(form.position === 'ADMIN' ? { confirmAdmin: true } : {}) });
             adopt(saved, !!selected);
             setNotice(selected ? 'Đã lưu tài khoản. Máy chủ đã thu hồi các phiên đăng nhập cũ của tài khoản này.' : 'Đã tạo tài khoản trên máy chủ.');
             try { setResult(await listUsers(session, selected ? result.page : 1, appliedFilters)); }
@@ -135,15 +142,15 @@ export default function UserManagement({ session, ...activity }: Props) {
     return <section className="wh-management" aria-busy={busy}>
         <div className="wh-heading"><div><p className="wh-eyebrow">QUẢN TRỊ HỆ THỐNG</p><h2>Tài khoản nhân sự</h2></div>
             <button type="button" className="wh-management-primary" disabled={busy} onClick={startNew}>Tạo tài khoản</button></div>
-        <p className="wh-intro">Quản lý nhân viên và quản lý khu vực / chi nhánh. Tài khoản quản trị viên chỉ được xem tại đây; quyền quản trị được máy chủ kiểm tra.</p>
+        <p className="wh-intro">Tạo tài khoản theo sáu vai trò. Chỉ quản trị viên có quyền cấp tài khoản; tài khoản quản trị viên đã tạo được bảo vệ khỏi sửa hoặc vô hiệu hóa tại đây.</p>
         {error && <p className="wh-error" role="alert">{error}</p>}
         {notice && <p className="wh-note" role="status">{notice}</p>}
         <form className="wh-management-filters" onSubmit={event => { event.preventDefault(); void loadPage(1, { ...filters }); }}>
             <label>Tìm tên / email<input value={filters.q} maxLength={120} disabled={busy} placeholder="Nhập tên hoặc email"
                 onChange={event => setFilters(previous => ({ ...previous, q: event.target.value }))} /></label>
-            <label>Vai trò<select value={filters.role} disabled={busy}
-                onChange={event => setFilters(previous => ({ ...previous, role: event.target.value as UserFilters['role'] }))}>
-                <option value="">Tất cả</option><option value="STAFF">Nhân viên</option><option value="BRANCH_MANAGER">Quản lý khu vực / chi nhánh</option><option value="ADMIN">Quản trị viên (chỉ xem)</option></select></label>
+            <label>Vai trò<select value={filters.position ?? ''} disabled={busy}
+                onChange={event => setFilters(previous => ({ ...previous, position: event.target.value as Position | '' }))}>
+                <option value="">Tất cả</option>{POSITIONS.map(p => <option key={p} value={p}>{POSITION_LABELS[p]}</option>)}</select></label>
             <label>Chi nhánh<select value={filters.branchId} disabled={busy}
                 onChange={event => setFilters(previous => ({ ...previous, branchId: event.target.value }))}>
                 <option value="">Tất cả</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}{branch.isActive ? '' : ' (ngừng hoạt động)'}</option>)}</select></label>
@@ -157,7 +164,7 @@ export default function UserManagement({ session, ...activity }: Props) {
                 <button type="button" disabled={busy} onClick={() => void loadPage(result.page, appliedFilters, true)}>Tải lại</button></div>
             <div className="wh-management-table-wrap"><table><thead><tr><th>Tên / email</th><th>Vai trò / chi nhánh</th><th>Trạng thái</th><th /></tr></thead>
                 <tbody>{result.items.map(row => <tr key={row.id} aria-selected={selected?.id === row.id}>
-                    <td><strong>{row.displayName}</strong><span>{row.email}</span></td><td>{ROLE_LABELS[row.role]}<span>{branchLabel(row.branchId)}</span></td>
+                    <td><strong>{row.displayName}</strong><span>{row.email}</span></td><td>{positionLabel(row)}<span>{row.areaId ? areas.find(a=>a.id===row.areaId)?.name ?? row.areaId : branchLabel(row.branchId)}</span></td>
                     <td><span className={`wh-management-status ${row.isActive ? 'is-active' : ''}`}>{row.isActive ? 'Hoạt động' : 'Vô hiệu hóa'}</span></td>
                     <td><button type="button" disabled={busy} onClick={() => void select(row)}>Chi tiết</button></td>
                 </tr>)}</tbody></table></div>
@@ -175,13 +182,14 @@ export default function UserManagement({ session, ...activity }: Props) {
                             onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} /></label>
                         <label>Tên hiển thị<input value={form.displayName} maxLength={120} required
                             onChange={event => setForm(previous => ({ ...previous, displayName: event.target.value }))} /></label>
-                        <label>Vai trò<select value={form.role} onChange={event => setForm(previous => ({ ...previous, role: event.target.value as UserRole }))}>
-                            {!editable && <option value="ADMIN">Quản trị viên</option>}<option value="STAFF">Nhân viên</option><option value="BRANCH_MANAGER">Quản lý khu vực / chi nhánh</option></select></label>
-                        <label>Chi nhánh<select value={form.branchId} required onChange={event => setForm(previous => ({ ...previous, branchId: event.target.value }))}>
-                            <option value="">Chọn chi nhánh đang hoạt động</option>
-                            {form.branchId && !branches.some(branch => branch.id === form.branchId) && <option value={form.branchId} disabled>{form.branchId}</option>}
-                            {branches.map(branch => <option key={branch.id} value={branch.id} disabled={!branch.isActive}>{branch.code} · {branch.name}{branch.isActive ? '' : ' (ngừng hoạt động)'}</option>)}
-                        </select></label>
+                        {selected ? <><p>Vai trò: {positionLabel(selected)}</p><p>Phạm vi: {selected.areaId ? areas.find(a => a.id === selected.areaId)?.name ?? selected.areaId : branchLabel(selected.branchId)}</p><p>Điều chuyển vai trò/phạm vi cần quy trình riêng; không thay đổi tại đây.</p></> : <>
+                        <label>Vai trò<select value={form.position} onChange={event => setForm(previous => ({ ...previous, position: event.target.value as Position, branchId: '', areaId: '' }))}>
+                            {POSITIONS.map(p => <option key={p} value={p}>{POSITION_LABELS[p]}</option>)}</select></label>
+                        {['COUNTER_STAFF','AREA_MANAGER'].includes(form.position) && <label>Khu vực<select value={form.areaId} required onChange={event=>setForm(previous=>({...previous,areaId:event.target.value}))}>
+                            <option value="">Chọn khu vực đang hoạt động</option>{areas.filter(a=>a.isActive).map(a=><option key={a.id} value={a.id}>{a.name} ({a.code})</option>)}</select></label>}
+                        {form.position === 'STORE_STAFF' && <label>Cửa hàng<select value={form.branchId} required onChange={event=>setForm(previous=>({...previous,branchId:event.target.value}))}>
+                            <option value="">Chọn cửa hàng đang hoạt động</option>{branches.filter(b=>b.isActive).map(b=><option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}</select></label>}
+                        </>}
                         {!selected && <label>Mật khẩu ban đầu (12–128 ký tự)<input type="password" value={form.password} minLength={12} maxLength={128} required autoComplete="new-password"
                             onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} /></label>}
                         {selected && <label className="wh-management-checkbox"><input type="checkbox" checked={form.isActive}

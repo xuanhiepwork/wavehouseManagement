@@ -34,7 +34,7 @@ export default function AIAdvisoryPage({ session }: Props) {
     const [loadedAt, setLoadedAt] = useState('');
     const [filter, setFilter] = useState('');
     const currentRequest = useRef<AbortController | null>(null);
-    const canView = session.user.role === 'ADMIN';
+    const canView = session.user.role === 'ADMIN' || session.user.workKind === 'GENERAL_MANAGER';
 
     useEffect(() => {
         if (!canView) return;

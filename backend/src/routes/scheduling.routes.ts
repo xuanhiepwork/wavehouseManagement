@@ -1,3 +1,4 @@
+import { isChainManager, isSalesStaff, isStoreStaff } from '../services/workforce-policy';
 import { Router, type Response } from 'express';
 import type { Prisma, PrismaClient, WorkShift } from '../generated/prisma/client';
 import { addDays, MAX_COUNTER_STAFF, registrationWeek, validateWeeklySlots } from '../services/weekly-schedule-policy';
@@ -57,12 +58,12 @@ export function createSchedulingRouter(prisma: PrismaClient) {
         const to = addDays(from, 6);
         try {
             const actor = await actorOf(prisma, res);
-            if (!actor?.isActive || actor.role !== 'STAFF' || actor.workKind !== 'SALES' || !actor.areaId) {
-                return void res.status(403).json({ error: 'Chỉ nhân viên bán hàng đã được gán khu vực được đăng ký tại đây.' });
+            if (!actor?.isActive || !isSalesStaff(actor)) {
+                return void res.status(403).json({ error: 'Chỉ nhân viên quầy hoặc cửa hàng có phạm vi hợp lệ được đăng ký tại đây.' });
             }
             const result = await prisma.$transaction(async tx => {
-                const current = await tx.user.findUnique({ where: { id: actor.id }, select: { role: true, areaId: true, workKind: true, isActive: true } });
-                if (!current?.isActive || current.role !== 'STAFF' || current.workKind !== 'SALES' || current.areaId !== actor.areaId) return { forbidden: true };
+                const current = await tx.user.findUnique({ where: { id: actor.id }, select: { role: true, areaId: true, branchId: true, workKind: true, isActive: true } });
+                if (!current?.isActive || !isSalesStaff(current) || current.areaId !== actor.areaId || current.branchId !== actor.branchId || current.workKind !== actor.workKind) return { forbidden: true };
                 // Recheck the window after obtaining the transaction, not only at request entry.
                 if (!validateWeeklySlots(body.weekStart, body.slots)) return { issue: 'Đã đóng thời gian đăng ký.' };
                 const assignments = await tx.shiftAssignment.findMany({ where: { userId: actor.id, businessDate: { gte: from, lte: to }, status: 'SCHEDULED' }, select: { businessDate: true, shift: true } });
@@ -90,14 +91,15 @@ export function createSchedulingRouter(prisma: PrismaClient) {
         try {
             const actor = await actorOf(prisma, res);
             if (!actor?.isActive) return void res.status(403).json({ error: 'Tài khoản không hoạt động.' });
-            const areaId = actor.role === 'ADMIN' ? req.query.areaId as string | undefined : actor.areaId;
-            if (actor.role === 'BRANCH_MANAGER' && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
-            if (actor.role !== 'ADMIN' && req.query.areaId && req.query.areaId !== actor.areaId) {
+            const storeArea = isStoreStaff(actor) ? (await prisma.branch.findUnique({ where: { id: actor.branchId! }, select: { areaId: true } }))?.areaId : null;
+            const areaId = isChainManager(actor) ? req.query.areaId as string | undefined : actor.areaId;
+            if (actor.role === 'BRANCH_MANAGER' && !isChainManager(actor) && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
+            if (!isChainManager(actor) && req.query.areaId && req.query.areaId !== (isStoreStaff(actor) ? storeArea : actor.areaId)) {
                 return void res.status(403).json({ error: 'Ngoài khu vực được quản lý.' });
             }
             const where: Prisma.StaffAvailabilityWhereInput = {
                 businessDate: { gte: span.from, lte: span.to },
-                ...(actor.role === 'STAFF' ? { user: { id: actor.id } } : areaId ? { user: { areaId } } : {}),
+                ...(actor.role === 'STAFF' ? { user: { id: actor.id } } : areaId ? { user: { OR: [{ areaId }, { role: 'STAFF', workKind: 'STORE', branch: { areaId } }] } } : {}),
             };
             const items = await prisma.staffAvailability.findMany({ where,
                 select: { id: true, userId: true, businessDate: true, shift: true, available: true,
@@ -115,13 +117,14 @@ export function createSchedulingRouter(prisma: PrismaClient) {
         try {
             const actor = await actorOf(prisma, res);
             if (!actor?.isActive) return void res.status(403).json({ error: 'Tài khoản không hoạt động.' });
-            if (actor.role !== 'ADMIN' && req.query.areaId && req.query.areaId !== actor.areaId) {
+            const storeArea = isStoreStaff(actor) ? (await prisma.branch.findUnique({ where: { id: actor.branchId! }, select: { areaId: true } }))?.areaId : null;
+            if (!isChainManager(actor) && req.query.areaId && req.query.areaId !== (isStoreStaff(actor) ? storeArea : actor.areaId)) {
                 return void res.status(403).json({ error: 'Ngoài khu vực được quản lý.' });
             }
-            const areaId = actor.role === 'ADMIN' ? req.query.areaId as string | undefined : actor.areaId;
-            if (actor.role === 'BRANCH_MANAGER' && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
+            const areaId = isChainManager(actor) ? req.query.areaId as string | undefined : actor.areaId;
+            if (actor.role === 'BRANCH_MANAGER' && !isChainManager(actor) && !areaId) return void res.status(400).json({ error: 'Cần chọn khu vực.' });
             const where: Prisma.ShiftAssignmentWhereInput = { businessDate: { gte: span.from, lte: span.to },
-                ...(actor.role === 'STAFF' ? (actor.workKind === 'SALES' && actor.areaId ? { branch: { areaId: actor.areaId }, status: 'SCHEDULED' } : actor.workKind === 'SALES' && actor.branchId ? { branchId: actor.branchId, status: 'SCHEDULED' } : { userId: actor.id }) : areaId ? { branch: { areaId } } : {}) };
+                ...(actor.role === 'STAFF' ? (actor.workKind === 'SALES' && actor.areaId ? { branch: { areaId: actor.areaId }, status: 'SCHEDULED' } : (actor.workKind === 'SALES' || isStoreStaff(actor)) && actor.branchId ? { branchId: actor.branchId, status: 'SCHEDULED' } : { userId: actor.id }) : areaId ? { branch: { areaId } } : {}) };
             const items = await prisma.shiftAssignment.findMany({ where, select: assignmentSelect,
                 orderBy: [{ businessDate: 'asc' }, { shift: 'asc' }], take: 1000 });
             res.json({ items });
@@ -140,16 +143,16 @@ export function createSchedulingRouter(prisma: PrismaClient) {
             if (!actor?.isActive || actor.role === 'STAFF') return void res.status(403).json({ error: 'Yêu cầu quyền quản lý.' });
             const data = await prisma.$transaction(async tx => {
                 const [staff, branch, availability] = await Promise.all([
-                    tx.user.findUnique({ where: { id: body.userId as string }, select: { id: true, role: true, workKind: true, isActive: true, areaId: true } }),
+                    tx.user.findUnique({ where: { id: body.userId as string }, select: { id: true, role: true, workKind: true, isActive: true, areaId: true, branchId: true } }),
                     tx.branch.findUnique({ where: { id: body.branchId as string }, select: { id: true, isActive: true, areaId: true } }),
                     tx.staffAvailability.findUnique({ where: { userId_businessDate_shift: {
                         userId: body.userId as string, businessDate: date, shift: body.shift as WorkShift } } }),
                 ]);
-                if (!staff?.isActive || staff.role !== 'STAFF' || staff.workKind !== 'SALES' || !branch?.isActive ||
-                    !staff.areaId || staff.areaId !== branch.areaId) {
+                if (!staff?.isActive || !isSalesStaff(staff) || !branch?.isActive || !branch.areaId ||
+                    (isStoreStaff(staff) ? staff.branchId !== branch.id : staff.areaId !== branch.areaId)) {
                     return { issue: 'Nhân viên và quầy phải hoạt động và thuộc cùng một khu vực.' };
                 }
-                if (actor.role !== 'ADMIN' && actor.areaId !== branch.areaId) {
+                if (!isChainManager(actor) && actor.areaId !== branch.areaId) {
                     return { issue: 'Quản lý không có quyền phân công ngoài khu vực.' };
                 }
                 if (!availability?.available) return { issue: 'Nhân viên chưa xác nhận rảnh tại ca này.' };
@@ -186,19 +189,19 @@ export function createSchedulingRouter(prisma: PrismaClient) {
             if (!actor?.isActive || actor.role === 'STAFF') return void res.status(403).json({ error: 'Yêu cầu quyền quản lý.' });
             const result = await prisma.$transaction(async tx => {
                 const old = await tx.shiftAssignment.findUnique({ where: { id: req.params.id },
-                    include: { branch: { select: { areaId: true } }, user: { select: { areaId: true, isActive: true, role: true, workKind: true } } } });
+                    include: { branch: { select: { areaId: true } }, user: { select: { areaId: true, branchId: true, isActive: true, role: true, workKind: true } } } });
                 if (!old) return { status: 404, error: 'Không tìm thấy phân ca.' };
                 if (old.version !== body.expectedVersion) return { status: 409, error: 'Lịch đã thay đổi. Tải lại trước khi sửa.' };
-                if (actor.role !== 'ADMIN' && actor.areaId !== old.branch.areaId) return { status: 403, error: 'Ngoài khu vực được quản lý.' };
+                if (!isChainManager(actor) && actor.areaId !== old.branch.areaId) return { status: 403, error: 'Ngoài khu vực được quản lý.' };
                 const targetId = (body.branchId as string | undefined) ?? old.branchId;
                 const branch = await tx.branch.findUnique({ where: { id: targetId }, select: { areaId: true, isActive: true } });
-                if (!branch?.isActive || !branch.areaId || branch.areaId !== old.user.areaId ||
-                    (actor.role !== 'ADMIN' && branch.areaId !== actor.areaId)) {
+                if (!branch?.isActive || !branch.areaId || (isStoreStaff(old.user) ? old.user.branchId !== targetId : branch.areaId !== old.user.areaId) ||
+                    (!isChainManager(actor) && branch.areaId !== actor.areaId)) {
                     return { status: 409, error: 'Quầy mới không thuộc khu vực của nhân viên/quản lý.' };
                 }
                 const status = (body.status as 'SCHEDULED' | 'CANCELLED' | undefined) ?? old.status;
                 if (status === 'SCHEDULED') {
-                    if (!old.user.isActive || old.user.role !== 'STAFF' || old.user.workKind !== 'SALES') return { status: 409, error: 'Nhân viên không còn thuộc nhóm bán hàng đang hoạt động.' };
+                    if (!old.user.isActive || !isSalesStaff(old.user)) return { status: 409, error: 'Nhân viên không còn thuộc nhóm bán hàng đang hoạt động.' };
                     const availability = await tx.staffAvailability.findUnique({ where: { userId_businessDate_shift: {
                         userId: old.userId, businessDate: old.businessDate, shift: old.shift } } });
                     if (!availability?.available) return { status: 409, error: 'Nhân viên không đăng ký rảnh tại ca này.' };

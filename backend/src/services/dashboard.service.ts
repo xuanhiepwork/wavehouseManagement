@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { onlyKeys, UUID_RE } from '../utils/admin-api';
 import { salesChannels, type SalesActor } from './sales-report.service';
@@ -96,11 +97,11 @@ export function createDashboardService(db: PrismaClient) {
                 await tx.$executeRaw`SET TRANSACTION READ ONLY`;
                 // Always re-read the current role and area from PostgreSQL.
                 const user = await tx.user.findUnique({ where: { id: actor.id }, select: {
-                    role: true, areaId: true, isActive: true,
+                    role: true, areaId: true, branchId: true, workKind: true, isActive: true,
                     area: { select: { isActive: true } },
                 } });
                 if (!user?.isActive || !['ADMIN', 'BRANCH_MANAGER'].includes(user.role) ||
-                    (user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive))) {
+                    (user.role === 'BRANCH_MANAGER' && !isChainManager(user) && (!user.areaId || !user.area?.isActive))) {
                     throw new DashboardError('Management area access required', 403, 'FORBIDDEN');
                 }
                 const branchId = query.branchId;
@@ -109,7 +110,7 @@ export function createDashboardService(db: PrismaClient) {
                 if (!asOf) return integrity();
                 const whereBranches: Prisma.BranchWhereInput = {
                     ...(branchId ? { id: branchId } : {}),
-                    ...(user.role === 'BRANCH_MANAGER' ? { areaId: user.areaId! } : {}),
+                    ...(!isChainManager(user) ? { areaId: user.areaId! } : {}),
                 };
                 const branches = await tx.branch.findMany({ where: whereBranches, select: branchSelect,
                     orderBy: [{ code: 'asc' }, { id: 'asc' }], take: limits.branches + 1 });
@@ -326,9 +327,9 @@ export function createDashboardService(db: PrismaClient) {
                         discrepancies, latestUpdatedAt: latest(transfers.flatMap(r => [r.updatedAt, r.transferReceipt?.updatedAt ?? null])) },
                     inventorySummary: { basis: 'CURRENT_BALANCES' as const, asOf, ...inventory, activeIngredients: activeIngredients.length,
                         latestUpdatedAt: latest(balances.map(r => r.updatedAt)), rows: inventoryRows },
-                    restockPlanning: { available: actor.role === 'ADMIN', mode: 'RULE_BASED' as const, requiresExplicitParameters: true as const,
-                        endpoint: actor.role === 'ADMIN' ? '/api/restock-planning/recommendations' : null,
-                        requiredParameters: actor.role === 'ADMIN' ? ['businessDate', 'shift', 'sourceBranchId', 'destinationBranchIds'] : [],
+                    restockPlanning: { available: isChainManager(user), mode: 'RULE_BASED' as const, requiresExplicitParameters: true as const,
+                        endpoint: isChainManager(user) ? '/api/restock-planning/recommendations' : null,
+                        requiredParameters: isChainManager(user) ? ['businessDate', 'shift', 'sourceBranchId', 'destinationBranchIds'] : [],
                         maxDestinationBranches: 10, forecast: null },
                     exceptions: { total: exceptions.length, limit: limits.exceptions, truncated: exceptions.length > limits.exceptions, items: exceptions.slice(0, limits.exceptions) },
                     warnings,

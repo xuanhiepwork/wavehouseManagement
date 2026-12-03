@@ -1,3 +1,4 @@
+import { positionLabel } from './workforce';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ExistingCatalog from '../App';
 import { restoreSession, signIn, signOut, type AuthSession, type UserRole } from './auth';
@@ -94,11 +95,6 @@ const navigation: NavItem[] = [
     { id: 'users', label: 'Tài khoản nhân viên', symbol: '♙', roles: ['ADMIN'], detail: 'Quản lý nhân sự và phân quyền B1' },
 ];
 
-function roleName(role: UserRole, workKind?: string): string {
-    if (role === 'ADMIN') return 'Quản trị hệ thống';
-    if (role === 'BRANCH_MANAGER') return 'Quản lý khu vực';
-    return workKind === 'KITCHEN_DELIVERY' ? 'Nhân viên vận hành' : 'Nhân viên bán hàng';
-}
 
 function StartingPage({ role, onOpen }: { role: UserRole; onOpen: (section: Section) => void }) {
     const options: { section: Section; kicker: string; title: string; description: string }[] = [
@@ -215,7 +211,8 @@ export default function WorkspaceApp() {
     }, [session]);
 
     function navigate(section: Section): boolean {
-        if (!session || forms.working || logoutLock.current || !navigation.some(item => item.id === section && item.roles.includes(session.user.role) &&
+        if (!session || forms.working || logoutLock.current || !navigation.some(item => item.id === section && (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && item.id === 'ai-forecast')) &&
+            (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast'].includes(item.id)) &&
             !(session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY' &&
             ['sales', 'reconciliation', 'scheduling', 'shift'].includes(item.id)) &&
             !(session.user.role === 'STAFF' && session.user.workKind !== 'KITCHEN_DELIVERY' && ['kitchen', 'stock-writeoffs'].includes(item.id)))) return false;
@@ -232,7 +229,8 @@ export default function WorkspaceApp() {
     if (session === null) return <LoginScreen onAuthenticated={authenticated} />;
 
     const isCentralStaff = session.user.role === 'STAFF' && session.user.workKind === 'KITCHEN_DELIVERY';
-    const allowed = navigation.filter(item => item.roles.includes(session.user.role) &&
+    const allowed = navigation.filter(item => (item.roles.includes(session.user.role) || (session.user.workKind === 'GENERAL_MANAGER' && item.id === 'ai-forecast')) &&
+            (session.user.workKind !== 'GENERAL_MANAGER' || ['overview','settings','scheduling','sales','reconciliation','shift','ai-forecast'].includes(item.id)) &&
         !(isCentralStaff && ['sales', 'reconciliation', 'scheduling', 'shift'].includes(item.id)) &&
         !(session.user.role === 'STAFF' && !isCentralStaff && ['kitchen', 'stock-writeoffs'].includes(item.id)));
     const selected = allowed.find(item => item.id === active) ?? allowed[0];
@@ -276,7 +274,7 @@ export default function WorkspaceApp() {
             <header className="wh-topbar">
                 <div><p className="wh-eyebrow">ĐỘC LẬP / VẬN HÀNH</p><h1>{selected.label}</h1></div>
                 <div className="wh-account"><span className="wh-avatar">{(session.user.displayName || session.user.email || 'W').slice(0, 1).toUpperCase()}</span>
-                    <div><strong>{session.user.displayName || session.user.email}</strong><small>{roleName(session.user.role, session.user.workKind)}</small></div>
+                    <div><strong>{session.user.displayName || session.user.email}</strong><small>{positionLabel(session.user)}</small></div>
                     <button type="button" disabled={loggingOut || forms.working} onClick={() => { void logout(); }} className="wh-logout">{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button></div>
             </header>
             <main className="wh-content">
@@ -289,7 +287,7 @@ export default function WorkspaceApp() {
                             mode={selected.id === 'reconciliation' ? 'reconciliation' : 'sales'}
                             onUnsavedChange={forms.callbacks.sales.onDirtyChange} onWorkingChange={forms.callbacks.sales.onWorkingChange} />
                     </div>}
-                    {selected.id === 'settings' && <section className="wh-settings-card"><h2>Thông tin cá nhân</h2><dl><dt>Họ và tên</dt><dd>{session.user.displayName}</dd><dt>Email</dt><dd>{session.user.email}</dd><dt>Vai trò</dt><dd>{roleName(session.user.role, session.user.workKind)}</dd></dl><h3>Thông tin doanh nghiệp</h3><p>Độc Lập Cà Phê</p><h3>Đổi mật khẩu và cấu hình hệ thống</h3><p>Chưa hỗ trợ tự thay đổi tại đây. Liên hệ quản trị viên để được hỗ trợ.</p></section>}
+                    {selected.id === 'settings' && <section className="wh-settings-card"><h2>Thông tin cá nhân</h2><dl><dt>Họ và tên</dt><dd>{session.user.displayName}</dd><dt>Email</dt><dd>{session.user.email}</dd><dt>Vai trò</dt><dd>{positionLabel(session.user)}</dd></dl><h3>Thông tin doanh nghiệp</h3><p>Độc Lập Cà Phê</p><h3>Đổi mật khẩu và cấu hình hệ thống</h3><p>Chưa hỗ trợ tự thay đổi tại đây. Liên hệ quản trị viên để được hỗ trợ.</p></section>}
                     {selected.id === 'overview' && (isCentralStaff
                         ? <section className="wh-kitchen-card"><h2>Công việc tại kho trung tâm</h2><p>Nhập nguyên liệu, chuẩn bị mẻ và ghi sổ tồn kho.</p><button className="wh-primary" type="button" onClick={() => navigate('kitchen')}>Mở kho bếp trung tâm</button></section>
                         : session.user.role === 'STAFF' ? <StartingPage role={session.user.role} onOpen={navigate} />
@@ -313,6 +311,7 @@ export default function WorkspaceApp() {
                                 initialDocumentId={kind === 'transfer' ? transferId : null} initialRequest={transferRequest} onOpenReceiving={openReceiving} />
                         </div>;
                     })}
+                    {session.user.workKind === 'GENERAL_MANAGER' && visited.has('ai-forecast') && <div hidden={selected.id !== 'ai-forecast'}><AIAdvisoryPage session={session} /></div>}
                     {session.user.role === 'ADMIN' && <>
                         {visited.has('planning') && <div hidden={selected.id !== 'planning'}>
                             <WarehousePage session={session} mode={warehouseMode} plan={plan} onPlanChange={setPlan} {...forms.callbacks.warehouse}

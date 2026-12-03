@@ -9,7 +9,7 @@ export type AuthUser = {
     displayName: string;
     branchId: string | null;
     areaId: string | null;
-    workKind: 'SALES' | 'KITCHEN_DELIVERY';
+    workKind: 'SALES' | 'KITCHEN_DELIVERY' | 'STORE' | 'GENERAL_MANAGER';
 };
 
 export type AuthSession = {
@@ -54,7 +54,7 @@ function readUser(payload: unknown): AuthUser {
         displayName: typeof displayName === 'string' ? displayName : '',
         branchId: typeof branchId === 'string' ? branchId : null,
         areaId: typeof areaId === 'string' ? areaId : null,
-        workKind: workKind === 'KITCHEN_DELIVERY' ? 'KITCHEN_DELIVERY' : 'SALES',
+        workKind: workKind === 'KITCHEN_DELIVERY' || workKind === 'STORE' || workKind === 'GENERAL_MANAGER' ? workKind : 'SALES',
     };
 }
 
@@ -63,7 +63,7 @@ export async function getCurrentUser(token: string): Promise<AuthUser> {
 }
 
 export async function signIn(email: string, password: string, expectedUserId?: string,
-    expectedScope?: Pick<AuthUser, 'role' | 'branchId'>): Promise<AuthSession> {
+    expectedScope?: Pick<AuthUser, 'role' | 'branchId'> & Partial<Pick<AuthUser, 'areaId' | 'workKind'>>): Promise<AuthSession> {
     let payload: unknown;
     try {
         payload = await apiRequest<unknown>({ token: '' }, '/auth/login', { method: 'POST', body: { email: email.trim(), password } });
@@ -78,7 +78,7 @@ export async function signIn(email: string, password: string, expectedUserId?: s
     if (expectedUserId && user.id !== expectedUserId) {
         throw new Error('Hãy xác thực lại bằng tài khoản đang mở để giữ đúng phạm vi dữ liệu. Đăng xuất trước nếu muốn đổi tài khoản.');
     }
-    if (expectedScope && (user.role !== expectedScope.role || user.branchId !== expectedScope.branchId)) {
+    if (expectedScope && (user.role !== expectedScope.role || user.branchId !== expectedScope.branchId || (expectedScope.areaId !== undefined && user.areaId !== expectedScope.areaId) || (expectedScope.workKind !== undefined && user.workKind !== expectedScope.workKind))) {
         throw new Error('Phân quyền hoặc chi nhánh đã thay đổi. Hãy sao lưu dữ liệu đang nhập rồi đăng xuất để mở đúng phạm vi mới.');
     }
     sessionStorage.setItem(TOKEN_KEY, token);

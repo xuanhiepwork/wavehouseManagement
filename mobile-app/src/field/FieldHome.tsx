@@ -33,7 +33,7 @@ export function FieldHome() {
   const { user } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
   const router = useRouter();
   const day = businessToday();
-  const sales = user?.role === 'STAFF' && user.workKind === 'SALES';
+  const sales = user?.role === 'STAFF' && (user.workKind === 'SALES' || user.workKind === 'STORE');
   const courier = user?.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY';
   const manager = user?.role === 'ADMIN' || user?.role === 'BRANCH_MANAGER';
 

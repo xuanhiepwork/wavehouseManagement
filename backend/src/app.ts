@@ -129,7 +129,7 @@ export function createApp(isDatabaseReady: () => boolean | Promise<boolean> = ()
         app.use(
             '/api/branches',
             guards.requireAuth,
-            guards.requireAdmin,
+            guards.requireAdminOrChainRead,
             createBranchRouter(options.authPrisma)
         );
 
@@ -182,7 +182,7 @@ export function createApp(isDatabaseReady: () => boolean | Promise<boolean> = ()
         app.use(
             '/api/restock-planning',
             guards.requireAuth,
-            guards.requireAdmin,
+            guards.requireAdminOrChainRead,
             createRestockRecommendationRouter(options.authPrisma)
         );
 
