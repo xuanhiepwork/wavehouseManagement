@@ -150,6 +150,7 @@ model Branch {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  siteKind String @default("UNCLASSIFIED") @map("site_kind") @db.VarChar(16)
   areaId String? @map("area_id") @db.Uuid
   area   Area? @relation(fields: [areaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -162,6 +163,7 @@ model Branch {
   shiftStockCounts ShiftStockCount[]
   salesReports SalesReport[]
   shiftAssignments ShiftAssignment[]
+  scheduleSlots ScheduleSlot[]
   deliveryStops DeliveryStop[]
   restockPlanLines RestockPlanLine[]
   recoveryAdjustments DeliveryRecoveryAdjustment[]
@@ -190,6 +192,10 @@ model User {
   shiftAssignments ShiftAssignment[] @relation("AssignedStaff")
   plannedAssignments ShiftAssignment[] @relation("AssignmentPlanner")
   scheduleChanges ScheduleChangeLog[] @relation("ScheduleChangeActor")
+  operationShifts OperationShift[] @relation("OperationStaff")
+  plannedOperationShifts OperationShift[] @relation("OperationPlanner")
+  operationChanges OperationShiftChange[]
+  publishedSlots ScheduleSlot[]
   inventoryMovements InventoryMovement[] @relation("InventoryMovementActor")
   receiptsCreated GoodsReceipt[] @relation("GoodsReceiptCreator")
   receiptsPosted  GoodsReceipt[] @relation("GoodsReceiptPoster")
@@ -431,6 +437,10 @@ model ScheduleChangeLog {
 
   assignment ShiftAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actor User @relation("ScheduleChangeActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  reason String? @db.VarChar(500)
+  amendmentId String? @map("amendment_id") @db.Uuid
+  @@index([amendmentId])
 
   @@index([assignmentId, createdAt])
   @@map("schedule_change_logs")
@@ -1193,4 +1203,55 @@ model EvidenceAttachment {
   @@index([targetType, targetId, createdAt], map: "evidence_attachments_target_created_idx")
   @@index([createdById, createdAt], map: "evidence_attachments_creator_created_idx")
   @@map("evidence_attachments")
+}
+
+// V2: explicit opening slots. Existing SCHEDULED assignments remain published.
+model ScheduleSlot {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId String @map("branch_id") @db.Uuid
+  businessDate DateTime @map("business_date") @db.Date
+  shift WorkShift
+  status String @default("DRAFT") @db.VarChar(16)
+  publishedById String? @map("published_by_id") @db.Uuid
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  publishedBy User? @relation(fields: [publishedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  @@unique([branchId, businessDate, shift])
+  @@index([businessDate, shift])
+  @@map("schedule_slots")
+}
+
+model OperationShift {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  businessDate DateTime @map("business_date") @db.Date
+  shift WorkShift
+  tasks String[]
+  status String @default("DRAFT") @db.VarChar(16)
+  version Int @default(1)
+  assignedById String @map("assigned_by_id") @db.Uuid
+  user User @relation("OperationStaff", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy User @relation("OperationPlanner", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  changes OperationShiftChange[]
+  @@unique([userId, businessDate, shift])
+  @@index([businessDate, shift])
+  @@map("operation_shifts")
+}
+
+model OperationShiftChange {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operationShiftId String @map("operation_shift_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  action String @db.VarChar(32)
+  previousTasks String[] @map("previous_tasks")
+  nextTasks String[] @map("next_tasks")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  operationShift OperationShift @relation(fields: [operationShiftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reason String? @db.VarChar(500)
+  amendmentId String? @map("amendment_id") @db.Uuid
+  @@index([amendmentId])
+
+  @@index([operationShiftId, createdAt])
+  @@map("operation_shift_changes")
 }

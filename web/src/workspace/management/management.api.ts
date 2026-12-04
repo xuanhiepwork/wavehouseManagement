@@ -1,16 +1,19 @@
+import type { Position } from '../workforce';
 import type { AuthSession, UserRole } from '../auth';
 import { apiRequest } from '../api';
 
 export type ManagedRole = 'STAFF' | 'BRANCH_MANAGER';
+export type SiteKind = 'UNCLASSIFIED' | 'COUNTER' | 'STORE';
 export type BranchRecord = {
+    siteKind?: SiteKind;
     id: string; code: string; name: string; isActive: boolean; createdAt: string; updatedAt: string;
 };
 export type UserRecord = {
-    id: string; email: string; displayName: string; role: UserRole; branchId: string | null;
+    id: string; email: string; displayName: string; role: UserRole; branchId: string | null; areaId: string | null; workKind: string;
     isActive: boolean; createdAt: string; updatedAt: string;
 };
 export type Page<T> = { items: T[]; page: number; total: number };
-export type UserFilters = { q: string; role: UserRole | ''; branchId: string; isActive: '' | 'true' | 'false' };
+export type UserFilters = { q: string; role: UserRole | ''; position?: Position | ''; branchId: string; isActive: '' | 'true' | 'false' };
 export type CreateUserInput = {
     email: string; displayName: string; password: string; role: ManagedRole; branchId: string;
 };
@@ -37,14 +40,14 @@ function active(value: unknown): boolean {
 function branch(value: unknown): BranchRecord {
     const row = record(value);
     return { id: id(row.id), code: requiredString(row.code), name: requiredString(row.name),
-        isActive: active(row.isActive), createdAt: requiredString(row.createdAt), updatedAt: requiredString(row.updatedAt) };
+        siteKind: row.siteKind === 'COUNTER' || row.siteKind === 'STORE' ? row.siteKind : 'UNCLASSIFIED', isActive: active(row.isActive), createdAt: requiredString(row.createdAt), updatedAt: requiredString(row.updatedAt) };
 }
 function user(value: unknown): UserRecord {
     const row = record(value);
     const role = row.role;
     if (role !== 'ADMIN' && role !== 'STAFF' && role !== 'BRANCH_MANAGER') throw new Error('Vai trò từ máy chủ không hợp lệ.');
     return { id: id(row.id), email: requiredString(row.email), displayName: requiredString(row.displayName), role,
-        branchId: row.branchId === null ? null : id(row.branchId), isActive: active(row.isActive),
+        branchId: row.branchId === null ? null : id(row.branchId), areaId: row.areaId == null ? null : id(row.areaId), workKind: typeof row.workKind === 'string' ? row.workKind : 'SALES', isActive: active(row.isActive),
         createdAt: requiredString(row.createdAt), updatedAt: requiredString(row.updatedAt) };
 }
 function page<T>(value: unknown, parse: (value: unknown) => T): Page<T> {
@@ -80,17 +83,17 @@ export async function loadBranchOptions(session: AuthSession): Promise<BranchRec
 export function getBranch(session: AuthSession, branchId: string): Promise<BranchRecord> {
     return detail(session, `/branches/${encodeURIComponent(branchId)}`, branch);
 }
-export function createBranch(session: AuthSession, input: { code: string; name: string }): Promise<BranchRecord> {
+export function createBranch(session: AuthSession, input: { code: string; name: string; siteKind?: SiteKind }): Promise<BranchRecord> {
     return detail(session, '/branches', branch, { method: 'POST', body: input });
 }
-export function updateBranch(session: AuthSession, branchId: string, input: { name: string; isActive: boolean }): Promise<BranchRecord> {
+export function updateBranch(session: AuthSession, branchId: string, input: { name: string; isActive: boolean; siteKind?: SiteKind }): Promise<BranchRecord> {
     return detail(session, `/branches/${encodeURIComponent(branchId)}`, branch, { method: 'PATCH', body: input });
 }
 export async function listUsers(session: AuthSession, requestedPage: number, filters: UserFilters): Promise<Page<UserRecord>> {
     admin(session);
     const query = new URLSearchParams({ page: String(requestedPage) });
     if (filters.q.trim()) query.set('q', filters.q.trim());
-    if (filters.role) query.set('role', filters.role);
+    if (filters.position) query.set('position', filters.position); else if (filters.role) query.set('role', filters.role);
     if (filters.branchId) query.set('branchId', filters.branchId);
     if (filters.isActive) query.set('isActive', filters.isActive);
     return page(await apiRequest<unknown>(session, `/users?${query}`), user);
@@ -107,4 +110,9 @@ export function updateUser(session: AuthSession, userId: string, input: UserChan
 export async function resetPassword(session: AuthSession, userId: string, password: string): Promise<void> {
     admin(session);
     await apiRequest<void>(session, `/users/${encodeURIComponent(userId)}/reset-password`, { method: 'POST', body: { password } });
+}
+
+export type CreatePositionInput = { email: string; displayName: string; password: string; position: Position; areaId?: string; branchId?: string; confirmAdmin?: boolean };
+export function createPositionUser(session: AuthSession, input: CreatePositionInput): Promise<UserRecord> {
+    return detail(session, '/users/positions', user, { method: 'POST', body: input });
 }

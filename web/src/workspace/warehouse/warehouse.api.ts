@@ -158,7 +158,7 @@ function parseRecommendation(value: unknown): Recommendation {
     return raw;
 }
 export async function loadForecast(session: AuthSession, input: ForecastInput): Promise<ForecastPlan> {
-    if (session.user.role !== 'ADMIN') throw new Error('Chỉ ADMIN được lập kế hoạch phân bổ toàn hệ thống.');
+    if (session.user.role !== 'ADMIN' && session.user.workKind !== 'GENERAL_MANAGER') throw new Error('Chỉ quản trị viên và quản lý tổng được xem kế hoạch phân bổ toàn hệ thống.');
     if (!dateValid(input.businessDate) || !isUuid(input.sourceBranchId)) throw new Error('Ngày hoặc kho nguồn không hợp lệ.');
     if (!['MORNING', 'AFTERNOON', 'EVENING'].includes(input.shift)) throw new Error('Ca không hợp lệ.');
     const destinations = [...new Set(input.destinationBranchIds)];

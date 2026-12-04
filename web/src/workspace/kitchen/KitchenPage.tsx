@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import { ApiError } from '../api';
@@ -39,7 +40,7 @@ function IngredientLines<T extends QuantityRow>({ ingredients, rows, onChange, w
                 <select disabled={disabled} required value={row.ingredientId} onChange={e => modify(index, 'ingredientId', e.target.value)}>
                     <option value="">Chọn SKU</option>
                     {ingredients.map(ingredient => <option key={ingredient.id} value={ingredient.id}>
-                        {ingredient.code} — {ingredient.name} ({ingredient.unit})
+                        {ingredient.code} — {ingredient.name} ({viLabel(ingredient.unit)})
                     </option>)}
                 </select>
             </label>
@@ -224,7 +225,7 @@ export default function KitchenPage({ session }: { session: AuthSession }) {
             {selected && <span className="wh-kitchen-hint">{warehouses.find(item => item.id === selected)?.address || 'Chưa có địa chỉ kho'}</span>}
         </div>
         {isAdmin && <details className="wh-kitchen-card">
-            <summary>Tạo kho trung tâm mới (ADMIN)</summary>
+            <summary>Tạo kho trung tâm mới (Quản trị viên)</summary>
             <form className="wh-kitchen-form" onSubmit={e => { void createWarehouse(e); }}>
                 <label>Mã kho<input required value={newCode} disabled={locked} onChange={e => setNewCode(e.target.value)} placeholder="KHO-TONG-01" /></label>
                 <label>Tên kho<input required value={newName} disabled={locked} onChange={e => setNewName(e.target.value)} placeholder="Kho bếp trung tâm" /></label>
@@ -232,7 +233,7 @@ export default function KitchenPage({ session }: { session: AuthSession }) {
                 <button className="wh-primary" type="submit" disabled={locked}>Tạo kho</button>
             </form>
         </details>}
-        {!selected ? <div className="wh-kitchen-card">Chưa có kho được phân quyền. ADMIN tạo kho và phân công nhân viên kho/giao hàng trước khi sử dụng.</div> : <>
+        {!selected ? <div className="wh-kitchen-card">Chưa có kho được phân quyền. Quản trị viên tạo kho và phân công nhân viên kho/giao hàng trước khi sử dụng.</div> : <>
             <div className="wh-kitchen-tabs" role="group" aria-label="Chức năng kho bếp">
                 {([['stock','Tồn kho & lịch sử'], ['receipts','Nhập kho'], ['production','Pha chế theo mẻ'], ...(isAdmin ? [['workers','Nhân viên kho']] : [])] as [Tab,string][])
                     .map(([value,label]) => <button key={value} className={tab === value ? 'is-active' : ''} type="button" onClick={() => setTab(value)}>{label}</button>)}
@@ -241,13 +242,13 @@ export default function KitchenPage({ session }: { session: AuthSession }) {
                 <section className="wh-kitchen-card"><h3>Tồn kho bếp hiện tại</h3>
                     <div className="wh-kitchen-table"><table><thead><tr><th>SKU</th><th>Nguyên liệu / thành phẩm</th><th>Đơn vị</th><th>Số dư</th></tr></thead>
                         <tbody>{balances.map(row => <tr key={row.ingredientId}><td>{row.ingredient.code}</td><td>{row.ingredient.name}</td>
-                            <td>{row.ingredient.unit}</td><td>{displayDecimal(row.quantity)}</td></tr>)}</tbody></table>
+                            <td>{viLabel(row.ingredient.unit)}</td><td>{displayDecimal(row.quantity)}</td></tr>)}</tbody></table>
                     </div>{balances.length === 0 && <p className="wh-kitchen-hint">Chưa có tồn kho. Lập phiếu nhập và ghi sổ để bắt đầu.</p>}
                 </section>
                 <section className="wh-kitchen-card"><h3>100 biến động gần nhất</h3>
                     <div className="wh-kitchen-table"><table><thead><tr><th>Thời điểm</th><th>Nghiệp vụ</th><th>Nguyên liệu</th><th>Chênh lệch</th><th>Tồn sau</th></tr></thead>
-                        <tbody>{movements.map(row => <tr key={row.id}><td>{dateText(row.createdAt)}</td><td>{row.kind}</td>
-                            <td>{row.ingredient.name}</td><td>{displayDecimal(row.delta)} {row.ingredient.unit}</td>
+                        <tbody>{movements.map(row => <tr key={row.id}><td>{dateText(row.createdAt)}</td><td>{viLabel(row.kind)}</td>
+                            <td>{row.ingredient.name}</td><td>{displayDecimal(row.delta)} {viLabel(row.ingredient.unit)}</td>
                             <td>{displayDecimal(row.quantityAfter)}</td></tr>)}</tbody></table></div>
                 </section>
             </>}
@@ -263,7 +264,7 @@ export default function KitchenPage({ session }: { session: AuthSession }) {
                 </section>
                 <section className="wh-kitchen-card"><h3>Phiếu nhập gần đây</h3>
                     {receipts.map(row => <article className="wh-kitchen-record" key={row.id}>
-                        <div><strong>{row.code}</strong> · <span>{row.status}</span> · {dateText(row.createdAt)}
+                        <div><strong>{row.code}</strong> · <span>{viLabel(row.status)}</span> · {dateText(row.createdAt)}
                             <p>{row.supplierName || 'Không ghi nhà cung cấp'}</p>
                             <ul>{row.items.map(item => <li key={item.id}>{nameOf(item.ingredientId)}: {displayDecimal(item.quantity)} · {displayDecimal(item.unitCost)} VND/đơn vị</li>)}</ul>
                         </div>
@@ -287,7 +288,7 @@ export default function KitchenPage({ session }: { session: AuthSession }) {
                 </section>
                 <section className="wh-kitchen-card"><h3>Các mẻ pha chế gần đây</h3>
                     {batches.map(batch => <article className="wh-kitchen-record" key={batch.id}>
-                        <div><strong>{batch.code}</strong> · {batch.status} · {dateText(batch.createdAt)}
+                        <div><strong>{batch.code}</strong> · {viLabel(batch.status)} · {dateText(batch.createdAt)}
                             <p>{batch.note || 'Không có ghi chú'}</p>
                             <small>Đầu vào: {batch.inputs.map(row => `${nameOf(row.ingredientId)} ${displayDecimal(row.quantity)}`).join(' • ')}</small>
                             <small>Đầu ra: {batch.outputs.map(row => `${nameOf(row.ingredientId)} ${displayDecimal(row.quantity)}`).join(' • ')}</small>

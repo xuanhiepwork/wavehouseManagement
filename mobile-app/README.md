@@ -435,6 +435,7 @@ review.
 
 # Tạo địa chỉ domain tạm thời bằng Cloudflared
 ```
+cd mobile-app
 cloudflared tunnel --url http://127.0.0.1:5001
 ```
 ## Lấy địa chỉ trên gắn vào [EXPO_PUBLIC_API_BASE_URL] tại file 'mobile-app/.env.local'

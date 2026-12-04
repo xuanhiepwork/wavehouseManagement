@@ -1,3 +1,4 @@
+import { isPosition, positionScope } from '../services/workforce-policy';
 import { Router } from 'express';
 import type { Prisma, PrismaClient } from '../generated/prisma/client';
 import { hashPassword } from '../services/password.service';
@@ -17,6 +18,8 @@ const userSelect = {
     displayName: true,
     role: true,
     branchId: true,
+    areaId: true,
+    workKind: true,
     isActive: true,
     createdAt: true,
     updatedAt: true,
@@ -47,9 +50,10 @@ export function createUserRouter(
             return;
         }
 
-        const { q, role, branchId, isActive } = req.query;
+        const { q, role, branchId, isActive, position } = req.query;
         if (
             (q !== undefined && (typeof q !== 'string' || q.trim().length > 120)) ||
+            (position !== undefined && (!isPosition(position) || role !== undefined)) ||
             (role !== undefined && role !== 'ADMIN' && !managedRole(role)) ||
             (branchId !== undefined && (typeof branchId !== 'string' || !UUID_RE.test(branchId))) ||
             (isActive !== undefined && isActive !== 'true' && isActive !== 'false')
@@ -66,6 +70,14 @@ export function createUserRouter(
             ];
         }
         if (role === 'ADMIN' || role === 'STAFF' || role === 'BRANCH_MANAGER') where.role = role;
+        if (isPosition(position)) {
+            const profile = positionScope(position);
+            where.role = profile.role;
+            if (position !== 'ADMIN') where.workKind = profile.workKind;
+            if (profile.scope === 'area') where.areaId = { not: null };
+            if (profile.scope === 'branch') { where.branchId = { not: null }; where.areaId = null; }
+            if (position === 'GENERAL_MANAGER') { where.areaId = null; where.branchId = null; }
+        }
         if (typeof branchId === 'string') where.branchId = branchId;
         if (isActive !== undefined) where.isActive = isActive === 'true';
 
@@ -110,6 +122,41 @@ export function createUserRouter(
             res.json({ data: user });
         } catch {
             res.status(503).json({ error: 'Database unavailable' });
+        }
+    });
+
+    // Explicit six-position creation. The app mounts this router behind requireAdmin.
+    router.post('/positions', async (req, res) => {
+        if (res.locals.authUser?.role !== 'ADMIN') return void res.status(403).json({ error: 'Yêu cầu quyền quản trị viên.' });
+        const body = readBody(req.body);
+        if (!body || !onlyKeys(body, ['email','displayName','password','position','areaId','branchId','confirmAdmin']) || !isPosition(body.position))
+            return void res.status(400).json({ error: 'Vai trò không hợp lệ.' });
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+        const password = body.password;
+        const profile = positionScope(body.position);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !displayName || displayName.length > 120 || !validPassword(password))
+            return void res.status(400).json({ error: 'Email, tên hoặc mật khẩu không hợp lệ.' });
+        if (body.position === 'ADMIN' && body.confirmAdmin !== true) return void res.status(400).json({ error: 'Cần xác nhận cấp quyền quản trị viên.' });
+        const areaId = profile.scope === 'area' ? body.areaId : null;
+        const branchId = profile.scope === 'branch' ? body.branchId : null;
+        if ((profile.scope === 'area' && (typeof areaId !== 'string' || !UUID_RE.test(areaId))) ||
+            (profile.scope === 'branch' && (typeof branchId !== 'string' || !UUID_RE.test(branchId))) ||
+            (profile.scope !== 'area' && body.areaId != null) || (profile.scope !== 'branch' && body.branchId != null))
+            return void res.status(400).json({ error: 'Phạm vi phân công không hợp lệ.' });
+        try {
+            const passwordHash = await hashPassword(password);
+            const user = await prisma.$transaction(async tx => {
+                if (typeof areaId === 'string' && !(await tx.area.findFirst({ where: { id: areaId, isActive: true } }))) return null;
+                if (typeof branchId === 'string' && !(await tx.branch.findFirst({ where: { id: branchId, isActive: true, siteKind: 'STORE', area: { isActive: true } } }))) return null;
+                return tx.user.create({ data: { email, displayName, passwordHash, role: profile.role, workKind: profile.workKind,
+                    areaId: typeof areaId === 'string' ? areaId : null, branchId: typeof branchId === 'string' ? branchId : null }, select: userSelect });
+            }, { isolationLevel: 'Serializable' });
+            if (!user) return void res.status(409).json({ error: 'Khu vực hoặc cửa hàng không hoạt động.' });
+            res.status(201).json({ data: user });
+        } catch (error) {
+            if (prismaErrorCode(error) === 'P2002') return void res.status(409).json({ error: 'Email đã tồn tại.' });
+            res.status(503).json({ error: 'Không thể tạo tài khoản.' });
         }
     });
 
@@ -294,6 +341,7 @@ export function createUserRouter(
                 where: {
                     id,
                     role: { in: ['STAFF', 'BRANCH_MANAGER'] },
+                    ...(data.role !== undefined || data.branchId !== undefined ? { workKind: 'SALES', areaId: null } : {}),
                 },
                 data,
             });

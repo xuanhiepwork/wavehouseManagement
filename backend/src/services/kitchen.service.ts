@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { UUID_RE, onlyKeys, readBody, prismaErrorCode } from '../utils/admin-api';
 
@@ -5,6 +6,8 @@ export type KitchenActor = {
     id: string;
     role: 'ADMIN' | 'BRANCH_MANAGER' | 'STAFF';
     workKind: string;
+    areaId?: string | null;
+    branchId?: string | null;
 };
 
 export class KitchenError extends Error {
@@ -89,7 +92,7 @@ export async function assertKitchenAccess(db: PrismaClient | Prisma.TransactionC
     if (!UUID_RE.test(warehouseId)) throw new KitchenError('Mã kho không hợp lệ.', 400);
     const warehouse = await db.warehouse.findUnique({ where: { id: warehouseId }, select: { isActive: true } });
     if (!warehouse?.isActive) throw new KitchenError('Kho không tồn tại hoặc đã ngừng hoạt động.', 404);
-    if (actor.role === 'ADMIN') return;
+    if (isChainManager(actor)) return;
     if (actor.role !== 'STAFF' || actor.workKind !== 'KITCHEN_DELIVERY') {
         throw new KitchenError('Tài khoản không được thao tác tại kho trung tâm.', 403);
     }

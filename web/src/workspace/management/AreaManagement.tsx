@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { AuthSession } from '../auth';
+import { positionLabel } from '../workforce';
+import type { AuthSession, UserRole } from '../auth';
 import { apiRequest } from '../api';
 import './AreaManagement.css';
 
 type Area = { id: string; code: string; name: string; isActive: boolean };
 type Branch = { id: string; code: string; name: string; isActive: boolean };
-type User = { id: string; email: string; displayName: string; role: string; branchId: string | null; isActive: boolean };
+type User = { id: string; email: string; displayName: string; role: UserRole; branchId: string | null; areaId: string | null; workKind: string; isActive: boolean };
 type AreaUser = { id: string; displayName: string; role: string; workKind: string };
-const ROLES = { STAFF: 'Nhân viên', BRANCH_MANAGER: 'Quản lý khu vực' };
+
 
 export default function AreaManagement({ session }: { session: AuthSession }) {
     const [areas, setAreas] = useState<Area[]>([]);
@@ -34,7 +35,7 @@ export default function AreaManagement({ session }: { session: AuthSession }) {
             setAreas(a.items); setBranches(b.items); setUsers(u.items);
             setAreaId(old => a.items.some(row => row.id === old) ? old : a.items[0]?.id ?? '');
             setBranchId(old => b.items.some(row => row.id === old) ? old : b.items[0]?.id ?? '');
-            setUserId(old => u.items.some(row => row.id === old) ? old : u.items.find(row => row.role !== 'ADMIN')?.id ?? '');
+            setUserId(old => u.items.some(row => row.id === old) ? old : u.items.find(row => row.role !== 'ADMIN' && row.workKind !== 'STORE' && row.workKind !== 'GENERAL_MANAGER')?.id ?? '');
         }).catch(cause => { if (live) setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu quản trị.'); });
         return () => { live = false; };
     }, [session, refreshKey]);
@@ -108,18 +109,18 @@ export default function AreaManagement({ session }: { session: AuthSession }) {
             <form className="wh-area-panel" onSubmit={assignUser}>
                 <h3>Gán nhân viên/quản lý</h3>
                 <label>Nhân sự<select value={userId} onChange={event => setUserId(event.target.value)} required>
-                    <option value="">Chọn nhân sự</option>{users.filter(x => x.isActive && x.role !== 'ADMIN').map(item => <option value={item.id} key={item.id}>{item.displayName} — {ROLES[item.role as keyof typeof ROLES] ?? item.role}</option>)}
+                    <option value="">Chọn nhân sự</option>{users.filter(x => x.isActive && x.role !== 'ADMIN' && x.workKind !== 'STORE' && x.workKind !== 'GENERAL_MANAGER').map(item => <option value={item.id} key={item.id}>{item.displayName} — {positionLabel(item)}</option>)}
                 </select></label>
                 <button disabled={busy || !areaId} type="submit">Gán nhân sự bán hàng vào khu vực</button>
                 <h4>Nhân sự thuộc khu vực</h4>
-                {areaUsers.length ? <ul>{areaUsers.map(row => <li key={row.id}>{row.displayName} — {row.role === 'BRANCH_MANAGER' ? 'Quản lý' : row.workKind}</li>)}</ul> : <p>Chưa có nhân sự.</p>}
+                {areaUsers.length ? <ul>{areaUsers.map(row => <li key={row.id}>{row.displayName} — {row.role === 'BRANCH_MANAGER' ? 'Quản lý' : row.workKind === 'KITCHEN_DELIVERY' ? 'Nhân viên vận hành' : row.workKind === 'STORE' ? 'Nhân viên cửa hàng' : 'Nhân viên quầy'}</li>)}</ul> : <p>Chưa có nhân sự.</p>}
             </form>
             <form className="wh-area-panel" onSubmit={markCentralStaff}>
                 <h3>Nhóm kho bếp / giao hàng trung tâm</h3>
                 <p>Nhân viên thuộc kho trung tâm không phải nhân viên bán hàng tại một quầy cố định.</p>
-                <label>Nhân viên STAFF<select value={userId} onChange={event => setUserId(event.target.value)}>
+                <label>Nhân viên<select value={userId} onChange={event => setUserId(event.target.value)}>
                     <option value="">Chọn nhân viên</option>
-                    {users.filter(x => x.isActive && x.role === 'STAFF').map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
+                    {users.filter(x => x.isActive && x.role === 'STAFF' && x.workKind !== 'STORE').map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
                 </select></label>
                 <button disabled={busy || !userId} type="submit">Chuyển sang nhóm kho/giao hàng</button>
                 <p className="wh-area-hint">Tài khoản hiện còn dùng branchId trong một số API cũ. Chuyển nhóm công việc tại đây chưa tự động mở quyền cho tất cả nghiệp vụ kho; lớp quyền kho sẽ được cập nhật đồng bộ trong đợt tiếp theo.</p>

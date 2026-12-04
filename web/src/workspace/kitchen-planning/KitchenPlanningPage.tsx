@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import { kitchenApi, type KitchenAssignment } from '../kitchen/kitchen.api';
@@ -21,7 +22,7 @@ type Preview = { warehouseId: string; branchIds: string[]; day: string; plan: Ki
 export default function KitchenPlanningPage({ session, onOpenDistribution }: {
     session: AuthSession; onOpenDistribution: () => void;
 }) {
-    const admin = session.user.role === 'ADMIN';
+    const admin = session.user.role === 'ADMIN' || session.user.workKind === 'GENERAL_MANAGER';
     const [day, setDay] = useState(todayVN);
     const [warehouseId, setWarehouseId] = useState('');
     const [warehouses, setWarehouses] = useState<PlanningWarehouse[]>([]);
@@ -89,7 +90,7 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
     }
     async function submitProposal() {
         if (lock.current || uncertain || !preview || stale || !deliverable.length || overLimit) return;
-        if (!window.confirm('Gửi đề xuất G6 để ADMIN xét duyệt? Sau khi gửi, các dòng hàng và số lượng sẽ được lưu thành bản ghi bất biến.')) return;
+        if (!window.confirm('Gửi đề xuất G6 để cấp quản lý có thẩm quyền xét duyệt? Sau khi gửi, các dòng hàng và số lượng sẽ được lưu thành bản ghi bất biến.')) return;
         lock.current=true;setBusy(true);setError('');setMessage('');
         // Reusing the same key on an uncertain retry prevents two proposals.
         const key = submissionKey ?? crypto.randomUUID();
@@ -102,7 +103,7 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
                 note:submissionNote.trim(),
             });
             setSubmissionKey(null);setUncertain(false);setPreview(null);
-            setSelectedPlan(result.data.id);setMessage(`Đã gửi đề xuất ${result.data.id.slice(0,8)}; chờ ADMIN xét duyệt.`);
+            setSelectedPlan(result.data.id);setMessage(`Đã gửi đề xuất ${result.data.id.slice(0,8)}; chờ cấp quản lý có thẩm quyền xét duyệt.`);
             await refresh();
         } catch(e) {
             setUncertain(true);
@@ -167,10 +168,10 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
             {stale && <p className="wh-error">Đã thay đổi tham số. Hãy tính lại kế hoạch.</p>}
             <p>Dòng được đề xuất: <strong>{preview.plan.recommendations.length}</strong> · Có thể cấp: <strong>{deliverable.length}</strong> · Chưa đáp ứng đủ: <strong>{totalUnfulfilled}</strong></p>
             <p>Chất lượng dữ liệu phụ thuộc kiểm kê B6 đã duyệt; số âm chênh lệch có thể chứa hao hụt, không đồng nghĩa lượng bán.</p>
-            {preview.ai && <p>AI: <strong>{preview.ai.status}</strong>. {preview.ai.warnings.join(' ') || 'Dự báo AI chỉ để tham khảo.'}</p>}
+            {preview.ai && <p>AI: <strong>{viLabel(preview.ai.status)}</strong>. {preview.ai.warnings.join(' ') || 'Dự báo AI chỉ để tham khảo.'}</p>}
             <div className="wh-g5-table"><table><thead><tr><th>Quầy</th><th>Nguyên liệu</th><th>Tồn quầy</th><th>Đang giao</th><th>Dự báo dùng</th><th>Cần</th><th>Kho có thể cấp</th><th>Thiếu</th><th>Cơ sở</th></tr></thead><tbody>
                 {preview.plan.recommendations.map(row => <tr key={`${row.destinationBranchId}/${row.ingredientId}`}>
-                    <td>{row.destinationBranchCode}</td><td>{row.ingredientName} ({row.unit})</td><td>{row.onHand}</td><td>{row.expectedIncomingQuantity}</td>
+                    <td>{row.destinationBranchCode}</td><td>{row.ingredientName} ({viLabel(row.unit)})</td><td>{row.onHand}</td><td>{row.expectedIncomingQuantity}</td>
                     <td>{row.predictedConsumption}</td><td>{row.requestedQuantity}</td><td><strong>{row.proposedDeliveryQuantity}</strong></td><td>{row.unfulfilledQuantity}</td>
                     <td title={row.forecastMethod}>{explainMethod[row.forecastMethod] ?? row.forecastMethod} · {row.historySamples} mẫu</td>
                 </tr>)}</tbody></table></div>
@@ -178,7 +179,7 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
             <p className="wh-g5-warning">Đây chưa phải phê duyệt tồn kho hoặc lệnh xuất hàng. Chuyến G4 nháp không giữ tồn; kho sẽ kiểm tra lại số lượng khi xuất.</p>
             {overLimit && <p className="wh-error">Có quầy vượt giới hạn 50 SKU trong một đề xuất. Hãy chia kế hoạch thành các đề xuất nhỏ hơn và gửi duyệt từng đề xuất; không lập chuyến trực tiếp.</p>}
             <div className="wh-g5-approve"><h4>G6 — Gửi kế hoạch để xét duyệt</h4>
-                <p>Bản kế hoạch được hệ thống tính lại trước khi lưu. ADMIN không được tự duyệt đề xuất do mình gửi.</p>
+                <p>Bản kế hoạch được hệ thống tính lại trước khi lưu. Người lập không được tự duyệt đề xuất do mình gửi.</p>
                 <label>Ghi chú đề xuất<textarea value={submissionNote} maxLength={500} onChange={e=>setSubmissionNote(e.target.value)} /></label>
                 <button type="button" className="wh-primary" disabled={busy||uncertain||stale||overLimit||!deliverable.length} onClick={()=>{void submitProposal();}}>Gửi đề xuất (SUBMITTED)</button>
             </div>
@@ -186,13 +187,13 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
         <div className="wh-g5-preview">
             <div className="wh-heading"><h3>Đề xuất đã gửi · {day}</h3><button type="button" disabled={busy} onClick={()=>{void refresh().then(()=>setUncertain(false)).catch(e=>setError(String(e)));}}>Tải lại lịch sử</button></div>
             {plans.map(p=><article key={p.id} className="wh-g6-card">
-                <header><strong>{p.area.code} · {p.warehouse.code}</strong><span>{p.status} · {p.lines.length} SKU</span></header>
+                <header><strong>{p.area.code} · {p.warehouse.code}</strong><span>{viLabel(p.status)} · {p.lines.length} SKU</span></header>
                 <p>Mã hồ sơ {p.id.slice(0,8)} · Gửi bởi {p.createdBy.displayName} · {p.businessDate.slice(0,10)}</p>
                 <button type="button" onClick={()=>setSelectedPlan(selectedPlan===p.id?null:p.id)}> {selectedPlan===p.id?'Thu gọn':'Chi tiết hồ sơ'} </button>
                 {selectedPlan===p.id && <div>
                     <p>Ghi chú: {p.note||'—'} · Ý kiến duyệt: {p.reviewNote||'—'}</p>
                     <div className="wh-g5-table"><table><thead><tr><th>Quầy</th><th>Nguyên liệu</th><th>Số lượng đề xuất</th></tr></thead><tbody>
-                        {p.lines.map(line=><tr key={`${line.branchId}/${line.ingredientId}`}><td>{line.branch.code}</td><td>{line.ingredient.name}</td><td>{line.quantity} {line.ingredient.unit}</td></tr>)}
+                        {p.lines.map(line=><tr key={`${line.branchId}/${line.ingredientId}`}><td>{line.branch.code}</td><td>{line.ingredient.name}</td><td>{line.quantity} {viLabel(line.ingredient.unit)}</td></tr>)}
                     </tbody></table></div>
                     {admin&&p.status==='SUBMITTED'&&p.createdById!==session.user.id&&<div className="wh-g6-review">
                         <label>Ý kiến duyệt<textarea maxLength={500} value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Cần nhập lý do khi từ chối"/></label>
@@ -200,7 +201,7 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
                         <button type="button" disabled={busy||uncertain||reviewNote.trim().length<8} onClick={()=>{void reviewProposal(p,'REJECTED');}}>Từ chối</button>
                     </div>}
                     {admin&&p.status==='APPROVED'&&<div className="wh-g6-review">
-                        <p>Kho: {p.warehouse.name}. Chuyến DRAFT không giữ hàng và không xuất kho.</p>
+                        <p>Kho: {p.warehouse.name}. Chuyến nháp không giữ hàng và không xuất kho.</p>
                         <label>Mã chuyến mới<input value={tripCode} maxLength={40} onChange={e=>setTripCode(e.target.value.toUpperCase())} placeholder="G6-20261127-01" /></label>
                         <label>Nhân viên giao<select value={courierId} onChange={e=>setCourierId(e.target.value)}>
                             <option value="">Chọn nhân viên kho</option>{assignments.map(a=><option key={a.userId} value={a.userId}>{a.user.displayName}</option>)}
@@ -209,7 +210,7 @@ export default function KitchenPlanningPage({ session, onOpenDistribution }: {
                         <button type="button" disabled={busy||uncertain||p.warehouseId!==warehouseId||!courierId||!codeValid.test(tripCode)} onClick={()=>{void convertProposal(p);}}>Tạo chuyến G4 nháp từ đề xuất đã duyệt</button>
                     </div>}
                     {p.status==='CONVERTED'&&<p>Đã chuyển thành chuyến G4: {p.deliveryTripId}. <button type="button" onClick={onOpenDistribution}>Mở Điều phối</button></p>}
-                    <details><summary>Lịch sử duyệt ({p.events.length})</summary><ul>{p.events.map(e=><li key={e.id}>{new Date(e.createdAt).toLocaleString('vi-VN')}: {e.action} — {e.actor.displayName}. {e.note}</li>)}</ul></details>
+                    <details><summary>Lịch sử duyệt ({p.events.length})</summary><ul>{p.events.map(e=><li key={e.id}>{new Date(e.createdAt).toLocaleString('vi-VN')}: {viLabel(e.action)} — {e.actor.displayName}. {e.note}</li>)}</ul></details>
                 </div>}
             </article>)}
             {!plans.length&&<p>Chưa có đề xuất cho ngày đã chọn.</p>}

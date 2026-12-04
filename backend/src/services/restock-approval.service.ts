@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 /** G6: immutable B7 snapshot -> SUBMITTED -> APPROVED/REJECTED -> CONVERTED.
  * All review and conversion transitions are conditional and transactional.
  * A G4 DRAFT created from an approved plan does not dispatch/reserve stock.
@@ -35,10 +36,10 @@ function date(input: unknown): Date {
 }
 async function actorScope(db: PrismaClient | Prisma.TransactionClient, actor: Actor) {
     const current = await db.user.findUnique({ where: { id: actor.id }, select: {
-        role: true, isActive: true, areaId: true, area: { select: { isActive: true } }, workKind: true,
+        role: true, isActive: true, branchId: true, areaId: true, area: { select: { isActive: true } }, workKind: true,
     } });
     if (!current?.isActive || !['ADMIN', 'BRANCH_MANAGER'].includes(current.role) ||
-        (current.role === 'BRANCH_MANAGER' && (!current.areaId || !current.area?.isActive)))
+        (!isChainManager(current) && current.role === 'BRANCH_MANAGER' && (!current.areaId || !current.area?.isActive)))
         throw new ApprovalError('Không có quyền sử dụng quy trình xét duyệt.', 403);
     return current;
 }
@@ -62,14 +63,14 @@ export async function listRestockPlans(db: PrismaClient, actor: Actor, businessD
     const current = await actorScope(db, actor);
     return db.restockPlan.findMany({ where: {
         businessDate: date(businessDate),
-        ...(current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}),
+        ...(!isChainManager(current) && current.role === 'BRANCH_MANAGER' ? { areaId: current.areaId! } : {}),
     }, select: planSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 });
 }
 export async function getRestockPlan(db: PrismaClient, actor: Actor, planId: string) {
     const current = await actorScope(db, actor);
     const plan = await db.restockPlan.findUnique({ where: { id: uuid(planId) }, select: planSelect });
     if (!plan) throw new ApprovalError('Không tìm thấy đề xuất.', 404);
-    if (current.role !== 'ADMIN' && plan.areaId !== current.areaId) throw new ApprovalError('Ngoài khu vực quản lý.', 403);
+    if (!isChainManager(current) && plan.areaId !== current.areaId) throw new ApprovalError('Ngoài khu vực quản lý.', 403);
     return plan;
 }
 
@@ -115,7 +116,7 @@ export async function submitRestockPlan(db: PrismaClient, actor: Actor, input: u
     const firstBranch = branches[0];
     if (!firstBranch?.areaId) throw new ApprovalError('Không tìm thấy khu vực phù hợp.', 409);
     const areaId = firstBranch.areaId;
-    if (current.role === 'BRANCH_MANAGER' && areaId !== current.areaId)
+    if (!isChainManager(current) && current.role === 'BRANCH_MANAGER' && areaId !== current.areaId)
         throw new ApprovalError('Quầy ngoài khu vực quản lý.', 403);
     // Server recomputes the B7 plan: clients cannot supply arbitrary quantities.
     const calculated = await buildRestockRecommendations(db, {
@@ -151,7 +152,7 @@ export async function reviewRestockPlan(db: PrismaClient, actor: Actor, planId: 
     const memo = text(body.note, 500, decision === 'REJECTED');
     return db.$transaction(async tx => {
         const current = await actorScope(tx, actor);
-        if (current.role !== 'ADMIN') throw new ApprovalError('Chỉ ADMIN được duyệt đề xuất.', 403);
+        if (!isChainManager(current)) throw new ApprovalError('Chỉ quản lý tổng hoặc quản trị viên được duyệt đề xuất.', 403);
         const plan = await tx.restockPlan.findUnique({ where: { id: uuid(planId) }, select: { status: true, createdById: true } });
         if (!plan) throw new ApprovalError('Không tìm thấy đề xuất.', 404);
         if (plan.createdById === actor.id) throw new ApprovalError('Không được tự duyệt đề xuất của mình.', 403);
@@ -172,7 +173,7 @@ export async function convertRestockPlan(db: PrismaClient, actor: Actor, planId:
     const courierId = uuid(body.courierId);
     return db.$transaction(async tx => {
         const current = await actorScope(tx, actor);
-        if (current.role !== 'ADMIN') throw new ApprovalError('Chỉ ADMIN được chuyển đề xuất đã duyệt.', 403);
+        if (!isChainManager(current)) throw new ApprovalError('Chỉ quản lý tổng hoặc quản trị viên được chuyển đề xuất đã duyệt.', 403);
         const plan = await tx.restockPlan.findUnique({ where: { id: uuid(planId) },
             include: { lines: { select: { branchId: true, ingredientId: true, quantity: true } } } });
         if (!plan) throw new ApprovalError('Không tìm thấy đề xuất.', 404);
@@ -189,7 +190,7 @@ export async function convertRestockPlan(db: PrismaClient, actor: Actor, planId:
         // Reuses existing G4 validation; trip creation AND plan claim commit atomically.
         const trip = await createDistributionTrip(tx, actor, {
             code, warehouseId: plan.warehouseId, businessDate: plan.businessDate.toISOString().slice(0,10),
-            courierId, note: `G6 kế hoạch ${plan.id}; đã được ADMIN phê duyệt. Chưa xuất kho.`,
+            courierId, note: `G6 kế hoạch ${plan.id}; đã được cấp quản lý có thẩm quyền phê duyệt. Chưa xuất kho.`,
             stops: [...grouped].map(([branchId, items]) => ({ branchId, items })),
         });
         const claimed = await tx.restockPlan.updateMany({ where: { id: planId, status: 'APPROVED', deliveryTripId: null },

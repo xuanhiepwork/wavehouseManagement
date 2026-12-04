@@ -1,3 +1,4 @@
+import { isChainManager } from '../services/workforce-policy';
 import { Router, type Response } from 'express';
 import { type PrismaClient } from '../generated/prisma/client';
 import { UUID_RE, readBody, onlyKeys } from '../utils/admin-api';
@@ -26,11 +27,11 @@ export function createKitchenRouter(prisma: PrismaClient) {
     router.get('/warehouses', async (_req, res) => {
         try {
             const actor = actorOf(res);
-            if (actor.role !== 'ADMIN' && !(actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY')) {
+            if (!isChainManager(actor) && !(actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY')) {
                 return void res.json({ items: [] });
             }
             const items = await prisma.warehouse.findMany({
-                where: actor.role === 'ADMIN' ? {} : { isActive: true, workers: { some: { userId: actor.id, isActive: true } } },
+                where: isChainManager(actor) ? {} : { isActive: true, workers: { some: { userId: actor.id, isActive: true } } },
                 select: { id: true, code: true, name: true, address: true, isActive: true },
                 orderBy: { code: 'asc' }, take: 100,
             });
@@ -68,7 +69,7 @@ export function createKitchenRouter(prisma: PrismaClient) {
     });
 
     router.get('/warehouses/:id/workers', async (req, res) => {
-        if (!admin(res)) return;
+        if (!isChainManager(actorOf(res))) return void res.status(403).json({error:'Không có quyền xem nhân viên kho.'});
         if (!UUID_RE.test(req.params.id)) return void res.status(400).json({ error: 'Mã kho không hợp lệ.' });
         try {
             const items = await prisma.warehouseWorkerAssignment.findMany({ where: { warehouseId: req.params.id },
@@ -118,7 +119,7 @@ export function createKitchenRouter(prisma: PrismaClient) {
 
     router.get('/ingredients', async (_req, res) => {
         const actor = actorOf(res);
-        if (actor.role !== 'ADMIN' && !(actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY')) {
+        if (!isChainManager(actor) && !(actor.role === 'STAFF' && actor.workKind === 'KITCHEN_DELIVERY')) {
             return void res.status(403).json({ error: 'Không có quyền xem danh mục kho bếp.' });
         }
         try {

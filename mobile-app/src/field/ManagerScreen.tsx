@@ -40,7 +40,7 @@ export function ManagerScreen(){
     {counts.value!==null&&!counts.value.some(c=>c.status==='SUBMITTED'||c.status==='RETURNED')?<FieldEmptyRecords title="Không có phiếu cần xử lý"/>:null}
     <LoadControl loading={counts.loading} error={counts.error} onRefresh={()=>{void counts.refresh();}}/>
     <FieldListHeading title="Kế hoạch bổ sung hàng" count={plans.value?.length} unit="kế hoạch"/>
-    <Warning>Đề xuất phải được ADMIN khác người lập duyệt; chỉ chuyến được chuyển đổi từ kế hoạch đã duyệt mới được xuất kho.</Warning>
+    <Warning>Đề xuất phải được quản lý tổng hoặc quản trị viên khác người lập duyệt; chỉ chuyến được chuyển đổi từ kế hoạch đã duyệt mới được xuất kho.</Warning>
     {plans.value?.map(plan=><Panel key={plan.id}>
       <Header>{plan.area?.name??'Khu vực'} · {plan.warehouse?.name??'Kho'}</Header>
       <Status>{plan.status}</Status>
@@ -65,7 +65,7 @@ export function PlanScreen({id}: {id:string}) {
   const plan=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.plan(id,signal),[id]));
   const mutation=useSafeMutation();
   const data=plan.value;
-  const canReview=user?.role==='ADMIN'&&data?.status==='SUBMITTED'&&data.createdById!==user.id;
+  const canReview=!!user&&(user.role==='ADMIN'||user.workKind==='GENERAL_MANAGER')&&data?.status==='SUBMITTED'&&data.createdById!==user.id;
   return <Page compact title="Chi tiết kế hoạch" lead="Đối chiếu quầy, SKU và số lượng trước khi duyệt đề xuất.">
     {data?<>
       <Panel><Header>{data.area?.name??'Khu vực'} · {data.warehouse?.name??'Kho'}</Header><Status>{data.status}</Status>
@@ -75,7 +75,7 @@ export function PlanScreen({id}: {id:string}) {
         <Header>{line.branch?.name??'Quầy'}</Header>
         <Copy>{line.ingredient?.name??'Nguyên liệu'} · {String(line.quantity)} {line.ingredient?.unit??''}</Copy>
       </Panel>)}
-      {canReview?<FieldFormSection title="Quyết định của quản trị" description="Chỉ ADMIN khác người lập mới có thể phê duyệt.">
+      {canReview?<FieldFormSection title="Quyết định của quản trị" description="Chỉ quản lý tổng hoặc quản trị viên khác người lập mới có thể phê duyệt.">
         <FieldFormReview title="Rà soát đề xuất" items={[
           {label:'Khu vực',value:data.area?.name??'—'},
           {label:'Kho',value:data.warehouse?.name??'—'},

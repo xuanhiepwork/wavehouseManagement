@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { ApiError } from '../api';
@@ -368,7 +369,7 @@ export default function ShiftStockCountPage({ session, onDirtyChange, onWorkingC
                                     <tr key={item.ingredientId}>
                                         <td className="w2-code">{item.code || '—'}</td>
                                         <td><strong>{item.name}</strong></td>
-                                        <td>{item.unit}</td>
+                                        <td>{viLabel(item.unit)}</td>
                                         <td className="w2-number">{showQty(item.expectedQuantity)}</td>
                                         <td><input aria-label={`Tồn thực đếm ${item.name}`} className={`w2-quantity ${!valid ? 'w2-invalid' : ''}`} type="text" inputMode="decimal" placeholder="Chưa nhập" value={item.countedQuantity} disabled={!editable || inProgress} onChange={event => setQuantity(item.ingredientId, event.target.value)} /></td>
                                         <td className="w2-number">{qtyValid(item.countedQuantity, item.unit) ? estimatedVariance(item.expectedQuantity, item.countedQuantity) : '—'}</td>

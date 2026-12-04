@@ -22,17 +22,17 @@ type WorkspaceClient = ReadClient & CreationClient & RecipeCreationClient & Reci
 type Section = keyof ReadClient
 type RecordItem = Ingredient | Product | Recipe
 const sections: Section[] = ['ingredients', 'products', 'recipes']
-const titles: Record<Section, string> = { ingredients: 'Ingredients', products: 'Products', recipes: 'Recipes' }
+const titles: Record<Section, string> = { ingredients: "Nguyên liệu", products: "Sản phẩm", recipes: "Công thức" }
 const descriptions: Record<Section, string> = {
-  ingredients: 'Explore the ingredients behind every recipe.',
-  products: 'Browse your product range and size prices.',
-  recipes: 'Explore recipe versions and their ingredients.',
+  ingredients: "Quản lý nguyên liệu sử dụng trong công thức.",
+  products: "Danh sách sản phẩm và giá theo kích cỡ.",
+  recipes: "Theo dõi phiên bản công thức và định lượng nguyên liệu.",
 }
 function ErrorState({ message, retry }: { message: string; retry: () => void }) {
-  return <div className="feedback error-state" role="alert"><strong>Unable to load</strong><p>{message}</p><button type="button" onClick={retry}>Retry</button></div>
+  return <div className="feedback error-state" role="alert"><strong>Không thể tải dữ liệu</strong><p>{message}</p><button type="button" onClick={retry}>Thử lại</button></div>
 }
 function Status({ active, available = false }: { active: boolean; available?: boolean }) {
-  return <span className={`status ${active ? 'positive' : 'neutral'}`}><span aria-hidden="true" />{available ? (active ? 'Available' : 'Unavailable') : (active ? 'Active' : 'Inactive')}</span>
+  return <span className={`status ${active ? 'positive' : 'neutral'}`}><span aria-hidden="true" />{available ? (active ? "Đang bán" : "Ngừng bán") : (active ? "Đang hoạt động" : "Ngừng hoạt động")}</span>
 }
 function Prices({ product }: { product: Product }) {
   return <span className="prices">{(['S', 'M', 'L'] as const).map(size => {
@@ -62,8 +62,8 @@ function Reference({ id, kind, reader }: { id: string; kind: 'product' | 'ingred
   const load = useCallback((): Promise<Product | Ingredient> => reader[kind](id), [reader, kind, id])
   const state = useCatalogRead(load)
   return <span className="reference">
-    {state.loading && <span role="status">Loading {kind}…</span>}
-    {state.error && <span><span role="alert">Name unavailable. {state.error}</span> <button className="text-button" type="button" onClick={state.retry}>Retry {kind} name</button></span>}
+    {state.loading && <span role="status">Đang tải {kind === 'product' ? 'sản phẩm' : 'nguyên liệu'}…</span>}
+    {state.error && <span><span role="alert">Không có tên. {state.error}</span> <button className="text-button" type="button" onClick={state.retry}>Thử lại {kind} name</button></span>}
     {state.data && <span className="reference-name">{state.data.name} <Status active={'isActive' in state.data ? state.data.isActive : state.data.isAvailable} available={kind === 'product'} /></span>}
     <code>{id}</code>
   </span>
@@ -71,7 +71,7 @@ function Reference({ id, kind, reader }: { id: string; kind: 'product' | 'ingred
 function RecipeIngredients({ recipe, reader }: { recipe: Recipe; reader: ReferenceReader }) {
   return <ul className="recipe-ingredients">{recipe.ingredients.map(item => <li key={item.ingredientId}>
     <Reference kind="ingredient" id={item.ingredientId} reader={reader} />
-    <span className="quantity"><span className="muted">Quantity </span><span className="decimal">{item.quantity}</span></span>
+    <span className="quantity"><span className="muted">Số lượng </span><span className="decimal">{item.quantity}</span></span>
   </li>)}</ul>
 }
 interface Filters {
@@ -83,23 +83,23 @@ function FilterForm({ section, onApply }: { section: Section; onApply: (filters:
   const [draft, setDraft] = useState(defaults)
   function field(key: keyof Filters, value: string) { setDraft(previous => ({ ...previous, [key]: value })) }
   function submit(event: FormEvent) { event.preventDefault(); onApply(draft) }
-  return <form className="filters" aria-label={`${titles[section]} filters`} onSubmit={submit}>
+  return <form className="bộ lọc" aria-label={`Bộ lọc ${titles[section]}`} onSubmit={submit}>
     {section !== 'recipes' ? <>
-      <label className="search-filter">Search<input type="search" value={draft.search} onChange={e => field('search', e.target.value)} placeholder="Code or name" /></label>
-      <label>Category<input value={draft.category} onChange={e => field('category', e.target.value)} placeholder="Any category" /></label>
+      <label className="search-filter">Tìm kiếm<input type="search" value={draft.search} onChange={e => field('search', e.target.value)} placeholder="Mã hoặc tên" /></label>
+      <label>Danh mục<input value={draft.category} onChange={e => field('category', e.target.value)} placeholder="Tất cả danh mục" /></label>
     </> : <>
-      <label className="search-filter">Product ID<input value={draft.productId} onChange={e => field('productId', e.target.value)} placeholder="Any product (UUID)" pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}" /></label>
-      <label>Size<select value={draft.size} onChange={e => field('size', e.target.value)}><option value="">All sizes</option>{['S', 'M', 'L'].map(size => <option key={size}>{size}</option>)}</select></label>
+      <label className="search-filter">Mã sản phẩm<input value={draft.productId} onChange={e => field('productId', e.target.value)} placeholder="Tất cả sản phẩm (UUID)" pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}" /></label>
+      <label>Kích cỡ<select value={draft.size} onChange={e => field('size', e.target.value)}><option value="">Tất cả kích cỡ</option>{['S', 'M', 'L'].map(size => <option key={size}>{size}</option>)}</select></label>
     </>}
-    {section === 'ingredients' && <label>Unit<select value={draft.unit} onChange={e => field('unit', e.target.value)}><option value="">All units</option><option value="g">g</option><option value="ml">ml</option><option value="piece">piece</option></select></label>}
-    <label>{section === 'products' ? 'Availability' : 'Status'}<select value={draft.status} onChange={e => field('status', e.target.value)}>
-      <option value="">{section === 'ingredients' ? 'Active (default)' : 'All'}</option><option value="true">{section === 'products' ? 'Available' : 'Active'}</option><option value="false">{section === 'products' ? 'Unavailable' : 'Inactive'}</option>
+    {section === 'ingredients' && <label>Đơn vị tính<select value={draft.unit} onChange={e => field('unit', e.target.value)}><option value="">Tất cả đơn vị</option><option value="g">g</option><option value="ml">ml</option><option value="piece">cái</option></select></label>}
+    <label>{section === 'products' ? "Tình trạng bán" : "Trạng thái"}<select value={draft.status} onChange={e => field('status', e.target.value)}>
+      <option value="">{section === 'ingredients' ? "Đang hoạt động (mặc định)" : "Tất cả"}</option><option value="true">{section === 'products' ? "Đang bán" : "Đang hoạt động"}</option><option value="false">{section === 'products' ? "Ngừng bán" : "Ngừng hoạt động"}</option>
     </select></label>
     {section === 'ingredients' && <>
-      <label>Sort by<select value={draft.sortBy} onChange={e => field('sortBy', e.target.value)}>{(['name', 'code', 'category', 'unit', 'costPrice', 'minStock', 'createdAt', 'updatedAt'] as const).map(value => <option key={value} value={value}>{({ name: 'Name', code: 'Code', category: 'Category', unit: 'Unit', costPrice: 'Cost price', minStock: 'Min. stock', createdAt: 'Created', updatedAt: 'Updated' })[value]}</option>)}</select></label>
-      <label>Order<select value={draft.sortOrder} onChange={e => field('sortOrder', e.target.value)}><option value="asc">Ascending</option><option value="desc">Descending</option></select></label>
+      <label>Sắp xếp theo<select value={draft.sortBy} onChange={e => field('sortBy', e.target.value)}>{(['name', 'code', 'category', 'unit', 'costPrice', 'minStock', 'createdAt', 'updatedAt'] as const).map(value => <option key={value} value={value}>{({ name: "Tên", code: "Mã", category: "Danh mục", unit: "Đơn vị tính", costPrice: "Giá vốn", minStock: "Tồn tối thiểu", createdAt: "Ngày tạo", updatedAt: "Ngày cập nhật" })[value]}</option>)}</select></label>
+      <label>Thứ tự<select value={draft.sortOrder} onChange={e => field('sortOrder', e.target.value)}><option value="asc">Tăng dần</option><option value="desc">Giảm dần</option></select></label>
     </>}
-    <div className="filter-actions"><button className="primary-button" type="submit">Apply filters</button><button type="button" onClick={() => { setDraft(defaults); onApply(defaults) }}>Reset</button></div>
+    <div className="filter-actions"><button className="primary-button" type="submit">Áp dụng bộ lọc</button><button type="button" onClick={() => { setDraft(defaults); onApply(defaults) }}>Đặt lại</button></div>
   </form>
 }
 function Field({ label, children }: { label: string; children: ReactNode }) { return <div><dt>{label}</dt><dd>{children}</dd></div> }
@@ -107,22 +107,22 @@ function ProductImage({ url, name }: { url?: string; name: string }) {
   const [failed, setFailed] = useState(false)
   let safe = false
   try { const parsed = new URL(url ?? ''); safe = ['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password } catch { /* Optional strings may not be URLs. */ }
-  return safe && !failed ? <img className="product-image" src={url} alt={name} referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : <div className="image-placeholder">{failed ? 'Image unavailable' : 'No image available'}</div>
+  return safe && !failed ? <img className="product-image" src={url} alt={name} referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : <div className="image-placeholder">{failed ? "Không tải được ảnh" : "Chưa có ảnh"}</div>
 }
 function RecordDetails({ item, reader }: { item: RecordItem; reader: ReferenceReader }) {
-  return <><h3>{'name' in item ? item.name : `Recipe · ${item.size}`}</h3><dl className="detail-fields">
+  return <><h3>{'name' in item ? item.name : `Công thức · ${item.size}`}</h3><dl className="detail-fields">
     <Field label="ID"><code>{item._id}</code></Field>
-    {'code' in item && <><Field label="Code">{item.code}</Field><Field label="Category">{item.category}</Field></>}
+    {'code' in item && <><Field label="Mã">{item.code}</Field><Field label="Danh mục">{item.category}</Field></>}
     {'costPrice' in item ? <>
-      <Field label="Unit">{item.unit}</Field><Field label="Cost price"><span className="decimal">{item.costPrice}</span></Field><Field label="Minimum stock"><span className="decimal">{item.minStock}</span></Field><Field label="Status"><Status active={item.isActive} /></Field>
+      <Field label="Đơn vị tính">{item.unit}</Field><Field label="Giá vốn"><span className="decimal">{item.costPrice}</span></Field><Field label="Tồn kho tối thiểu"><span className="decimal">{item.minStock}</span></Field><Field label="Trạng thái"><Status active={item.isActive} /></Field>
     </> : 'prices' in item ? <>
-      <Field label="Availability"><Status active={item.isAvailable} available /></Field><Field label="Size prices"><Prices product={item} /></Field><Field label="Description">{item.description || 'No description provided.'}</Field>
+      <Field label="Tình trạng bán"><Status active={item.isAvailable} available /></Field><Field label="Giá theo kích cỡ"><Prices product={item} /></Field><Field label="Mô tả">{item.description || "Chưa có mô tả."}</Field>
     </> : <>
-      <Field label="Product"><Reference kind="product" id={item.productId} reader={reader} /></Field><Field label="Size">{item.size}</Field><Field label="Version">{item.version}</Field><Field label="Status"><Status active={item.isActive} /></Field>
+      <Field label="Sản phẩm"><Reference kind="product" id={item.productId} reader={reader} /></Field><Field label="Kích cỡ">{item.size}</Field><Field label="Phiên bản">{item.version}</Field><Field label="Trạng thái"><Status active={item.isActive} /></Field>
     </>}
-    <Field label="Created">{item.createdAt}</Field><Field label="Updated">{item.updatedAt}</Field>
+    <Field label="Ngày tạo">{item.createdAt}</Field><Field label="Ngày cập nhật">{item.updatedAt}</Field>
   </dl>{'prices' in item && <ProductImage key={item.imageUrl} url={item.imageUrl} name={item.name} />}
-    {'ingredients' in item && <><h3>Ingredients & quantities</h3><RecipeIngredients recipe={item} reader={reader} /></>}
+    {'ingredients' in item && <><h3>Nguyên liệu và định lượng</h3><RecipeIngredients recipe={item} reader={reader} /></>}
   </>
 }
 function DetailPanel({ client, section, id, close, lifecycleConfirmed = false }: { client: ReadClient; section: Section; id: string; close: () => void; lifecycleConfirmed?: boolean }) {
@@ -130,8 +130,8 @@ function DetailPanel({ client, section, id, close, lifecycleConfirmed = false }:
   const load = useCallback(async (): Promise<RecordItem> => (await client[section].detail(id)).data, [client, section, id])
   const state = useCatalogRead(load)
   const focusHeading = useCallback((node: HTMLHeadingElement | null) => { node?.focus() }, [])
-  return <section className="detail-panel surface" aria-label="Record details"><div className="panel-heading"><h2 tabIndex={-1} ref={focusHeading}>Record details</h2><button type="button" onClick={close} aria-label="Close details">Close</button></div>
-    {state.loading && <p className="feedback" role="status">Loading details…</p>}{state.error && <ErrorState message={`${state.error}${lifecycleConfirmed ? ' The operation was confirmed; displayed data may be outdated. Retry reads only.' : ''}`} retry={state.retry} />}{state.data && <RecordDetails item={state.data} reader={reader} />}
+  return <section className="detail-panel surface" aria-label="Chi tiết bản ghi"><div className="panel-heading"><h2 tabIndex={-1} ref={focusHeading}>Chi tiết bản ghi</h2><button type="button" onClick={close} aria-label="Đóng chi tiết">Đóng</button></div>
+    {state.loading && <p className="feedback" role="status">Đang tải chi tiết…</p>}{state.error && <ErrorState message={`${state.error}${lifecycleConfirmed ? " Máy chủ đã xác nhận thao tác; dữ liệu hiển thị có thể chưa cập nhật. Chỉ tải lại dữ liệu." : ''}`} retry={state.retry} />}{state.data && <RecordDetails item={state.data} reader={reader} />}
   </section>
 }
 function Workspace({ section, client, creation, recipeCreation, lifecycle }: { section: Section; client: WorkspaceClient; creation?: CatalogCreationModel; recipeCreation?: RecipeCreationModel; lifecycle?: RecipeLifecycleModel }) {
@@ -203,7 +203,7 @@ function Workspace({ section, client, creation, recipeCreation, lifecycle }: { s
   function created(record: Ingredient | Product) {
     setPage(1)
     setSelected(undefined)
-    setNotice(`${record.code} created successfully. Showing page 1 with your current filters; the new record may be hidden by those filters or appear on another page.`)
+    setNotice(`${record.code} đã được tạo. Đang hiển thị trang 1; bộ lọc có thể ẩn bản ghi mới hoặc đưa sang trang khác.`)
     state.retry()
   }
   function refreshRecipes() {
@@ -251,49 +251,50 @@ function Workspace({ section, client, creation, recipeCreation, lifecycle }: { s
   const action = creation ?? recipeCreation
   const title = titles[section]
   return <>
-    <header className="workspace-heading"><div><p className="eyebrow">Catalog / {title}</p><h1>{title}</h1><p className="muted">{descriptions[section]}</p></div>{action && <button ref={creationButton} className="primary-button" type="button" onClick={action.open} disabled={action.busy}>New {section === 'ingredients' ? 'ingredient' : section === 'products' ? 'product' : 'recipe'}</button>}</header>
+    <header className="workspace-heading"><div><p className="eyebrow">Danh mục / {title}</p><h1>{title}</h1><p className="muted">{descriptions[section]}</p></div>{action && <button ref={creationButton} className="primary-button" type="button" onClick={action.open} disabled={action.busy}>Thêm {section === 'ingredients' ? 'nguyên liệu' : section === 'products' ? 'sản phẩm' : 'công thức'}</button>}</header>
     {notice && <p className="creation-success" role="status">{notice}</p>}
     {creation && <CatalogCreation model={creation} onCreated={created} onRefreshed={state.retry} onViewExisting={id => viewCreatedReference(id, creation.close)} />}
-    {recipeCreation?.success && <p className="creation-success" role="status">Recipe version {recipeCreation.success.version} created successfully. Created as Inactive. Your current filters may hide the new version or place it on another page.</p>}
+    {recipeCreation?.success && <p className="creation-success" role="status">Phiên bản công thức {recipeCreation.success.version} đã được tạo ở trạng thái chưa hoạt động. Bộ lọc có thể ẩn phiên bản mới hoặc đưa sang trang khác.</p>}
     {recipeCreation && <RecipeCreation client={client} model={recipeCreation} onCreated={recipeCreated} onRefreshed={refreshRecipes} onViewRecipe={id => viewCreatedReference(id, recipeCreation.close)} />}
-    {section === 'recipes' && <button ref={historyButton} type="button" aria-expanded={historyOpen} disabled={lifecycle?.locked} onClick={event => openHistory(event.currentTarget)}>Browse recipe history</button>}
+    {section === 'recipes' && <button ref={historyButton} type="button" aria-expanded={historyOpen} disabled={lifecycle?.locked} onClick={event => openHistory(event.currentTarget)}>Xem lịch sử công thức</button>}
     {section === 'recipes' && historyOpen && <RecipeHistory client={client} context={historyContext} revision={historyRevision} focusRequest={historyFocusRequest}
       onContextChange={setHistoryContext} onViewRecipe={viewHistoryRecipe} close={closeHistory} lifecycle={lifecycle} onLifecycleRefresh={refreshRecipes} />}
     <div className={`catalog-layout ${selected ? 'with-details' : ''}`}>
-      <section className="list-panel surface" aria-label={`${title} directory`}>
-        <div className="panel-heading"><div><h2>{title} directory</h2><p className="muted">{data ? `${data.pagination.total} records matching your filters` : 'Browse your catalog'}</p></div></div>
+      <section className="list-panel surface" aria-label={`Danh sách ${title}`}>
+        <div className="panel-heading"><div><h2>Danh sách {title}</h2><p className="muted">{data ? `${data.pagination.total} bản ghi phù hợp bộ lọc` : "Tra cứu danh mục"}</p></div></div>
         <FilterForm section={section} onApply={apply} />
         <div aria-busy={state.loading}>
-          {state.loading && <div className="feedback" role="status"><span className="loading-dot" aria-hidden="true" />Loading {title.toLowerCase()}…</div>}
-          {state.error && <ErrorState message={`${state.error}${lifecycle?.confirmed ? ' The operation was confirmed; displayed data may be outdated. Retry reads only.' : ''}`} retry={state.retry} />}
-          {data && (data.data.length === 0 ? <div className="feedback empty-state"><span aria-hidden="true">∅</span><h3>No {title.toLowerCase()} found</h3><p>Try changing or resetting your filters.</p></div> : <div className="table-scroll" role="region" aria-label={`${title} table`} tabIndex={0}>
-            <table><caption className="sr-only">{title} catalog</caption><thead><tr>
-              {section === 'recipes' ? <><th scope="col">Product</th><th scope="col">Size</th><th scope="col">Version</th><th scope="col">Ingredients & quantities</th><th scope="col">Status</th></> : <><th scope="col">Code / Name</th><th scope="col">Category</th>{section === 'ingredients' ? <><th scope="col">Unit</th><th scope="col">Cost price</th><th scope="col">Min. stock</th><th scope="col">Status</th></> : <><th scope="col">Size prices</th><th scope="col">Availability</th></>}</>}
-              <th scope="col"><span className="sr-only">Details</span></th>
+          {state.loading && <div className="feedback" role="status"><span className="loading-dot" aria-hidden="true" />Đang tải {title.toLowerCase()}…</div>}
+          {state.error && <ErrorState message={`${state.error}${lifecycle?.confirmed ? " Máy chủ đã xác nhận thao tác; dữ liệu hiển thị có thể chưa cập nhật. Chỉ tải lại dữ liệu." : ''}`} retry={state.retry} />}
+          {data && (data.data.length === 0 ? <div className="feedback empty-state"><span aria-hidden="true">∅</span><h3>Không tìm thấy {title.toLowerCase()} phù hợp</h3><p>Thử thay đổi hoặc đặt lại bộ lọc.</p></div> : <div className="table-scroll" role="region" aria-label={`Bảng ${title}`} tabIndex={0}>
+            <table><caption className="sr-only">Danh mục {title}</caption><thead><tr>
+              {section === 'recipes' ? <><th scope="col">Sản phẩm</th><th scope="col">Kích cỡ</th><th scope="col">Phiên bản</th><th scope="col">Nguyên liệu và định lượng</th><th scope="col">Trạng thái</th></> : <><th scope="col">Mã / Tên</th><th scope="col">Danh mục</th>{section === 'ingredients' ? <><th scope="col">Đơn vị tính</th><th scope="col">Giá vốn</th><th scope="col">Tồn tối thiểu</th><th scope="col">Trạng thái</th></> : <><th scope="col">Giá theo kích cỡ</th><th scope="col">Tình trạng bán</th></>}</>}
+              <th scope="col"><span className="sr-only">Chi tiết</span></th>
             </tr></thead><tbody>{data.data.map(item => <tr key={item._id} className={selected === item._id ? 'selected-row' : ''}>
               {'name' in item ? <><th scope="row"><span className="record-name">{item.name}</span><span className="record-code">{item.code}</span></th><td>{item.category}</td>{'costPrice' in item ? <><td>{item.unit}</td><td className="decimal">{item.costPrice}</td><td className="decimal">{item.minStock}</td><td><Status active={item.isActive} /></td></> : <><td><Prices product={item} /></td><td><Status active={item.isAvailable} available /></td></>}</>
                 : <><th scope="row"><Reference kind="product" id={item.productId} reader={data.reader} /></th><td>{item.size}</td><td>v{item.version}</td><td><RecipeIngredients recipe={item} reader={data.reader} /></td><td><Status active={item.isActive} /></td></>}
-              <td><button className="text-button" type="button" aria-label={'name' in item ? `View ${item.name}` : `View recipe ${item.size} version ${item.version} for ${item.productId}`} aria-pressed={selected === item._id} onClick={e => select(item._id, e.currentTarget)}>View <span aria-hidden="true">↗</span></button>
+              <td><button className="text-button" type="button" aria-label={'name' in item ? `Xem ${item.name}` : `Xem công thức ${item.size} phiên bản ${item.version} của ${item.productId}`} aria-pressed={selected === item._id} onClick={e => select(item._id, e.currentTarget)}>Chi tiết <span aria-hidden="true">↗</span></button>
                 {'costPrice' in item && item.isActive && client.ingredients.softDelete && <button className="text-button catalog-stop-ingredient" type="button"
                     disabled={deletingIngredientId !== null || lifecycle?.locked}
                     aria-label={`Ngừng sử dụng nguyên liệu ${item.name}`}
                     onClick={() => { void stopUsingIngredient(item) }}>
                     {deletingIngredientId === item._id ? 'Đang cập nhật…' : 'Ngừng sử dụng'}
                 </button>}
-                {'ingredients' in item && <button className="text-button recipe-history-link" type="button" disabled={lifecycle?.locked} aria-label={`History for recipe ${item.size} version ${item.version} for ${item.productId}`} onClick={event => openHistory(event.currentTarget, item)}>History</button>}</td>
+                {'ingredients' in item && <button className="text-button recipe-history-link" type="button" disabled={lifecycle?.locked} aria-label={`Lịch sử công thức ${item.size} phiên bản ${item.version} của ${item.productId}`} onClick={event => openHistory(event.currentTarget, item)}>Lịch sử</button>}</td>
             </tr>)}</tbody></table>
           </div>)}
         </div>
-        <footer className="pagination" aria-label="Pagination"><label>Rows per page<select value={limit} onChange={e => { setLimit(Number(e.target.value)); changePage(1) }}>{[10, 20, 50].map(value => <option key={value}>{value}</option>)}</select></label>
-          <span aria-live="polite">{data ? `Page ${data.pagination.page} of ${data.pagination.totalPages || 1}` : `Page ${page}`}</span><div><button type="button" disabled={directoryPage <= 1 || state.loading} onClick={() => changePage(directoryPage - 1)}>Previous</button><button type="button" disabled={!data || directoryPage >= data.pagination.totalPages || state.loading} onClick={() => changePage(directoryPage + 1)}>Next</button></div>
+        <footer className="pagination" aria-label="Phân trang"><label>Số dòng mỗi trang<select value={limit} onChange={e => { setLimit(Number(e.target.value)); changePage(1) }}>{[10, 20, 50].map(value => <option key={value}>{value}</option>)}</select></label>
+          <span aria-live="polite">{data ? `Trang ${data.pagination.page}/${data.pagination.totalPages || 1}` : `Trang ${page}`}</span><div><button type="button" disabled={directoryPage <= 1 || state.loading} onClick={() => changePage(directoryPage - 1)}>Trước</button><button type="button" disabled={!data || directoryPage >= data.pagination.totalPages || state.loading} onClick={() => changePage(directoryPage + 1)}>Sau</button></div>
         </footer>
       </section>
       {selected && <DetailPanel key={`${selected}:${detailRevision}`} client={client} section={section} id={selected} close={closeDetails} lifecycleConfirmed={lifecycle?.confirmed} />}
     </div>
   </>
 }
-export default function Catalog({ client, onDirtyChange, onWorkingChange }: { client: WorkspaceClient; onDirtyChange?: (value: boolean) => void; onWorkingChange?: (value: boolean) => void }) {
-  const [section, setSection] = useState<Section>('ingredients')
+export default function Catalog({ client, onDirtyChange, onWorkingChange, section: controlledSection }: { section?: Section; client: WorkspaceClient; onDirtyChange?: (value: boolean) => void; onWorkingChange?: (value: boolean) => void }) {
+  const [localSection, setSection] = useState<Section>('ingredients')
+  const section = controlledSection ?? localSection
   const ingredientCreation = useCatalogCreation('ingredients', client)
   const productCreation = useCatalogCreation('products', client)
   const mutationLock = useRecipeMutationLock()
@@ -308,11 +309,11 @@ export default function Catalog({ client, onDirtyChange, onWorkingChange }: { cl
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
   useEffect(() => { onWorkingChange?.(busy) }, [busy, onWorkingChange])
   useEffect(() => () => { onDirtyChange?.(false); onWorkingChange?.(false) }, [onDirtyChange, onWorkingChange])
-  return <div className="catalog-shell"><a className="skip-link" href="#catalog-main">Skip to catalog</a>
-    <aside className="sidebar"><div className="brand"><span className="brand-mark" aria-hidden="true">W</span><div>WaveHouse<span>MANAGEMENT</span></div></div><p className="nav-label">Workspace</p>
-      <nav aria-label="Catalog sections">{sections.map((item, index) => <button type="button" key={item} aria-current={section === item ? 'page' : undefined} disabled={busy} onClick={() => setSection(item)}><span className="nav-symbol" aria-hidden="true">{['◫', '◇', '≋'][index]}</span>{titles[item]}</button>)}</nav>
-      <div className="sidebar-note"><span className="sidebar-note-dot" aria-hidden="true" /><strong>Catalog workspace</strong><p>Ingredients, products<br />and the recipes that connect them.</p></div>
-    </aside>
-    <div className="workspace"><div className="topbar"><span>Workspace <span aria-hidden="true">/</span> <strong>Catalog</strong></span><span className="workspace-label">WaveHouse Admin</span></div><main id="catalog-main" tabIndex={-1}><Workspace key={section} section={section} client={client} creation={section === 'ingredients' ? ingredientCreation : section === 'products' ? productCreation : undefined} recipeCreation={section === 'recipes' ? recipeCreation : undefined} lifecycle={section === 'recipes' ? lifecycle : undefined} /></main><footer className="workspace-footer">WaveHouse Management <span>Catalog · Browse &amp; create</span></footer></div>
+  return <div className={`catalog-shell${controlledSection ? ' catalog-embedded' : ''}`}><a className="skip-link" href="#catalog-main">Chuyển đến danh mục</a>
+    {!controlledSection && <aside className="sidebar"><div className="brand"><span className="brand-mark" aria-hidden="true">W</span><div>WaveHouse<span>QUẢN LÝ</span></div></div><p className="nav-label">Không gian làm việc</p>
+      <nav aria-label="Các mục danh sách">{sections.map((item, index) => <button type="button" key={item} aria-current={section === item ? 'page' : undefined} disabled={busy} onClick={() => setSection(item)}><span className="nav-symbol" aria-hidden="true">{['◫', '◇', '≋'][index]}</span>{titles[item]}</button>)}</nav>
+      <div className="sidebar-note"><span className="sidebar-note-dot" aria-hidden="true" /><strong>Quản lý danh mục</strong><p>Nguyên liệu, sản phẩm<br />và công thức liên quan.</p></div>
+    </aside>}
+    <div className="workspace"><div className="topbar"><span>Không gian làm việc <span aria-hidden="true">/</span> <strong>Danh mục</strong></span><span className="workspace-label">Quản trị Độc Lập</span></div><main id="catalog-main" tabIndex={-1}><Workspace key={section} section={section} client={client} creation={section === 'ingredients' ? ingredientCreation : section === 'products' ? productCreation : undefined} recipeCreation={section === 'recipes' ? recipeCreation : undefined} lifecycle={section === 'recipes' ? lifecycle : undefined} /></main><footer className="workspace-footer">Quản lý Độc Lập <span>Danh mục · Tra cứu và tạo mới</span></footer></div>
   </div>
 }

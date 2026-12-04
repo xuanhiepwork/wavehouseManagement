@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 /** G9: read-only cross-location operational stock audit.
  * Balances are *current*; delivery/recovery/write-off activity is *period based*.
  * They are different measures and must never be summed into a misleading total.
@@ -49,23 +50,23 @@ export function auditPeriod(inputFrom: unknown, inputTo: unknown) {
 }
 async function actorScope(tx: Db, actor: DistributionActor) {
     const user = await tx.user.findUnique({ where: { id: actor.id }, select: {
-        id: true, role: true, isActive: true, areaId: true, branchId: true,
+        id: true, role: true, workKind: true, isActive: true, areaId: true, branchId: true,
         area: { select: { isActive: true } },
     } });
     if (!user?.isActive || !['ADMIN', 'BRANCH_MANAGER'].includes(user.role))
-        throw new StockAuditError('Chỉ ADMIN và quản lý khu vực được xem G9.', 403);
-    if (user.role === 'BRANCH_MANAGER' && user.areaId && !user.area?.isActive)
+        throw new StockAuditError('Chỉ quản trị viên và quản lý được xem G9.', 403);
+    if (!isChainManager(user) && user.role === 'BRANCH_MANAGER' && user.areaId && !user.area?.isActive)
         throw new StockAuditError('Khu vực không còn hoạt động.', 403);
-    if (user.role === 'BRANCH_MANAGER' && !user.areaId && !user.branchId)
+    if (!isChainManager(user) && user.role === 'BRANCH_MANAGER' && !user.areaId && !user.branchId)
         throw new StockAuditError('Tài khoản chưa được phân công khu vực.', 403);
     const branches = await tx.branch.findMany({
-        where: user.role === 'ADMIN' ? {} : user.areaId ? { areaId: user.areaId } : { id: user.branchId! },
+        where: isChainManager(user) ? {} : user.areaId ? { areaId: user.areaId } : { id: user.branchId! },
         select: { id: true, code: true, name: true, isActive: true, areaId: true }, orderBy: { code: 'asc' },
     });
-    const warehouses = user.role === 'ADMIN'
+    const warehouses = isChainManager(user)
         ? await tx.warehouse.findMany({ select: { id: true, code: true, name: true, isActive: true }, orderBy: { code: 'asc' } })
         : [];
-    return { isAdmin: user.role === 'ADMIN', areaId: user.areaId, branches, warehouses,
+    return { isAdmin: isChainManager(user), role: user.role, areaId: user.areaId, branches, warehouses,
         branchIds: branches.map(x => x.id), warehouseIds: warehouses.map(x => x.id) };
 }
 function decimal(value: Prisma.Decimal | null | undefined): Qty { return value ?? ZERO; }
@@ -231,7 +232,7 @@ export async function stockAuditSnapshot(db: PrismaClient, actor: DistributionAc
         return {
             period: { from: period.fromLabel, to: period.toLabel },
             asOf: new Date().toISOString(),
-            scope: { role: scope.isAdmin ? 'ADMIN' : 'BRANCH_MANAGER',
+            scope: { role: scope.role, chainWide: scope.isAdmin,
                 branches: scope.branches, warehouses: scope.warehouses },
             notes: [
                 'Số dư kho/quầy là số dư hiện tại; giao nhận và ghi giảm là số phát sinh trong kỳ. Không cộng hai loại chỉ tiêu.',
@@ -254,7 +255,7 @@ export async function stockAuditSnapshot(db: PrismaClient, actor: DistributionAc
                 businessDate: isoDay(s.trip.businessDate), branchCode: s.branch.code,
                 itemCount: s.items.length })),
             deliveryAnomalies: anomalies,
-            ledgerIssues, 
+            ledgerIssues,
         };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 5000, timeout: 45000 });
 }

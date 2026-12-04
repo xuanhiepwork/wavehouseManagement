@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useRef, useState } from 'react';
 import type { AuthSession } from '../auth';
 import { belowMinimum, formatInventoryQuantity, INVENTORY_PAGE_SIZE, loadInventoryBalances, loadInventoryBranches, loadInventoryMovements,
@@ -107,14 +108,14 @@ export function InventoryPage({ session }: Props) {
                 {data.items.length === 0 ? <p className="w75-inventory-empty">Không có bản ghi trong trang này.</p> : <div className="w75-inventory-table-wrap">
                     {view === 'balances' ? <table><thead><tr><th>Mã / nguyên liệu</th><th>Đơn vị</th><th>Tồn hiện tại</th><th>Tồn tối thiểu</th><th>Cập nhật số dư</th><th>Trạng thái</th><th>Lịch sử</th></tr></thead>
                         <tbody>{current?.balances?.items.map(balance => <tr key={balance.ingredientId}>
-                            <td><strong>{balance.ingredient.code}</strong><span>{balance.ingredient.name}</span></td><td>{balance.ingredient.unit}</td>
+                            <td><strong>{balance.ingredient.code}</strong><span>{balance.ingredient.name}</span></td><td>{viLabel(balance.ingredient.unit)}</td>
                             <td className="w75-inventory-number">{formatInventoryQuantity(balance.quantity)}</td><td className="w75-inventory-number">{formatInventoryQuantity(balance.ingredient.minStock)}</td>
                             <td>{dateText(balance.updatedAt)}</td><td>{!balance.ingredient.isActive && <span className="w75-inventory-tag">Ngừng hoạt động</span>}{belowMinimum(balance) ? <span className="w75-inventory-low">Dưới tối thiểu</span> : <span>Đủ ngưỡng</span>}</td>
                             <td><button type="button" onClick={() => viewMovements(balance)}>Xem biến động</button></td>
                         </tr>)}</tbody></table>
                         : <table><thead><tr><th>Thời điểm</th><th>Mã / nguyên liệu</th><th>Loại biến động</th><th>Thay đổi</th><th>Tồn sau</th><th>Chứng từ nguồn</th><th>Người thực hiện</th></tr></thead>
                             <tbody>{current?.movements?.items.map(movement => <tr key={movement.id}>
-                                <td>{dateText(movement.createdAt)}</td><td><strong>{movement.ingredient.code}</strong><span>{movement.ingredient.name} · {movement.ingredient.unit}</span></td>
+                                <td>{dateText(movement.createdAt)}</td><td><strong>{movement.ingredient.code}</strong><span>{movement.ingredient.name} · {viLabel(movement.ingredient.unit)}</span></td>
                                 <td>{kindNames[movement.kind]}</td><td className="w75-inventory-number">{movement.delta.startsWith('-') ? '' : '+'}{formatInventoryQuantity(movement.delta)}</td>
                                 <td className="w75-inventory-number">{formatInventoryQuantity(movement.quantityAfter)}</td><td className="w75-inventory-id">{movement.sourceId}</td><td className="w75-inventory-id">{movement.actorId}</td>
                             </tr>)}</tbody></table>}

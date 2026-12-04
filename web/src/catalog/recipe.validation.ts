@@ -22,15 +22,15 @@ export function normalizeUuid(value: string): string {
 }
 
 function quantityError(value: string): string | undefined {
-  if (!value) return 'Enter an Ingredient quantity.'
+  if (!value) return "Nhập định lượng nguyên liệu."
   if (value.length > 100 || !/^\d+(?:\.\d+)?$/.test(value)) {
-    return 'Use an unsigned decimal without spaces, signs, or exponents.'
+    return "Nhập số thập phân không âm, không có khoảng trắng, dấu hoặc số mũ."
   }
   const [whole, fraction = ''] = value.split('.')
   if (whole.replace(/^0+(?=\d)/, '').length > 12 || fraction.length > 6) {
-    return 'Use at most 12 whole digits and 6 decimal places, including trailing zeros.'
+    return "Tối đa 12 chữ số phần nguyên và 6 chữ số thập phân, kể cả số 0 cuối."
   }
-  if (!/[1-9]/.test(whole + fraction)) return 'Quantity must be greater than zero.'
+  if (!/[1-9]/.test(whole + fraction)) return "Số lượng phải lớn hơn 0."
 }
 
 /** Normalize only valid positive numeric(18,6) text, without floating-point conversion. */
@@ -47,17 +47,17 @@ export function validateRecipeCreation(draft: RecipeDraft): {
   payload?: RecipeInput
 } {
   const errors: RecipeFieldErrors = {}
-  if (!isRecipeUuid(draft.productId)) errors.productId = 'Choose a Product with a valid UUID.'
-  if (!['S', 'M', 'L'].includes(draft.size)) errors.size = 'Choose a supported Product size.'
-  if (!draft.ingredients.length) errors.ingredients = 'Add at least one Ingredient.'
+  if (!isRecipeUuid(draft.productId)) errors.productId = "Chọn sản phẩm có mã UUID hợp lệ."
+  if (!['S', 'M', 'L'].includes(draft.size)) errors.size = "Chọn kích cỡ sản phẩm được hỗ trợ."
+  if (!draft.ingredients.length) errors.ingredients = "Thêm ít nhất một nguyên liệu."
 
   const seen = new Set<string>()
   draft.ingredients.forEach((entry, index) => {
     if (!isRecipeUuid(entry.ingredientId)) {
-      errors[`ingredientId${index}`] = 'Choose an Ingredient with a valid UUID.'
+      errors[`ingredientId${index}`] = "Chọn nguyên liệu có mã UUID hợp lệ."
     } else {
       const id = normalizeUuid(entry.ingredientId)
-      if (seen.has(id)) errors[`ingredientId${index}`] = 'Each Ingredient may appear only once.'
+      if (seen.has(id)) errors[`ingredientId${index}`] = "Mỗi nguyên liệu chỉ xuất hiện một lần."
       seen.add(id)
     }
     const error = quantityError(entry.quantity)

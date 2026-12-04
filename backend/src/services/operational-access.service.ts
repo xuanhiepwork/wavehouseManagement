@@ -1,3 +1,4 @@
+import { isChainManager, isStoreStaff } from './workforce-policy';
 import type { Prisma, PrismaClient, WorkShift } from '../generated/prisma/client';
 
 // G2 single source of truth for branch/shift access. Treat branchId as legacy,
@@ -23,7 +24,7 @@ export function vietnamBusinessDay(): Date {
     return new Date(`${part('year')}-${part('month')}-${part('day')}T00:00:00.000Z`);
 }
 export function branchScope(actor: OperationalActor): Prisma.BranchWhereInput {
-    if (actor.role === 'ADMIN') return {};
+    if (isChainManager(actor)) return {};
     if (actor.role === 'BRANCH_MANAGER') return actor.areaId
         ? { areaId: actor.areaId } : { id: { in: actor.branchId ? [actor.branchId] : [] } };
     return { id: { in: [] } }; // Staff access requires an actual scheduled shift.
@@ -33,7 +34,7 @@ export function branchScope(actor: OperationalActor): Prisma.BranchWhereInput {
 // For STAFF this returns only branches assigned on this date (and shift, if supplied).
 export async function operationalBranchIds(db: Db, actor: OperationalActor,
     date: Date = vietnamBusinessDay(), shift?: WorkShift): Promise<string[]> {
-    if (actor.role === 'ADMIN') {
+    if (isChainManager(actor)) {
         const branches = await db.branch.findMany({ where: { isActive: true }, select: { id: true } });
         return branches.map(row => row.id);
     }
@@ -42,11 +43,11 @@ export async function operationalBranchIds(db: Db, actor: OperationalActor,
         return branches.map(row => row.id);
     }
     if (actor.workKind === 'KITCHEN_DELIVERY') return [];
-    if (actor.areaId && actor.workKind === 'SALES') {
+    if ((actor.areaId && actor.workKind === 'SALES') || isStoreStaff(actor)) {
         const assignments = await db.shiftAssignment.findMany({ where: {
             userId: actor.id, businessDate: date, status: 'SCHEDULED',
             ...(shift ? { shift } : {}),
-            branch: { isActive: true, areaId: actor.areaId },
+            branch: { isActive: true, ...(isStoreStaff(actor) ? { id: actor.branchId! } : { areaId: actor.areaId }) },
         }, select: { branchId: true } });
         return [...new Set(assignments.map(item => item.branchId))];
     }

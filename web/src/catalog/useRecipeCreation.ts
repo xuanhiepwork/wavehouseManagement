@@ -14,7 +14,7 @@ export type RecipeCreationClient = {
 type Phase = 'editing' | 'preflight' | 'saving' | 'uncertain' | 'checking' | 'reviewed'
 interface Attempt { payload: RecipeInput; observed: Recipe[] }
 function safeMessage(error: unknown) {
-  return error instanceof CatalogApiError ? error.message : 'The recipe operation could not be confirmed. Please review server state.'
+  return error instanceof CatalogApiError ? error.message : "Không xác nhận được thao tác công thức. Hãy đối chiếu dữ liệu máy chủ."
 }
 
 /** Complete, unfiltered-by-status history for one Product/size; never stop at the first match. */
@@ -113,7 +113,7 @@ export function useRecipeCreation(client: RecipeCreationClient, mutationLock?: R
         throw new CatalogApiError('MALFORMED_RESPONSE')
       }
       if (!product.prices.some(row => row.size === payload.size)) {
-        setErrors({ size: 'This Product no longer supports the selected size. Choose a current size.' })
+        setErrors({ size: "Sản phẩm không còn hỗ trợ kích cỡ đã chọn. Chọn kích cỡ hiện tại." })
         productRead.retry(); setGate(previousAttempt ? 'uncertain' : 'editing')
         if (!previousAttempt) mutationLock?.release('creation')
         return
@@ -122,7 +122,7 @@ export function useRecipeCreation(client: RecipeCreationClient, mutationLock?: R
       productRead.retry(); ingredientsRead.retry()
     } catch (error) {
       if (!mounted.current) return
-      setMessage(`Preflight failed. No creation request was sent. ${safeMessage(error)}`)
+      setMessage(`Kiểm tra trước thất bại. Chưa gửi yêu cầu tạo. ${safeMessage(error)}`)
       // A failed resubmission preflight must not bypass the previous uncertainty gate.
       setGate(attempted.current ? 'uncertain' : 'editing')
       if (!attempted.current) mutationLock?.release('creation')
@@ -166,7 +166,7 @@ export function useRecipeCreation(client: RecipeCreationClient, mutationLock?: R
       setReview(history); setGate('reviewed'); mutationLock?.release('creation'); onRefreshed()
     } catch (error) {
       if (!mounted.current) return
-      setMessage(`Server state could not be fully reviewed. ${safeMessage(error)}`)
+      setMessage(`Chưa đối chiếu đầy đủ dữ liệu máy chủ. ${safeMessage(error)}`)
       setGate('uncertain')
     }
   }

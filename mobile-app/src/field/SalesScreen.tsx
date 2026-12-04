@@ -29,7 +29,7 @@ export function SalesScreen(){
     <Panel><FieldInput label="Ngày (YYYY-MM-DD)" value={day} onChangeText={setDay}/>
       <Action label="Xem báo cáo ngày" onPress={()=>{setPage(1);setSelectedDay(day);}} disabled={!/^\d{4}-\d{2}-\d{2}$/.test(day)}/>
     </Panel>
-    {user?.role==='STAFF'&&user.workKind==='SALES'?<Action label="+ Tạo báo cáo theo ca" onPress={()=>router.push('/field/sales-edit')}/>:null}
+    {user?.role==='STAFF'&&(user.workKind==='SALES'||user.workKind==='STORE')?<Action label="+ Tạo báo cáo theo ca" onPress={()=>router.push('/field/sales-edit')}/>:null}
     <FieldListHeading title={`Báo cáo ngày ${selectedDay}`} count={query.value?.total} unit="báo cáo"/>
     {query.value?.items.map(report=><Panel key={report.id}>
       <Header>{report.branch?.name??'Quầy'} · {formatShift(report.shift)}</Header>

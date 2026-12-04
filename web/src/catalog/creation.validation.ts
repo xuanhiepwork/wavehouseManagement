@@ -24,11 +24,11 @@ export function emptyCreationDraft(): CreationDraft {
 
 /** Match PostgreSQL numeric(18, scale) input checks, keeping every digit as text. */
 function decimalError(value: string, scale: number): string | undefined {
-  if (!value) return 'Enter a decimal value.'
-  if (value.length > 100 || !/^\d+(?:\.\d+)?$/.test(value)) return 'Use an unsigned decimal without spaces, signs, or exponents.'
+  if (!value) return "Nhập giá trị thập phân."
+  if (value.length > 100 || !/^\d+(?:\.\d+)?$/.test(value)) return "Nhập số thập phân không âm, không có khoảng trắng, dấu hoặc số mũ."
   const [whole, fraction = ''] = value.split('.')
   if (whole.replace(/^0+(?=\d)/, '').length > 18 - scale || fraction.length > scale) {
-    return `Use at most ${18 - scale} whole digits and ${scale} decimal places, including trailing zeros.`
+    return `Dùng tối đa ${18 - scale} chữ số phần nguyên và ${scale} chữ số thập phân, kể cả số 0 cuối.`
   }
 }
 
@@ -38,16 +38,16 @@ export function validateCreation(kind: CreationKind, draft: CreationDraft): { pa
   for (const [key, value, raw, limit] of [
     ['code', code, draft.code, 64], ['name', name, draft.name, 200], ['category', category, draft.category, 100],
   ] as const) {
-    if (!value) errors[key] = 'This field is required.'
-    else if (raw.includes('\0')) errors[key] = 'Null characters are not allowed.'
-    else if ([...value].length > limit) errors[key] = `Use at most ${limit} characters after normalization.`
+    if (!value) errors[key] = "Trường này bắt buộc."
+    else if (raw.includes('\0')) errors[key] = "Không cho phép ký tự rỗng."
+    else if ([...value].length > limit) errors[key] = `Dùng tối đa ${limit} ký tự sau chuẩn hóa.`
   }
   const checkDecimal = (field: string, value: string, scale: number) => {
     const error = decimalError(value, scale)
     if (error) errors[field] = error
   }
   if (kind === 'ingredients') {
-    if (!['g', 'ml', 'piece'].includes(draft.unit)) errors.unit = 'Choose g, ml, or piece.'
+    if (!['g', 'ml', 'piece'].includes(draft.unit)) errors.unit = "Chọn g, ml hoặc cái."
     checkDecimal('costPrice', draft.costPrice, 4)
     if (draft.minStock !== '') checkDecimal('minStock', draft.minStock, 6)
     if (Object.keys(errors).length) return { errors }
@@ -55,13 +55,13 @@ export function validateCreation(kind: CreationKind, draft: CreationDraft): { pa
       costPrice: draft.costPrice, ...(draft.minStock === '' ? {} : { minStock: draft.minStock }), isActive: draft.isActive } } }
   }
   for (const key of ['description', 'imageUrl'] as const) {
-    if (draft[key].includes('\0')) errors[key] = 'Null characters are not allowed.'
+    if (draft[key].includes('\0')) errors[key] = "Không cho phép ký tự rỗng."
   }
-  if (draft.prices.length < 1 || draft.prices.length > 3) errors.prices = 'Provide one to three distinct size prices.'
+  if (draft.prices.length < 1 || draft.prices.length > 3) errors.prices = "Nhập giá cho một đến ba kích cỡ khác nhau."
   const sizes = new Set<string>()
   draft.prices.forEach((entry, index) => {
-    if (!['S', 'M', 'L'].includes(entry.size)) errors[`size${index}`] = 'Choose S, M, or L.'
-    else if (sizes.has(entry.size)) errors[`size${index}`] = 'Each size may appear only once.'
+    if (!['S', 'M', 'L'].includes(entry.size)) errors[`size${index}`] = "Chọn S, M hoặc L."
+    else if (sizes.has(entry.size)) errors[`size${index}`] = "Mỗi kích cỡ chỉ xuất hiện một lần."
     sizes.add(entry.size)
     checkDecimal(`price${index}`, entry.price, 4)
   })

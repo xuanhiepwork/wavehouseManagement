@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 /** G6: audit physical receiving shortages/damage without silently editing stock. */
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { UUID_RE, onlyKeys, readBody, prismaErrorCode } from '../utils/admin-api';
@@ -21,10 +22,10 @@ function atDate(input: string) {
 }
 async function scope(db: PrismaClient | Prisma.TransactionClient, actor: DistributionActor) {
     const current = await db.user.findUnique({ where: { id: actor.id }, select: {
-        isActive: true, role: true, areaId: true, area: { select: { isActive: true } },
+        isActive: true, role: true, workKind: true, branchId: true, areaId: true, area: { select: { isActive: true } },
     } });
     if (!current?.isActive || !['ADMIN','BRANCH_MANAGER'].includes(current.role) ||
-        (current.role === 'BRANCH_MANAGER' && (!current.areaId || !current.area?.isActive)))
+        (!isChainManager(current) && current.role === 'BRANCH_MANAGER' && (!current.areaId || !current.area?.isActive)))
         throw new DiscrepancyError('Không được xử lý chênh lệch.', 403);
     return current;
 }
@@ -52,7 +53,7 @@ export async function listDeliveryDiscrepancies(db: PrismaClient, actor: Distrib
     if (status && !['OPEN','RESOLVED'].includes(status)) throw new DiscrepancyError('Trạng thái không hợp lệ.', 400);
     return db.deliveryDiscrepancy.findMany({ where: {
         stop: { trip: { businessDate: atDate(businessDate) },
-            ...(current.role === 'BRANCH_MANAGER' ? { branch: { areaId: current.areaId! } } : {}) },
+            ...(!isChainManager(current) && current.role === 'BRANCH_MANAGER' ? { branch: { areaId: current.areaId! } } : {}) },
         ...(status ? { status } : {}),
     }, select: caseSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 150 });
 }
@@ -60,7 +61,7 @@ export async function getDeliveryDiscrepancy(db: PrismaClient, actor: Distributi
     const current = await scope(db, actor);
     const found = await db.deliveryDiscrepancy.findUnique({ where: { id: uuid(caseId) }, select: caseSelect });
     if (!found) throw new DiscrepancyError('Không tìm thấy hồ sơ.', 404);
-    if (current.role === 'BRANCH_MANAGER' && found.stop.branch.areaId !== current.areaId)
+    if (!isChainManager(current) && current.role === 'BRANCH_MANAGER' && found.stop.branch.areaId !== current.areaId)
         throw new DiscrepancyError('Hồ sơ không thuộc khu vực quản lý.', 403);
     return found;
 }
@@ -77,7 +78,7 @@ export async function resolveDeliveryDiscrepancy(db: PrismaClient, actor: Distri
         const found = await tx.deliveryDiscrepancy.findUnique({ where: { id: uuid(caseId) },
             select: { status: true, stop: { select: { receivedById: true, branch: { select: { areaId: true } } } } } });
         if (!found) throw new DiscrepancyError('Không tìm thấy hồ sơ.', 404);
-        if (current.role === 'BRANCH_MANAGER' && found.stop.branch.areaId !== current.areaId)
+        if (!isChainManager(current) && current.role === 'BRANCH_MANAGER' && found.stop.branch.areaId !== current.areaId)
             throw new DiscrepancyError('Hồ sơ không thuộc khu vực quản lý.', 403);
         if (found.stop.receivedById === actor.id)
             throw new DiscrepancyError('Người xác nhận nhận hàng không được tự kết luận chênh lệch.', 403);

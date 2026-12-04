@@ -1,3 +1,4 @@
+import { isChainManager } from './workforce-policy';
 /** G7: reconciles physical G4 delivery shortages against G6 cases.
  * Only verifiably recovered, previously MISSING goods may be credited at a branch.
  * G4 already credited good received quantity; damaged/unrecovered goods are never credited twice.
@@ -39,10 +40,10 @@ function decimal(value: unknown) {
 }
 async function scope(db: Database, actor: DistributionActor) {
     const user = await db.user.findUnique({ where: { id: actor.id }, select: {
-        role: true, isActive: true, areaId: true, area: { select: { isActive: true } },
+        role: true, workKind: true, branchId: true, isActive: true, areaId: true, area: { select: { isActive: true } },
     } });
-    if (!user?.isActive || (user.role !== 'ADMIN' && user.role !== 'BRANCH_MANAGER') ||
-        (user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive)))
+    if (!user?.isActive || (!isChainManager(user) && user.role !== 'BRANCH_MANAGER') ||
+        (!isChainManager(user) && user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive)))
         throw new RecoveryError('Không có quyền đối soát chênh lệch.', 403);
     return user;
 }
@@ -65,7 +66,7 @@ async function getRequest(db: Database, actor: DistributionActor, requestId: str
     const user = await scope(db, actor);
     const result = await db.deliveryRecoveryAdjustment.findUnique({ where: { id: uuid(requestId) }, select: requestSelect });
     if (!result) throw new RecoveryError('Không tìm thấy chứng từ thu hồi.', 404);
-    if (user.role === 'BRANCH_MANAGER' && result.branch.areaId !== user.areaId)
+    if (!isChainManager(user) && user.role === 'BRANCH_MANAGER' && result.branch.areaId !== user.areaId)
         throw new RecoveryError('Chứng từ nằm ngoài khu vực phụ trách.', 403);
     return result;
 }
@@ -73,14 +74,14 @@ export async function listRecoveryRequests(db: PrismaClient, actor: Distribution
     const user = await scope(db, actor);
     return db.deliveryRecoveryAdjustment.findMany({ where: {
         discrepancy: { stop: { trip: { businessDate: day(businessDate) } } },
-        ...(user.role === 'BRANCH_MANAGER' ? { branch: { areaId: user.areaId! } } : {}),
+        ...(!isChainManager(user) && user.role === 'BRANCH_MANAGER' ? { branch: { areaId: user.areaId! } } : {}),
     }, select: requestSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 150 });
 }
 export async function reconciliationReport(db: PrismaClient, actor: DistributionActor, businessDate: string) {
     const user = await scope(db, actor);
     const cases = await db.deliveryDiscrepancy.findMany({ where: {
         stop: { trip: { businessDate: day(businessDate) },
-            ...(user.role === 'BRANCH_MANAGER' ? { branch: { areaId: user.areaId! } } : {}) },
+            ...(!isChainManager(user) && user.role === 'BRANCH_MANAGER' ? { branch: { areaId: user.areaId! } } : {}) },
     }, select: {
         id: true, status: true, classification: true, resolutionNote: true, createdAt: true,
         stop: { select: {
@@ -147,7 +148,7 @@ export async function submitRecoveryRequest(db: PrismaClient, actor: Distributio
             } });
             if (!found) throw new RecoveryError('Không tìm thấy hồ sơ chênh lệch.', 404);
             if (found.status !== 'RESOLVED') throw new RecoveryError('Cần kết luận hồ sơ G6 trước khi xin ghi nhận thu hồi.', 409);
-            if (!found.stop.branch.isActive || (user.role === 'BRANCH_MANAGER' && found.stop.branch.areaId !== user.areaId))
+            if (!found.stop.branch.isActive || (!isChainManager(user) && user.role === 'BRANCH_MANAGER' && found.stop.branch.areaId !== user.areaId))
                 throw new RecoveryError('Không có quyền với quầy này.', 403);
             const posted = await tx.deliveryRecoveryAdjustment.findMany({ where: { discrepancyId, status: 'POSTED' },
                 select: { lines: { select: { ingredientId: true, quantity: true } } } });
@@ -189,7 +190,7 @@ export async function reviewRecoveryRequest(db: PrismaClient, actor: Distributio
     const note = explanation(body.note);
     return db.$transaction(async tx => {
         const user = await scope(tx, actor);
-        if (user.role !== 'ADMIN') throw new RecoveryError('Chỉ ADMIN được phê duyệt và ghi tăng tồn.', 403);
+        if (!isChainManager(user)) throw new RecoveryError('Chỉ quản lý tổng hoặc quản trị viên được phê duyệt và ghi tăng tồn.', 403);
         const request = await tx.deliveryRecoveryAdjustment.findUnique({ where: { id: uuid(requestId) },
             include: { lines: true, discrepancy: { include: {
                 stop: { include: { items: { include: { ingredient: { select: { unit: true } } } } } },

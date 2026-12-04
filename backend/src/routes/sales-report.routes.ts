@@ -1,3 +1,4 @@
+import { isChainManager, isStoreStaff } from '../services/workforce-policy';
 import { Router, type Response } from 'express';
 import type { PrismaClient } from '../generated/prisma/client';
 import { onlyKeys, prismaErrorCode, readBody, readPage } from '../utils/admin-api';
@@ -71,25 +72,25 @@ export function createSalesReportRouter(prisma: PrismaClient) {
             const day = salesDate(req.query.businessDate);
             const actor = actorOf(res);
             const user = await prisma.user.findUnique({ where: { id: actor.id }, select: {
-                id: true, role: true, workKind: true, areaId: true, isActive: true,
+                id: true, role: true, workKind: true, areaId: true, branchId: true, isActive: true,
                 area: { select: { isActive: true } },
             } });
             if (!user?.isActive) return void res.status(403).json({ error: 'Account inactive' });
             if (user.role === 'STAFF') {
-                if (user.workKind !== 'SALES' || !user.areaId || !user.area?.isActive)
+                if (!isStoreStaff(user) && (user.workKind !== 'SALES' || !user.areaId || !user.area?.isActive))
                     return void res.status(403).json({ error: 'No active sales area' });
                 const shifts = await prisma.shiftAssignment.findMany({ where: {
                     userId: user.id, businessDate: day, status: 'SCHEDULED',
-                    branch: { areaId: user.areaId, isActive: true },
+                    branch: { ...(isStoreStaff(user) ? { id: user.branchId! } : { areaId: user.areaId }), isActive: true },
                 }, select: { branchId: true, shift: true, branch: { select: { id: true, code: true, name: true, isActive: true } } },
                 orderBy: { shift: 'asc' } });
                 const branches = [...new Map(shifts.map(item => [item.branch.id, item.branch])).values()];
                 return void res.json({ branches, assignments: shifts.map(item => ({ branchId: item.branchId, shift: item.shift })) });
             }
-            if (user.role === 'BRANCH_MANAGER' && (!user.areaId || !user.area?.isActive))
+            if (user.role === 'BRANCH_MANAGER' && !isChainManager(user) && (!user.areaId || !user.area?.isActive))
                 return void res.status(403).json({ error: 'No active manager area' });
             const branches = await prisma.branch.findMany({
-                where: user.role === 'ADMIN' ? {} : { areaId: user.areaId! },
+                where: isChainManager(user) ? {} : { areaId: user.areaId! },
                 select: { id: true, code: true, name: true, isActive: true },
                 orderBy: { code: 'asc' }, take: 300,
             });

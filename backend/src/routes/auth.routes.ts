@@ -1,3 +1,7 @@
+import { createAuthGuards } from '../middleware/auth.middleware';
+import { hashPassword, verifyPassword } from '../services/password.service';
+import { readBody, onlyKeys } from '../utils/admin-api';
+import { isGeneralManager, isStoreStaff } from '../services/workforce-policy';
 import { randomBytes } from 'node:crypto';
 import { Router, type Request } from 'express';
 import type { PrismaClient } from '../generated/prisma/client';
@@ -140,10 +144,13 @@ export function createAuthRouter(
             if (
                 !user ||
                 !user.isActive ||
-                (user.role === 'BRANCH_MANAGER' &&
+                (user.workKind === 'GENERAL_MANAGER' && !isGeneralManager(user)) ||
+                (user.workKind === 'STORE' && (!isStoreStaff(user) || !user.branch?.isActive)) ||
+                (user.role === 'BRANCH_MANAGER' && !isGeneralManager(user) &&
                     !((user.areaId && user.area?.isActive) || (user.branchId && user.branch?.isActive))) ||
                 (user.role === 'STAFF' && !(
-                    (user.workKind === 'SALES' && user.areaId && user.area?.isActive) ||
+                    (isStoreStaff(user) && user.branch?.isActive) ||
+                (user.workKind === 'SALES' && user.areaId && user.area?.isActive) ||
                     user.workKind === 'KITCHEN_DELIVERY' ||
                     (user.branchId && user.branch?.isActive)
                 ))
@@ -168,6 +175,40 @@ export function createAuthRouter(
             res.status(503).json({
                 error: 'Authentication temporarily unavailable',
             });
+        }
+    });
+
+    // A user may change only their own password, using the existing password service.
+    // Rate limit failed attempts per authenticated identity, not per browser token.
+    const passwordAttempts = new Map<string, { count: number; expiresAt: number }>();
+    router.post('/change-password', createAuthGuards(prisma, sessions).requireAuth, async (req, res) => {
+        const body = readBody(req.body);
+        if (!body || !onlyKeys(body, ['currentPassword', 'newPassword']) ||
+            typeof body.currentPassword !== 'string' || body.currentPassword.length < 1 || body.currentPassword.length > 1024 ||
+            typeof body.newPassword !== 'string' || body.newPassword.length < 12 || body.newPassword.length > 128 || body.newPassword === body.currentPassword) {
+            return void res.status(400).json({ error: 'Mật khẩu mới phải khác mật khẩu hiện tại và dài từ 12 đến 128 ký tự.' });
+        }
+        const userId = (res.locals.authUser as { id: string }).id;
+        const now = Date.now();
+        for (const [id, entry] of passwordAttempts) if (entry.expiresAt <= now) passwordAttempts.delete(id);
+        const attempt = passwordAttempts.get(userId) ?? { count: 0, expiresAt: now + LOGIN_WINDOW_MS };
+        if (attempt.count >= 5) return void res.status(429).json({ error: 'Quá nhiều lần thử. Vui lòng thử lại sau 15 phút.' });
+        attempt.count++;
+        passwordAttempts.set(userId, attempt);
+        try {
+            const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, isActive: true } });
+            if (!user?.isActive) return void res.status(403).json({ error: 'Tài khoản không còn hoạt động.' });
+            if (!await verifyPassword(user.passwordHash, body.currentPassword)) return void res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
+            const passwordHash = await hashPassword(body.newPassword);
+            const token = bearerToken(req);
+            if (!token || sessions.get(token)?.userId !== userId || (sessions.get(token)?.expiresAt ?? 0) <= Date.now()) return void res.status(401).json({ error: 'Unauthorized' });
+            const changed = await prisma.user.updateMany({ where: { id: userId, isActive: true, passwordHash: user.passwordHash }, data: { passwordHash } });
+            if (changed.count !== 1) return void res.status(409).json({ error: 'Tài khoản hoặc mật khẩu đã thay đổi. Hãy đăng nhập lại.' });
+            for (const [key, session] of sessions) if (session.userId === userId) sessions.delete(key);
+            passwordAttempts.delete(userId);
+            res.status(204).end();
+        } catch {
+            res.status(503).json({ error: 'Không thể xác nhận thay đổi mật khẩu. Hãy đăng nhập lại để kiểm tra.' });
         }
     });
 

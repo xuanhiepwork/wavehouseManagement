@@ -1,3 +1,4 @@
+import { isGeneralManager, isStoreStaff, generalManagerRouteAllowed } from '../services/workforce-policy';
 
 import type { RequestHandler } from 'express';
 import type { PrismaClient } from '../generated/prisma/client';
@@ -46,7 +47,7 @@ export function createAuthGuards(
 
             // Area-based users are first-class accounts. Branch scope remains
             // available only as legacy compatibility for routes not yet migrated.
-            const usable = user?.role === 'ADMIN' ||
+            const usable = !!user && (isGeneralManager(user) || (isStoreStaff(user) && !!user.branch?.isActive) || user.role === 'ADMIN' ||
                 (user?.role === 'BRANCH_MANAGER' && (
                     (!!user.areaId && !!user.area?.isActive) || (!!user.branchId && !!user.branch?.isActive)
                 )) ||
@@ -54,13 +55,17 @@ export function createAuthGuards(
                     (user.workKind === 'SALES' && !!user.areaId && !!user.area?.isActive) ||
                     user.workKind === 'KITCHEN_DELIVERY' ||
                     (!!user.branchId && !!user.branch?.isActive)
-                ));
-            if (!user || !user.isActive || !usable) {
+                )));
+            if (!user || !user.isActive || !usable || (user.workKind === 'GENERAL_MANAGER' && !isGeneralManager(user)) || (user.workKind === 'STORE' && (!isStoreStaff(user) || !user.branch?.isActive))) {
                 sessions.delete(token);
                 res.status(401).json({ error: 'Unauthorized' });
                 return;
             }
 
+            if (isGeneralManager(user) && !generalManagerRouteAllowed(req.method, req.originalUrl)) {
+                res.status(403).json({ error: 'Chức năng chưa được cấp quyền cho quản lý tổng.' });
+                return;
+            }
             res.locals.authUser = {
                 id: user.id,
                 role: user.role,
@@ -99,5 +104,12 @@ export function createAuthGuards(
 
         next();
     };
-    return { requireAuth, requireAdminForMutations, requireAdmin };
+    // Only mount on audited read-only management routers. The route allowlist
+    // above still applies; it blocks GM from calendar writes and AI evidence.
+    const requireAdminOrChainRead: RequestHandler = (req, res, next) => {
+        const actor = res.locals.authUser;
+        if (actor?.role === 'ADMIN' || (actor && isGeneralManager(actor) && ['GET','HEAD'].includes(req.method) && generalManagerRouteAllowed(req.method, req.originalUrl))) return next();
+        res.status(403).json({ error: 'Không có quyền thực hiện thao tác.' });
+    };
+    return { requireAuth, requireAdminForMutations, requireAdmin, requireAdminOrChainRead };
 }

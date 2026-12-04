@@ -1,0 +1,114 @@
+/* V2 shared brand tokens. Keep semantic success/warning/error colors. */
+:root {
+  --brand-primary: #5B070D;
+  --brand-primary-hover: #45050A;
+  --brand-secondary: #D64027;
+  --brand-cream: #F0DCBC;
+  --brand-light: #FBF6EE;
+  --brand-background: #FFFFFF;
+  --brand-text: #242424;
+  --brand-muted: #68635E;
+  --brand-border: #E8E0D5;
+  color-scheme: light;
+  background: var(--brand-background);
+  color: var(--brand-text);
+}
+body:has(.wh-root), body:has(.wh-login-screen), body:has(.wh-loading),
+.wh-root, .wh-main, .wh-content, .wh-loading, .wh-login-panel, .wh-login-story {
+  background: var(--brand-background); color: var(--brand-text);
+}
+.wh-root .wh-sidebar { background: white; color: var(--brand-primary); border-right: 1px solid var(--brand-border); }
+.wh-sidebar .wh-group-nav { --wh-sidebar-link: var(--brand-primary); --wh-sidebar-muted: var(--brand-muted); --wh-sidebar-selected: var(--brand-cream); scrollbar-color: var(--brand-border) transparent; }
+.wh-root .wh-brand, .wh-root .wh-topbar h1, .wh-root .wh-heading h2,
+.wh-login-screen .wh-brand, .wh-login-screen .wh-login-story h1, .wh-login-screen .wh-login-form h2 { color: var(--brand-primary); }
+.wh-root .wh-brand-mark, .wh-login-screen .wh-brand-mark { background: var(--brand-primary); color: var(--brand-cream); }
+.wh-root .wh-brand small, .wh-login-screen .wh-brand small, .wh-root .wh-sidebar-label, .wh-root .wh-sidebar-bottom,
+.wh-login-screen .wh-login-story p:not(.wh-eyebrow), .wh-login-screen .wh-story-footer, .wh-root .wh-eyebrow { color: var(--brand-muted); }
+.wh-root .wh-sidebar-bottom, .wh-root .wh-group-nav__items, .wh-root .wh-topbar { border-color: var(--brand-border); }
+.wh-root .wh-sidebar .wh-group-nav__toggle:hover, .wh-root .wh-sidebar .wh-group-nav__link.wh-nav-item:hover { background: var(--brand-light); color: var(--brand-primary); }
+.wh-root .wh-sidebar .wh-group-nav__link.wh-nav-item.is-active, .wh-root .wh-sidebar .wh-group-nav__link.wh-nav-item[aria-current="page"], .wh-root .wh-sidebar .wh-group-nav__toggle.has-active-child { background: var(--brand-cream); color: var(--brand-primary); }
+.wh-root .wh-catalog-nav > button { justify-content: space-between; }
+.wh-root .wh-catalog-nav > div { padding-left: 12px; }
+.wh-root .wh-catalog-nav > div[hidden] { display: none; }
+.wh-root .wh-content, .wh-root .wh-workspace-pages, .wh-root .wh-workspace-pages > div { min-width: 0; max-width: 100%; }
+.wh-root .wh-content { width: 100%; }
+.wh-root .wh-topbar, .wh-root .wh-heading, .wh-root .wh-account { flex-wrap: wrap; }
+.wh-root .wh-avatar { background: var(--brand-cream); color: var(--brand-primary); }
+.wh-root .wh-settings-card { border: 1px solid var(--brand-border); border-radius: 12px; padding: 24px; overflow-wrap: anywhere; }
+.wh-root .wh-settings-card dt { color: var(--brand-muted); font-size: 13px; }
+.wh-root .wh-settings-card dd { margin: 4px 0 16px; }
+.wh-root :is(button.wh-primary, button.primary-button, button[class$="-primary"], button[class*="-primary "], button[type="submit"]),
+.wh-login-screen button.wh-primary { background: var(--brand-primary); color: white; border-color: var(--brand-primary); }
+.wh-root :is(button.wh-primary, button.primary-button, button[class$="-primary"], button[class*="-primary "], button[type="submit"]):hover:not(:disabled),
+.wh-login-screen button.wh-primary:hover:not(:disabled) { background: var(--brand-primary-hover); color: white; border-color: var(--brand-primary-hover); }
+.wh-root :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea), .wh-login-screen input { border-color: var(--brand-border); background: white; color: var(--brand-text); max-width: 100%; min-width: 0; }
+.wh-root :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--brand-primary); }
+.wh-root :is(button,input,select,textarea,a):focus-visible { outline-color: var(--brand-secondary); }
+.wh-root .catalog-embedded { display: block; min-height: 0; background: white; }
+.wh-root .catalog-embedded .topbar, .wh-root .catalog-embedded .workspace-footer { display: none; }
+.wh-root .catalog-embedded .workspace main { padding: 0; }
+.wh-root .catalog-embedded .workspace-heading { flex-wrap: wrap; }
+.wh-root .catalog-embedded .workspace-heading h1 { color: var(--brand-primary); }
+.wh-root .catalog-embedded :is(.surface,.filters,.panel-heading) { background: white; border-color: var(--brand-border); }
+.wh-root .catalog-embedded .selected-row { background: var(--brand-light); }
+.wh-root .catalog-embedded .table-scroll { max-width: 100%; }
+.wh-root .wh-ai4 { color: var(--brand-text); width: 100%; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.wh-root .wh-ai4 > *, .wh-root .wh-ai4-card > *, .wh-root .wh-ai4-fields > * { min-width: 0; max-width: 100%; }
+.wh-root .wh-ai4 :is(h2,h3) { color: var(--brand-primary); }
+.wh-root .wh-ai4 :is(.wh-ai4-kicker,.wh-ai4-heading p,.wh-ai4-muted,.wh-ai4-empty,.wh-ai4-footnote,.wh-ai4-fields label,.wh-ai4-table-header label,.wh-ai4-destinations legend,.wh-ai4-choice,.wh-ai4-metrics span,.wh-ai4-table small) { color: var(--brand-muted); }
+.wh-root .wh-ai4 .wh-ai4-kicker { color: var(--brand-primary) !important; }
+.wh-root .wh-ai4 :is(.wh-ai4-card,.wh-ai4-metrics > div,.wh-ai4-table tbody tr:nth-child(even)) { background: white; border-color: var(--brand-border); }
+.wh-root .wh-ai4 :is(.wh-ai4-destinations,.wh-ai4-scroll,.wh-ai4-table td) { border-color: var(--brand-border); color: var(--brand-text); }
+.wh-root .wh-ai4 :is(.wh-ai4-tag,.wh-ai4-origin,.wh-ai4-info,.wh-ai4-table th) { background: var(--brand-light); border-color: var(--brand-border); color: var(--brand-primary); }
+.wh-root .wh-ai4 .wh-ai4-origin.is-ml { background: #ECFDF5; color: #166534; border-color: #BBF7D0; }
+.wh-root .wh-ai4 .wh-ai4-alert { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+.wh-root .wh-ai4 .wh-ai4-warnings { color: #92400E; }
+.wh-root .wh-ai4 :is(input,select) { color-scheme: light; }
+.wh-root .wh-ai4 :is(.wh-ai4-heading,.wh-ai4-summary,.wh-ai4-table-header) { flex-wrap: wrap; }
+.wh-root .wh-ai4 .wh-ai4-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); }
+.wh-root .wh-ai4 .wh-ai4-branch-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); }
+.wh-root .wh-ai4 .wh-ai4-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.wh-root .wh-ai4 .wh-ai4-metrics > div { padding: 10px; }
+.wh-root .wh-ai4 .wh-ai4-tag, .wh-root .wh-ai4 .wh-ai4-table-header label { white-space: normal; min-width: 0; }
+.wh-root .wh-ai4 .wh-ai4-scroll { width: 100%; overflow-x: auto; }
+.wh-root .wh-ai4 .wh-ai4-table { min-width: 1130px; }
+@media (max-width: 1000px) {
+  .wh-root .catalog-embedded .catalog-layout.with-details { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 690px) {
+  .wh-root .wh-sidebar { border-right: 0; border-bottom: 1px solid var(--brand-border); }
+  .wh-root .wh-content { padding: 16px; }
+  .wh-root .wh-ai4 .wh-ai4-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,95px),1fr)); }
+}
+.wh-root .wh-week-slots { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); gap: 8px; }
+.wh-root .wh-week-slots fieldset { border: 1px solid var(--brand-border); min-width: 0; border-radius: 8px; padding: 10px; }
+.wh-root .wh-week-slots label { display: flex; align-items: center; gap: 7px; margin: 8px 0; }
+.wh-root .wh-week-slots input[type="checkbox"] { width: 17px; min-height: 17px; flex: none; }
+.wh-root .wh-scheduling { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.wh-root .wh-schedule-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+/* Management dashboard also used a separate dark theme. */
+.wh-root .w6-root { --w6-border: var(--brand-border); --w6-panel: white; --w6-muted: var(--brand-muted); --w6-aqua: var(--brand-primary); color: var(--brand-text); min-width: 0; }
+.wh-root .w74-root { background: white; }
+.wh-root .w74-root :is(h2,h3,h4), .wh-root .w6-kpi > strong, .wh-root .w6-finance-list strong, .wh-root .w6-balance-stats strong { color: var(--brand-primary); }
+.wh-root .w6-root :is(.w6-filters label,.w6-kpi > span,.w6-day,.w6-day strong,.w6-upload,.w6-table td,.w6-notice,.w74-trend-row,.w74-destinations label,.w6-legend) { color: var(--brand-text); }
+.wh-root .w6-root :is(.w6-note,.w6-mode,.w6-table th,.w6-tag) { color: var(--brand-primary); background: var(--brand-light); border-color: var(--brand-border); }
+.wh-root .w6-root :is(.w6-button,.w6-upload input::file-selector-button) { background: var(--brand-primary); color: white; }
+.wh-root .w6-root :is(.w6-panel-head button,.w6-text-button,.w74-planning-link,summary) { color: var(--brand-primary); }
+.wh-root .w6-root :is(.w74-pagination button,.w6-table button,.w6-error button) { background: white; color: var(--brand-primary); border-color: var(--brand-border); }
+.wh-root .w6-root :is(.w6-day-track,.w74-trend-track,.w6-status-bar) { background: var(--brand-light); }
+.wh-root .w6-root :is(.w6-day-bar,.w74-trend-track > span:not(.is-negative)) { background: var(--brand-primary); }
+.wh-root .w6-root .w6-approved.w6-tag,.wh-root .w6-root .w6-success,.wh-root .w6-root .w6-legend span:nth-child(1) { color: #166534; }
+.wh-root .w6-root .w6-submitted.w6-tag,.wh-root .w6-root .w6-legend span:nth-child(2) { color: #1D4ED8; }
+.wh-root .w6-root .w6-returned.w6-tag,.wh-root .w6-root .w6-legend span:nth-child(3) { color: #92400E; }
+.wh-root .w6-root .w6-error { color: #991B1B; }
+.wh-root .w6-root .w6-head { flex-wrap: wrap; }
+.wh-root .w6-root .w6-table-scroll { max-width: 100%; }
+.wh-root .w6-root .w6-filters label { min-width: min(100%,155px); }
+.wh-root .w6-root .w6-filters label:first-child { min-width: min(100%,230px); }
+@media (max-width: 690px) { .wh-root .w74-trend-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
+
+.wh-root .wh-settings-card h2,.wh-root .wh-settings-card h3 { color: var(--brand-primary); }
+.wh-root .wh-settings-form { display: grid; gap: 12px; max-width: 480px; margin: 16px 0 24px; }
+.wh-root .wh-settings-form label { display: grid; gap: 6px; color: var(--brand-text); }
+.wh-root .wh-settings-form input { border: 1px solid var(--brand-border); border-radius: 8px; padding: 10px; width: 100%; }
+.wh-root .wh-settings-error { color: #991b1b; }

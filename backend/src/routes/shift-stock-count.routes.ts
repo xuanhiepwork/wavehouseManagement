@@ -1,3 +1,4 @@
+import { isChainManager, isStoreStaff } from '../services/workforce-policy';
 
 import { Router, type RequestHandler, type Response } from 'express';
 import { canOperateBranch, isWorkShift, type OperationalActor } from '../services/operational-access.service';
@@ -66,14 +67,15 @@ function actorOf(res: Response): Actor {
     return res.locals.authUser as Actor;
 }
 
-function scope(actor: Actor): Prisma.ShiftStockCountWhereInput {
-    if (actor.role === 'ADMIN') return {};
+function scope(actor: Actor, reading = false): Prisma.ShiftStockCountWhereInput {
+    if (isChainManager(actor)) return {};
     if (actor.role === 'BRANCH_MANAGER') return actor.areaId
         ? { branch: { areaId: actor.areaId } }
         : { branchId: { in: actor.branchId ? [actor.branchId] : [] } };
+    if (isStoreStaff(actor)) return reading ? { branchId: actor.branchId! } : { branchId: actor.branchId!, createdById: actor.id };
     if (actor.workKind === 'KITCHEN_DELIVERY') return { id: { in: [] } };
     // Area STAFF cannot use the legacy branchId as a bypass.
-    if (actor.areaId) return { createdById: actor.id };
+    if (actor.areaId) return reading ? { branch: { areaId: actor.areaId } } : { createdById: actor.id };
     return { branchId: { in: actor.branchId ? [actor.branchId] : [] } };
 }
 
@@ -386,7 +388,7 @@ export function createShiftStockCountRouter(
 
 
         const where: Prisma.ShiftStockCountWhereInput = {
-            ...scope(actor),
+            AND: [scope(actor, true)],
             ...(dateFilter ? { businessDate: dateFilter } : {}),
             ...(shiftFilter === 'MORNING' || shiftFilter === 'AFTERNOON' || shiftFilter === 'EVENING' ? { shift: shiftFilter } : {}),
             ...(typeof filter === 'string' ? { branchId: filter.toLowerCase() } : {}),
@@ -433,7 +435,7 @@ export function createShiftStockCountRouter(
 
         try {
             const record = await prisma.shiftStockCount.findFirst({
-                where: { id, ...scope(actorOf(res)) },
+                where: { id, ...scope(actorOf(res), true) },
                 select: countSelect,
             });
 

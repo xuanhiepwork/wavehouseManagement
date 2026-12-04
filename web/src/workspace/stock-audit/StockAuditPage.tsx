@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import { stockAuditApi, type AuditRow, type StockAuditSnapshot } from './stock-audit.api';
@@ -22,7 +23,7 @@ const fmt = (value:string) => {
 };
 const tableCols: {key:keyof AuditRow;label:string;title:string}[] = [
     {key:'branchOnHand',label:'Tồn quầy',title:'Số dư hiện tại tại các quầy được phép xem'},
-    {key:'warehouseOnHand',label:'Tồn bếp',title:'Số dư hiện tại tại kho bếp (chỉ ADMIN)'},
+    {key:'warehouseOnHand',label:'Tồn bếp',title:'Số dư hiện tại tại kho bếp (quản lý toàn chuỗi)'},
     {key:'inTransit',label:'Đang giao',title:'Đã xuất nhưng quầy chưa xác nhận, không cộng vào tồn khả dụng'},
     {key:'dispatched',label:'Xuất tới điểm đã nhận',title:'Lượng dự kiến của các điểm đã nhận trong kỳ'},
     {key:'received',label:'Thực nhận',title:'Lượng thực nhận G4 của các điểm đã xác nhận trong kỳ'},
@@ -77,7 +78,7 @@ export default function StockAuditPage({session}:{session:AuthSession}) {
     }
     return <section className="wh-g9">
         <div className="wh-heading"><div><p className="wh-eyebrow">G9 / BÁO CÁO ĐỐI SOÁT</p><h2>Tồn kho toàn chuỗi & luồng giao nhận</h2></div></div>
-        <p className="wh-intro">Dữ liệu chỉ đọc, không ghi sổ. ADMIN xem toàn hệ thống; quản lý chỉ xem tồn quầy và giao nhận của khu vực mình phụ trách.</p>
+        <p className="wh-intro">Dữ liệu chỉ đọc, không ghi sổ. Quản trị viên và quản lý tổng xem toàn hệ thống; quản lý khu vực chỉ xem tồn quầy và giao nhận của khu vực mình phụ trách.</p>
         <form className="wh-g9-filters" onSubmit={applyDates}>
             <label>Từ ngày <input type="date" value={draftFrom} onChange={e=>setDraftFrom(e.target.value)} required/></label>
             <label>Đến ngày <input type="date" value={draftTo} onChange={e=>setDraftTo(e.target.value)} required/></label>
@@ -88,7 +89,7 @@ export default function StockAuditPage({session}:{session:AuthSession}) {
         {error && <p className="wh-error" role="alert">{error}</p>}
         {busy && <p role="status">Đang đọc snapshot dữ liệu…</p>}
         {data && <>
-            <p className="wh-g9-asof">Snapshot lúc {new Date(data.asOf).toLocaleString('vi-VN')} · Kỳ giao nhận {data.period.from} → {data.period.to} · {data.scope.branches.length} quầy{data.scope.role==='ADMIN'?` · ${data.scope.warehouses.length} kho bếp`:''}</p>
+            <p className="wh-g9-asof">Snapshot lúc {new Date(data.asOf).toLocaleString('vi-VN')} · Kỳ giao nhận {data.period.from} → {data.period.to} · {data.scope.branches.length} quầy{data.scope.warehouses.length>0?` · ${data.scope.warehouses.length} kho bếp`:''}</p>
             <div className="wh-g9-metrics">
                 {([
                     ['Điểm giao chờ nhận',data.counts.pendingStops],
@@ -103,7 +104,7 @@ export default function StockAuditPage({session}:{session:AuthSession}) {
             <div className="wh-g9-table-head"><h3>Đối chiếu số lượng theo từng SKU</h3><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Lọc mã / tên nguyên liệu" aria-label="Lọc nguyên liệu"/></div>
             <p className="wh-g9-muted">Có {visible.length} SKU phù hợp. Bảng hiển thị tối đa 150 dòng; xuất CSV để lấy đủ.</p>
             <div className="wh-g9-scroll"><table><thead><tr><th>Mã SKU / nguyên liệu</th><th>Đơn vị</th>{tableCols.map(col=><th key={col.key} title={col.title}>{col.label}</th>)}</tr></thead>
-                <tbody>{visible.slice(0,150).map(row=><tr key={row.ingredientId}><td><strong>{row.code}</strong><small>{row.name}</small></td><td>{row.unit}</td>
+                <tbody>{visible.slice(0,150).map(row=><tr key={row.ingredientId}><td><strong>{row.code}</strong><small>{row.name}</small></td><td>{viLabel(row.unit)}</td>
                     {tableCols.map(col=><td key={col.key} className={col.key==='stillMissing'&&row.stillMissing!=='0.000000'?'wh-g9-attention':''}>{row[col.key]===null?'—':fmt(String(row[col.key]))}</td>)}
                 </tr>)}{visible.length===0&&<tr><td colSpan={12}>Không có SKU trong phạm vi này.</td></tr>}</tbody></table></div>
             <div className="wh-g9-two">

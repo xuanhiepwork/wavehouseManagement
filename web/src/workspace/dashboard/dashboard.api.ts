@@ -138,7 +138,7 @@ export async function loadDashboardSummary(session: AuthSession, filters: Dashbo
 }
 export async function loadDashboardBranches(session: AuthSession, signal?: AbortSignal): Promise<DashboardBranch[]> {
     if (session.user.role === 'STAFF') throw new DashboardApiError('Chỉ quản lý được xem dashboard.', 403);
-    if (session.user.role === 'BRANCH_MANAGER') {
+    if (session.user.role === 'BRANCH_MANAGER' && session.user.workKind !== 'GENERAL_MANAGER') {
         if (!session.user.areaId) throw new DashboardApiError('Quản lý chưa được phân công khu vực.', 403);
         const payload = await request(session, `/areas/${encodeURIComponent(session.user.areaId)}/branches`, signal);
         if (!object(payload) || !Array.isArray(payload.items) || !payload.items.every(branch)) return malformed();

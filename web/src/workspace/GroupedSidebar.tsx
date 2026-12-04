@@ -50,7 +50,7 @@ function groupNavigation<T extends GroupedSidebarItem>(visibleItems: readonly T[
 } {
     const byId = new Map(visibleItems.map(item => [item.id, item]));
     const overview = byId.get('overview');
-    const used = new Set<string>(['overview']);
+    const used = new Set<string>(['overview', 'settings']);
     const groups: SidebarGroup<T>[] = [];
 
     for (const spec of GROUP_SPEC) {
@@ -79,6 +79,9 @@ export type GroupedSidebarProps<T extends GroupedSidebarItem> = {
     visibleItems: readonly T[];
     isActive: (item: T) => boolean;
     renderLink: (item: T, className: string, active: boolean) => ReactNode;
+    catalogSection?: 'ingredients' | 'products' | 'recipes';
+    onCatalogSection?: (section: 'ingredients' | 'products' | 'recipes') => void;
+    navigationDisabled?: boolean;
 };
 
 /**
@@ -87,7 +90,7 @@ export type GroupedSidebarProps<T extends GroupedSidebarItem> = {
  * without an effect that changes state during rendering.
  */
 export default function GroupedSidebar<T extends GroupedSidebarItem>({
-    visibleItems, isActive, renderLink,
+    visibleItems, isActive, renderLink, catalogSection, onCatalogSection, navigationDisabled,
 }: GroupedSidebarProps<T>) {
     const { overview, groups } = groupNavigation(visibleItems);
     const activeItem = visibleItems.find(isActive);
@@ -96,6 +99,9 @@ export default function GroupedSidebar<T extends GroupedSidebarItem>({
     const [manual, setManual] = useState<{ activeId: string | null; groupId: string | null } | null>(null);
     const openGroup = manual?.activeId === activeId ? manual.groupId : autoOpen;
     const uid = useId().replace(/:/g, '');
+    const [catalogOpen, setCatalogOpen] = useState<boolean | null>(null);
+    const catalogExpanded = catalogOpen ?? activeId === 'catalog';
+    const settings = visibleItems.find(item => item.id === 'settings');
 
     return (
         <nav aria-label="Điều hướng chính" className="wh-group-nav">
@@ -129,12 +135,16 @@ export default function GroupedSidebar<T extends GroupedSidebarItem>({
                         </button>
                     </div>
                     <div id={contentId} className="wh-group-nav__items" hidden={!expanded}>
-                        {group.items.map(item => renderLink(item,
-                            `wh-group-nav__link${isActive(item) ? ' is-active' : ''}`,
-                            isActive(item)))}
+                        {group.items.map(item => item.id === 'catalog' && onCatalogSection ? <div key={item.id} className="wh-catalog-nav">
+                            <button type="button" className="wh-nav-item wh-group-nav__link" aria-expanded={catalogExpanded} aria-controls={`${uid}-catalog`} onClick={() => setCatalogOpen(!catalogExpanded)}>{item.label}<span aria-hidden="true">{catalogExpanded ? '▴' : '▾'}</span></button>
+                            <div id={`${uid}-catalog`} hidden={!catalogExpanded}>
+                                {(['ingredients', 'products', 'recipes'] as const).map((section, index) => <button type="button" key={section} disabled={navigationDisabled} className={`wh-nav-item wh-group-nav__link${activeId === 'catalog' && catalogSection === section ? ' is-active' : ''}`} aria-current={activeId === 'catalog' && catalogSection === section ? 'page' : undefined} onClick={() => onCatalogSection(section)}>{['Nguyên liệu', 'Sản phẩm', 'Công thức'][index]}</button>)}
+                            </div>
+                        </div> : renderLink(item, `wh-group-nav__link${isActive(item) ? ' is-active' : ''}`, isActive(item)))}
                     </div>
                 </div>;
             })}
+            {settings && <div className="wh-group-nav__quick">{renderLink(settings, `wh-group-nav__link wh-group-nav__link--quick${isActive(settings) ? ' is-active' : ''}`, isActive(settings))}</div>}
         </nav>
     );
 }

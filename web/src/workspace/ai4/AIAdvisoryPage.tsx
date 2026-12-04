@@ -1,3 +1,4 @@
+import { viLabel } from '../vi-labels';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AuthSession } from '../auth';
 import { fetchAI4View, listAllBranches, type AI4Input, type Branch } from './ai4.api';
@@ -34,7 +35,7 @@ export default function AIAdvisoryPage({ session }: Props) {
     const [loadedAt, setLoadedAt] = useState('');
     const [filter, setFilter] = useState('');
     const currentRequest = useRef<AbortController | null>(null);
-    const canView = session.user.role === 'ADMIN';
+    const canView = session.user.role === 'ADMIN' || session.user.workKind === 'GENERAL_MANAGER';
 
     useEffect(() => {
         if (!canView) return;
@@ -106,14 +107,14 @@ export default function AIAdvisoryPage({ session }: Props) {
     const b7Count = (view?.rows.length ?? 0) - mlCount;
 
     if (!canView) {
-        return <section className="wh-ai4"><p className="wh-ai4-alert" role="alert">Chỉ ADMIN có quyền xem kế hoạch dự báo toàn hệ thống.</p></section>;
+        return <section className="wh-ai4"><p className="wh-ai4-alert" role="alert">Chỉ quản trị viên có quyền xem kế hoạch dự báo toàn hệ thống.</p></section>;
     }
     return (
         <section className="wh-ai4" aria-label="AI4: So sánh dự báo AI và B7">
             <header className="wh-ai4-heading">
-                <div><p className="wh-ai4-kicker">AI4 / RESTOCK INTELLIGENCE</p><h2>Dự báo nhu cầu nguyên liệu</h2>
+                <div><p className="wh-ai4-kicker">AI / PHÂN TÍCH NHU CẦU</p><h2>Dự báo nhu cầu nguyên liệu</h2>
                     <p>So sánh nhu cầu dự kiến từ AI2 và B7. Chỉ là thông tin hỗ trợ; lượng giao hàng vẫn do B7 đề xuất.</p></div>
-                <span className="wh-ai4-tag">Chỉ đọc · ADMIN</span>
+                <span className="wh-ai4-tag">Chỉ đọc · Quản trị viên</span>
             </header>
             <form className="wh-ai4-card wh-ai4-form" onSubmit={event => { void load(event); }}>
                 <div className="wh-ai4-fields">
@@ -159,7 +160,7 @@ export default function AIAdvisoryPage({ session }: Props) {
             {view && <>
                 <div className="wh-ai4-card wh-ai4-summary">
                     <div><p className="wh-ai4-kicker">TRẠNG THÁI DỰ BÁO</p><h3>{STATES[view.state]}</h3><p className="wh-ai4-muted">{view.businessDate} · {SHIFT_LABEL[view.shift]} · nguồn: {view.sourceBranchCode || view.sourceBranchName}</p></div>
-                    <div className="wh-ai4-metrics"><div><strong>{mlCount}</strong><span>Dòng AI2 · ML</span></div><div><strong>{b7Count}</strong><span>Dòng B7</span></div><div><strong>{view.rows.length}</strong><span>Tổng dòng</span></div></div>
+                    <div className="wh-ai4-metrics"><div><strong>{mlCount}</strong><span>Dòng học máy (AI2)</span></div><div><strong>{b7Count}</strong><span>Dòng B7</span></div><div><strong>{view.rows.length}</strong><span>Tổng dòng</span></div></div>
                 </div>
                 <div className="wh-ai4-info" role="note"><strong>Chú ý:</strong> Dự báo là nhu cầu nguyên liệu lý thuyết, không phải tiêu hao đã đo. Các cột <b>Giao B7</b> vẫn dùng lượng giao của B7, kể cả khi AI2 đưa ra mức nhu cầu khác. Không có thao tác tạo hoặc POST chứng từ tại màn hình này.</div>
                 {view.warnings.length > 0 && <div className="wh-ai4-card"><h3>Cảnh báo nguồn dữ liệu</h3><ul className="wh-ai4-warnings">{view.warnings.map((warning, index) => <li key={`${index}-${warning.slice(0, 30)}`}>{vietnameseWarning(warning)}</li>)}</ul></div>}
@@ -169,13 +170,13 @@ export default function AIAdvisoryPage({ session }: Props) {
                         <th>Chi nhánh</th><th>Nguyên liệu</th><th>Nguồn dự báo</th><th>Nhu cầu B7</th><th>Nhu cầu sử dụng</th><th>Khoảng bất định ML</th><th>Đề xuất giao B7</th><th>Phiên bản / lý do</th>
                     </tr></thead><tbody>{visible.map(row => <tr key={`${row.destinationBranchId}/${row.ingredientId}`}>
                         <td>{row.destinationBranchCode || row.destinationBranchName}</td>
-                        <td><strong>{row.ingredientCode ? `${row.ingredientCode} · ` : ''}{row.ingredientName}</strong><small>{row.unit}</small></td>
+                        <td><strong>{row.ingredientCode ? `${row.ingredientCode} · ` : ''}{row.ingredientName}</strong><small>{viLabel(row.unit)}</small></td>
                         <td><span className={`wh-ai4-origin ${row.source === 'AI2_ML' ? 'is-ml' : ''}`}>{sourceLabel(row.source)}</span></td>
-                        <td className="wh-ai4-num">{formatQuantity(row.predictedConsumption)} {row.unit}</td>
-                        <td className="wh-ai4-num"><strong>{formatQuantity(row.effectiveDemand)}</strong> {row.unit}</td>
+                        <td className="wh-ai4-num">{formatQuantity(row.predictedConsumption)} {viLabel(row.unit)}</td>
+                        <td className="wh-ai4-num"><strong>{formatQuantity(row.effectiveDemand)}</strong> {viLabel(row.unit)}</td>
                         <td className="wh-ai4-num">{row.uncertaintyLower !== null && row.uncertaintyUpper !== null
                             ? `${formatQuantity(row.uncertaintyLower)} – ${formatQuantity(row.uncertaintyUpper)} ${row.unit}` : 'Chưa có khoảng'}</td>
-                        <td className="wh-ai4-num">{formatQuantity(row.proposedDeliveryQuantity)} {row.unit}</td>
+                        <td className="wh-ai4-num">{formatQuantity(row.proposedDeliveryQuantity)} {viLabel(row.unit)}</td>
                         <td><small>{row.modelVersion || row.reason || 'Nguồn dự phòng B7'}</small>
                             {row.forecastMethod && <small>B7: {row.forecastMethod}{row.historySamples !== null ? ` · ${row.historySamples} mẫu` : ''}</small>}</td>
                     </tr>)}</tbody></table></div>

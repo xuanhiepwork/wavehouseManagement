@@ -10,6 +10,7 @@ import { FieldEmptyRecords, FieldFactRow, FieldListHeading } from './FieldRecord
 import { Action, Copy, FieldInput, Header, LoadControl, Page, Panel, Selection, StateNotice,
   Status, Warning, businessToday, formatShift, parseQuantity, shifts, useFieldRead, useSafeMutation, ux } from './field.ui.tsx';
 export function InventoryScreen(){
+  const {user}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
   const day=businessToday();const [shift,setShift]=useState<WorkShift>('MORNING');
   const [branchId,setBranchId]=useState('');const [page,setPage]=useState(1);
   const branches=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.branches(day,shift,signal),[day,shift]));
@@ -24,7 +25,7 @@ export function InventoryScreen(){
       <LoadControl loading={branches.loading} error={branches.error} onRefresh={()=>{void branches.refresh();}}/>
     </Panel>
     {branchId?<>
-      <Action label="Bắt đầu kiểm kê quầy theo ca" onPress={()=>router.push({pathname:'/field/count-new',params:{branchId,shift}})}/>
+      {user?.workKind!=='GENERAL_MANAGER'&&<Action label="Bắt đầu kiểm kê quầy theo ca" onPress={()=>router.push({pathname:'/field/count-new',params:{branchId,shift}})}/>}
       <FieldListHeading title="Tồn kho ghi nhận" count={balances.value?.total} unit="SKU"/>
       {balances.value?.items.map(item=><Panel key={item.ingredientId}>
         <Header>{item.ingredient?.name??'Nguyên liệu'}</Header>

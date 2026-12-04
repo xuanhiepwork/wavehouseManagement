@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { isSiteKind, type SiteKind } from '../services/schedule-publication-policy';
+import { vietnamDate } from '../services/weekly-schedule-policy';
 import type { PrismaClient } from '../generated/prisma/client';
 import {
     UUID_RE,
@@ -13,6 +15,7 @@ const branchSelect = {
     code: true,
     name: true,
     isActive: true,
+    siteKind: true,
     createdAt: true,
     updatedAt: true,
 } as const;
@@ -25,7 +28,7 @@ export function createBranchRouter(prisma: PrismaClient) {
         const page = readPage(req.query.page);
 
         if (page === null) {
-            res.status(400).json({ error: 'Invalid page' });
+            res.status(400).json({ error: 'Trang không hợp lệ.' });
             return;
         }
 
@@ -42,7 +45,7 @@ export function createBranchRouter(prisma: PrismaClient) {
 
             res.json({ items, page, total });
         } catch {
-            res.status(503).json({ error: 'Database unavailable' });
+            res.status(503).json({ error: 'Không thể truy cập dữ liệu.' });
         }
     });
 
@@ -51,7 +54,7 @@ export function createBranchRouter(prisma: PrismaClient) {
         const id = req.params.id;
 
         if (typeof id !== 'string' || !UUID_RE.test(id)) {
-            res.status(400).json({ error: 'Invalid branch ID' });
+            res.status(400).json({ error: 'Mã điểm bán không hợp lệ.' });
             return;
         }
 
@@ -62,13 +65,13 @@ export function createBranchRouter(prisma: PrismaClient) {
             });
 
             if (!branch) {
-                res.status(404).json({ error: 'Branch not found' });
+                res.status(404).json({ error: 'Không tìm thấy điểm bán.' });
                 return;
             }
 
             res.json({ data: branch });
         } catch {
-            res.status(503).json({ error: 'Database unavailable' });
+            res.status(503).json({ error: 'Không thể truy cập dữ liệu.' });
         }
     });
 
@@ -76,8 +79,8 @@ export function createBranchRouter(prisma: PrismaClient) {
     router.post('/', async (req, res) => {
         const body = readBody(req.body);
 
-        if (!body || !onlyKeys(body, ['code', 'name'])) {
-            res.status(400).json({ error: 'Invalid request' });
+        if (!body || !onlyKeys(body, ['code', 'name', 'siteKind'])) {
+            res.status(400).json({ error: 'Yêu cầu không hợp lệ.' });
             return;
         }
 
@@ -89,29 +92,31 @@ export function createBranchRouter(prisma: PrismaClient) {
             ? body.name.trim()
             : '';
 
+        const siteKind = body.siteKind ?? 'UNCLASSIFIED';
+        if (!isSiteKind(siteKind)) return void res.status(400).json({ error: 'Loại điểm bán không hợp lệ.' });
         if (
             !/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(code) ||
             name.length < 1 ||
             name.length > 150
         ) {
-            res.status(400).json({ error: 'Invalid branch data' });
+            res.status(400).json({ error: 'Thông tin điểm bán không hợp lệ.' });
             return;
         }
 
         try {
             const branch = await prisma.branch.create({
-                data: { code, name },
+                data: { code, name, siteKind },
                 select: branchSelect,
             });
 
             res.status(201).json({ data: branch });
         } catch (error) {
             if (prismaErrorCode(error) === 'P2002') {
-                res.status(409).json({ error: 'Branch code already exists' });
+                res.status(409).json({ error: 'Mã điểm bán đã tồn tại.' });
                 return;
             }
 
-            res.status(503).json({ error: 'Database unavailable' });
+            res.status(503).json({ error: 'Không thể truy cập dữ liệu.' });
         }
     });
 
@@ -124,27 +129,28 @@ export function createBranchRouter(prisma: PrismaClient) {
             typeof id !== 'string' ||
             !UUID_RE.test(id) ||
             !body ||
-            !onlyKeys(body, ['name', 'isActive'])
+            !onlyKeys(body, ['name', 'isActive', 'siteKind'])
         ) {
-            res.status(400).json({ error: 'Invalid request' });
+            res.status(400).json({ error: 'Yêu cầu không hợp lệ.' });
             return;
         }
 
         const data: {
             name?: string;
             isActive?: boolean;
+            siteKind?: SiteKind;
         } = {};
 
         if (body.name !== undefined) {
             if (typeof body.name !== 'string') {
-                res.status(400).json({ error: 'Invalid name' });
+                res.status(400).json({ error: 'Tên điểm bán không hợp lệ.' });
                 return;
             }
 
             const name = body.name.trim();
 
             if (!name || name.length > 150) {
-                res.status(400).json({ error: 'Invalid name' });
+                res.status(400).json({ error: 'Tên điểm bán không hợp lệ.' });
                 return;
             }
 
@@ -153,33 +159,48 @@ export function createBranchRouter(prisma: PrismaClient) {
 
         if (body.isActive !== undefined) {
             if (typeof body.isActive !== 'boolean') {
-                res.status(400).json({ error: 'Invalid status' });
+                res.status(400).json({ error: 'Trạng thái không hợp lệ.' });
                 return;
             }
 
             data.isActive = body.isActive;
         }
 
+        if (body.siteKind !== undefined) {
+            if (!isSiteKind(body.siteKind)) return void res.status(400).json({ error: 'Loại điểm bán không hợp lệ.' });
+            data.siteKind = body.siteKind;
+        }
         if (Object.keys(data).length === 0) {
-            res.status(400).json({ error: 'No changes provided' });
+            res.status(400).json({ error: 'Không có nội dung thay đổi.' });
             return;
         }
 
         try {
-            const branch = await prisma.branch.update({
-                where: { id },
-                data,
-                select: branchSelect,
-            });
-
-            res.json({ data: branch });
+            const result = await prisma.$transaction(async tx => {
+                const old = await tx.branch.findUnique({ where: { id } });
+                if (!old) return { error: 'Không tìm thấy điểm bán.', status: 404 };
+                const typeChanged = data.siteKind !== undefined && data.siteKind !== old.siteKind;
+                if (typeChanged || data.isActive === false) {
+                    const upcoming = { gte: vietnamDate() };
+                    const [planned, assigned, storeStaff] = await Promise.all([
+                        tx.scheduleSlot.count({ where: { branchId: id, businessDate: upcoming, status: { in: ['DRAFT','PUBLISHED'] } } }),
+                        tx.shiftAssignment.count({ where: { branchId: id, businessDate: upcoming, status: { in: ['DRAFT','SCHEDULED'] } } }),
+                        tx.user.count({ where: { branchId: id, role: 'STAFF', workKind: 'STORE', isActive: true } }),
+                    ]);
+                    if (planned || assigned || (storeStaff && (data.isActive === false || data.siteKind !== 'STORE'))) return { error: 'Còn lịch hoạt động hoặc nhân viên cửa hàng đang phụ trách. Cần xử lý trước.', status: 409 };
+                }
+                return { data: await tx.branch.update({ where: { id }, data, select: branchSelect }) };
+            }, { isolationLevel: 'Serializable' });
+            if ('error' in result) return void res.status(result.status).json({ error: result.error });
+            res.json({ data: result.data });
         } catch (error) {
+            if (prismaErrorCode(error) === 'P2034') return void res.status(409).json({ error: 'Điểm bán vừa thay đổi. Tải lại trước khi thử lại.' });
             if (prismaErrorCode(error) === 'P2025') {
-                res.status(404).json({ error: 'Branch not found' });
+                res.status(404).json({ error: 'Không tìm thấy điểm bán.' });
                 return;
             }
 
-            res.status(503).json({ error: 'Database unavailable' });
+            res.status(503).json({ error: 'Không thể truy cập dữ liệu.' });
         }
     });
 

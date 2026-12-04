@@ -320,7 +320,7 @@ export default function PersistentSalesReportPage({ session, mode, onUnsavedChan
             <p>Hai khu vực dùng chung báo cáo, bản nháp và lịch sử xét duyệt.</p></div><span className="w4-status">{report ? statusNames[report.status] : 'NHÁP MỚI'}{dirty ? ' · CHƯA LƯU' : ''}</span></div>
         <div className="w4-panel"><h3>Danh sách báo cáo</h3><div className="w73-filters">
             <label>Chi nhánh<select value={filters.branchId} disabled={isSalesStaff} onChange={e => filterChange('branchId', e.target.value)}>
-                <option value="">{isSalesStaff ? 'Báo cáo của tôi' : 'Tất cả quầy trong phạm vi'}</option>{branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.isActive ? '' : ' (ngừng hoạt động)'}</option>)}</select></label>
+                <option value="">{isSalesStaff ? 'Tất cả báo cáo trong phạm vi' : 'Tất cả quầy trong phạm vi'}</option>{branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.isActive ? '' : ' (ngừng hoạt động)'}</option>)}</select></label>
             <label>Từ ngày<input type="date" value={filters.from} onChange={e => filterChange('from', e.target.value)} /></label>
             <label>Đến ngày<input type="date" value={filters.to} onChange={e => filterChange('to', e.target.value)} /></label>
             <label>Ca<select value={filters.shift} onChange={e => filterChange('shift', e.target.value)}><option value="">Tất cả ca</option>{Object.entries(shiftNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>

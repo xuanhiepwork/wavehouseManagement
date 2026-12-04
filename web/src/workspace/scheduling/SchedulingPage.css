@@ -22,3 +22,13 @@
 .wh-schedule-scroll th, .wh-schedule-scroll td { padding: 11px 8px; border-bottom: 1px solid #ebeff3; font-size: .9rem; }
 .wh-schedule-scroll th { background: #f6f8fb; }
 @media(max-width: 900px) { .wh-schedule-grid { grid-template-columns: 1fr; } }
+
+/* V2 schedule forms: checkbox controls must not inherit text input widths. */
+.wh-schedule-panel fieldset { min-width: 0; border: 1px solid var(--brand-border, #e8e0d5); border-radius: 8px; padding: 12px; }
+.wh-schedule-panel fieldset label { display: flex; align-items: center; gap: 8px; }
+.wh-schedule-panel input[type="checkbox"] { width: 18px; min-height: 18px; flex: none; }
+.wh-schedule-panel button[aria-pressed="true"] { background: #f0dcbc; color: #5b070d; }
+
+.wh-amend-form { display: grid; gap: 12px; }
+.wh-amend-form label { display: grid; gap: 5px; }
+.wh-amend-form textarea { min-height: 90px; resize: vertical; }
