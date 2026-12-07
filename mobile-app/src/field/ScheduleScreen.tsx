@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
 import { fieldApi } from './field.api.ts';
 import type { WorkShift } from './field.types.ts';
@@ -11,8 +11,7 @@ const validDay=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(
 export function ScheduleScreen() {
   const {user}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
   const [date,setDate]=useState(businessToday());
-  const [slots,setSlots]=useState<string[]>([]);
-  const [loadedWindow,setLoadedWindow]=useState('');
+  const [draft,setDraft]=useState<{ source: object; slots: string[] } | null>(null);
   const [selectedDay,setSelectedDay]=useState(businessToday());
   const [selectedArea,setSelectedArea]=useState(user?.areaId??'');
   const allAreas = user?.role === 'ADMIN' || user?.workKind === 'GENERAL_MANAGER';
@@ -27,21 +26,17 @@ export function ScheduleScreen() {
     const window=await fieldApi.registrationWindow(signal);
     const entries=await fieldApi.availability(window.weekStart,window.weekEnd,signal);
     return {window,entries};
-  },[canRegister,user?.id]));
-  useEffect(()=>{
-    const value=registration.value;
-    if(value&&value.window.weekStart!==loadedWindow){
-      setSlots(value.entries.filter(item=>item.available).map(item=>`${item.businessDate.slice(0,10)}:${item.shift}`));
-      setLoadedWindow(value.window.weekStart);
-    }
-  },[registration.value,loadedWindow]);
+  },[canRegister]));
+  const source=registration.value;
+  const slots=source && draft?.source===source ? draft.slots : (source?.entries.filter(item=>item.available).map(item=>`${item.businessDate.slice(0,10)}:${item.shift}`) ?? []);
+  const toggleSlot=(key:string)=>{if(!source)return;setDraft(previous=>{const current=previous?.source===source?previous.slots:slots;return {source,slots:current.includes(key)?current.filter(item=>item!==key):[...current,key]};});};
   const query=useFieldRead(useCallback(async(signal:AbortSignal)=>{
     if(!validDay(selectedDay))throw Error('Ngày cần đúng YYYY-MM-DD.');
     if(operationsView)return {assignments:[],operations:await fieldApi.operationAssignments(selectedDay,selectedDay,signal)};
     if(allAreas&&!selectedArea)return {assignments:[],operations:[]};
     const assignments=await fieldApi.assignments(selectedDay,selectedDay,allAreas?selectedArea:user?.areaId??undefined,signal);
     return {assignments,operations:[]};
-  },[selectedDay,allAreas,user?.areaId,selectedArea,operationsView,user?.id]));
+  },[selectedDay,allAreas,user?.areaId,selectedArea,operationsView]));
   const mutation=useSafeMutation();
   return <Page title="Lịch làm việc" lead="Hiển thị đúng quầy, ngày và ca trên máy chủ. Lưu lịch rảnh chỉ cho chính tài khoản nhân viên.">
     {allAreas?<Panel><Action label={operationsView?'Chuyển sang lịch bán hàng':'Chuyển sang lịch vận hành'} onPress={()=>setShowOperations(v=>!v)}/></Panel>:null}
@@ -67,16 +62,16 @@ export function ScheduleScreen() {
     {canRegister?<>
       <Header>Đăng ký lịch rảnh tuần tiếp theo</Header>
       <FieldFormSection title="Đăng ký theo tuần" description="Chỉ đăng ký vào thứ 5, tối thiểu 4 buổi. Đây chưa phải lịch phân công chính thức.">
-        <LoadControl loading={registration.loading} error={registration.error} onRefresh={()=>{setLoadedWindow('');void registration.refresh();}}/>
+        <LoadControl loading={registration.loading} error={registration.error} onRefresh={()=>{setDraft(null);void registration.refresh();}}/>
         {registration.value?<>
           <Copy>{registration.value.window.weekStart} – {registration.value.window.weekEnd}</Copy>
           {!registration.value.window.open?<FieldFormNotice tone="warning" message="Hiện chưa mở đăng ký."/>:null}
           {Array.from({length:7},(_,i)=>new Date(Date.parse(`${registration.value!.window.weekStart}T00:00:00Z`)+i*86400000).toISOString().slice(0,10)).map(day=><Panel key={day}>
             <Header>{day}</Header>
-            {shifts.map(s=>{const key=`${day}:${s.code}`;const selected=slots.includes(key);return <Action key={key} secondary={!selected} label={`${selected?'✓ ':''}${s.label}`} disabled={!registration.value?.window.open||mutation.busy||registration.loading} onPress={()=>setSlots(prev=>prev.includes(key)?prev.filter(item=>item!==key):[...prev,key])}/>;})}
+            {shifts.map(s=>{const key=`${day}:${s.code}`;const selected=slots.includes(key);return <Action key={key} secondary={!selected} label={`${selected?'✓ ':''}${s.label}`} disabled={!registration.value?.window.open||mutation.busy||registration.loading} onPress={()=>toggleSlot(key)}/>;})}
           </Panel>)}
           <Copy>Đã chọn {slots.length}/4 buổi tối thiểu.</Copy>
-          <Action label={mutation.busy?'Đang ghi nhận...':'Gửi đăng ký tuần'} disabled={!registration.value.window.open||slots.length<4||mutation.busy||registration.loading||loadedWindow!==registration.value.window.weekStart} onPress={()=>{const window=registration.value?.window;if(!window)return;void mutation.execute(()=>fieldApi.setWeeklyAvailability(window.weekStart,slots.map(slot=>({businessDate:slot.slice(0,10),shift:slot.slice(11) as WorkShift}))),()=>{void registration.refresh();void query.refresh();});}}/>
+          <Action label={mutation.busy?'Đang ghi nhận...':'Gửi đăng ký tuần'} disabled={!registration.value.window.open||slots.length<4||mutation.busy||registration.loading} onPress={()=>{const window=registration.value?.window;if(!window)return;void mutation.execute(()=>fieldApi.setWeeklyAvailability(window.weekStart,slots.map(slot=>({businessDate:slot.slice(0,10),shift:slot.slice(11) as WorkShift}))),()=>{setDraft(null);void registration.refresh();void query.refresh();});}}/>
         </>:null}
         {mutation.error?<StateNotice error={mutation.error}/>:null}
       </FieldFormSection>

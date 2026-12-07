@@ -8,7 +8,7 @@ import { BrandDashboard, type DashboardAction } from '../design/doclap/BrandDash
 import { palette as brandPalette } from '../design/doclap/theme.ts';
 import { fieldApi } from './field.api.ts';
 import { Copy, LoadControl, Status, Warning, businessToday, formatShift, useFieldRead } from './field.ui.tsx';
-import type { WorkContext } from './field.types.ts';
+import type { WorkContext, OperationAssignment, OperationsSummary } from './field.types.ts';
 import { displayBusinessDay, liveHomeFor } from './home-model.ts';
 import type { WorkItem } from '../navigation/work-items.ts';
 
@@ -43,6 +43,14 @@ export function FieldHome() {
     ? fieldApi.workContext(day, signal)
     : Promise.resolve<WorkContext>({ branches: [], assignments: [] }), [sales, day]));
 
+  const operations = useFieldRead(useCallback((signal: AbortSignal) => courier
+    ? fieldApi.operationAssignments(day, day, signal)
+    : Promise.resolve<OperationAssignment[]>([]), [courier, day]));
+
+  const summary = useFieldRead(useCallback((signal: AbortSignal) => manager
+    ? fieldApi.operations(day, signal)
+    : Promise.resolve<OperationsSummary | null>(null), [manager, day]));
+
   if (!user) return null;
   const model = liveHomeFor(user);
   const destinations = [...model.work, ...model.recommendations];
@@ -66,12 +74,30 @@ export function FieldHome() {
               </View>
             ))}
           </View>
-        ) : !read.loading && !read.error ? <Copy>Chưa có ca được phân công hôm nay.</Copy> : null}
+        ) : read.value && !read.loading && !read.error ? <Copy>Chưa có ca được phân công hôm nay.</Copy> : null}
         <LoadControl loading={read.loading} error={read.error} onRefresh={() => { void read.refresh(); }} />
       </> : courier ? (
-        <Warning>Vì an toàn, chỉ xem hoặc cập nhật chuyến giao khi đã dừng xe.</Warning>
+        <>
+          {operations.value?.filter(item => item.status === 'SCHEDULED').map(item => <View key={item.id} style={styles.assignmentGroup}>
+            <Status>{formatShift(item.shift)}</Status>
+            <Copy>{item.tasks.map(task => ({ KITCHEN: 'Bếp', WAREHOUSE: 'Kho', DELIVERY: 'Giao hàng' }[task])).join(' · ')}</Copy>
+          </View>)}
+          {operations.value && !operations.value.some(item => item.status === 'SCHEDULED') && !operations.loading && !operations.error ? <Copy>Chưa có ca vận hành được công bố hôm nay.</Copy> : null}
+          <LoadControl loading={operations.loading} error={operations.error} onRefresh={()=>{void operations.refresh();}}/>
+          <Warning>Vì an toàn, chỉ xem hoặc cập nhật chuyến giao khi đã dừng xe.</Warning>
+        </>
       ) : manager ? (
-        <Copy>Mở mục Công việc để theo dõi báo cáo, kiểm kê và các nghiệp vụ cần xử lý. Chưa có số liệu tổng hợp trực tiếp trên Trang chủ.</Copy>
+        <>
+          <Copy small>Số liệu ngày kinh doanh trong phạm vi được máy chủ cấp quyền.</Copy>
+          {summary.value ? <View style={styles.assignmentGroup}>
+            <Copy>Điểm bán hoạt động: {summary.value.branchCount}</Copy>
+            <Copy>Điểm chờ nhận hàng: {summary.value.pendingReceivingStops}</Copy>
+            <Copy>Điểm có sai lệch: {summary.value.discrepantStops}</Copy>
+            <Copy>Báo cáo bán hàng chờ duyệt: {summary.value.submittedSalesReports}</Copy>
+            <Copy>Phiếu kiểm kê đã nộp: {summary.value.submittedStockCounts}</Copy>
+          </View> : null}
+          <LoadControl loading={summary.loading} error={summary.error} onRefresh={()=>{void summary.refresh();}}/>
+        </>
       ) : (
         <Copy>Chưa có nhóm công việc phù hợp. Vui lòng liên hệ quản lý.</Copy>
       )}
@@ -85,7 +111,7 @@ export function FieldHome() {
       dayLabel={displayBusinessDay(day)}
       heroDescription={model.heroDescription}
       todayContent={todayContent}
-      actions={toActions(model.work.slice(0, 4))}
+      actions={toActions(model.work)}
       recommendations={toActions(model.recommendations)}
       onActionPress={onActionPress}
       onViewAllWork={() => router.push('/work')}

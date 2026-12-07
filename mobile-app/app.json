@@ -1,26 +1,27 @@
 {
   "expo": {
-    "name": "mobile-app",
+    "name": "Độc Lập Cà Phê",
     "slug": "mobile-app",
     "scheme": "wavehouse",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/doclap-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#5B070D",
+        "foregroundImage": "./assets/doclap-adaptive-foreground.png",
+        "monochromeImage": "./assets/doclap-adaptive-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "vn.doclapcoffee.wavehouse",
+      "versionCode": 1
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/doclap-icon.png"
     },
     "plugins": [
       "expo-router",

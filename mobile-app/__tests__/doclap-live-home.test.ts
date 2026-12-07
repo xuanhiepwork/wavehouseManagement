@@ -12,12 +12,12 @@ test('sales homepage uses authorized real feature routes without invented workfl
   const model = liveHomeFor(account('STAFF', 'SALES'));
   assert.deepEqual(model.work.map(item => item.href),
     ['/field/sales', '/field/receiving', '/field/inventory', '/field/schedule']);
-  assert.equal(model.roleLabel, 'Nhân viên bán hàng');
+  assert.equal(model.roleLabel, 'Nhân viên bán hàng (tài khoản cũ)');
 });
 
-test('delivery homepage only exposes delivery and schedule actions', () => {
+test('operations homepage exposes delivery, schedule and kitchen actions', () => {
   const model = liveHomeFor(account('STAFF', 'KITCHEN_DELIVERY'));
-  assert.deepEqual(model.work.map(item => item.href), ['/field/deliveries', '/field/schedule']);
+  assert.deepEqual(model.work.map(item => item.href), ['/field/deliveries', '/field/schedule', '/field/kitchen']);
   assert.match(model.heroDescription, /dừng xe an toàn/);
 });
 
@@ -27,7 +27,7 @@ test('manager and admin actions preserve existing permission-scoped destinations
   assert.ok(manager.work.some(item => item.href === '/field/roster'));
   assert.ok(!manager.work.some(item => item.href === '/field/deliveries'));
   assert.ok(admin.work.some(item => item.href === '/field/deliveries'));
-  assert.equal(manager.roleLabel, 'Quản lý khu');
+  assert.equal(manager.roleLabel, 'Quản lý khu vực');
 });
 
 test('unassigned staff receives no operational shortcuts', () => {

@@ -1,6 +1,7 @@
-﻿const { test } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const { rootCertificates } = require('node:tls');
 const { ingredientStore, productStore, recipeStore, postgresUrl } = require('../dist/config/postgres');
 const { createPrismaRuntime } = require('../dist/db/prisma');
 const fixture = 'postgresql://wavehouse_test:fixture@127.0.0.1:5433/wavehouse_test';
@@ -16,7 +17,9 @@ test('PostgreSQL defaults and local/test URL isolation reject legacy and unsafe 
     }
     assert.throws(() => postgresUrl({ ...config(), TEST_DATABASE_URL: undefined, DATABASE_URL: fixture }));
     assert.throws(() => postgresUrl({ ...config(), CATALOG_POSTGRES_TARGET: 'aiven', AIVEN_DB_PASSWORD: 'fixture' }), /development/);
-    assert.throws(() => postgresUrl({ ...config(), NODE_ENV: 'production' }), /development or test/);
+    // Production now has a separate allowlisted URL policy; the test URL is never accepted there.
+    assert.throws(() => postgresUrl({ ...config(), NODE_ENV: 'production' }), /Production PostgreSQL URL is invalid/);
+    assert.throws(() => postgresUrl({ ...config(), NODE_ENV: 'production', DATABASE_URL: fixture }), /Unapproved production PostgreSQL connection/);
     const cloud = new URL(postgresUrl({ NODE_ENV: 'development', CATALOG_POSTGRES_TARGET: 'aiven', AIVEN_DB_PASSWORD: 'fixture' }));
     assert.equal(cloud.username, 'wavehouse_app'); assert.equal(cloud.pathname, '/wavehouse_dev');
 });
@@ -35,7 +38,7 @@ test('Prisma verifies identity, sanitizes failures and closes failed connections
 });
 test('Aiven rejects wrong identity, TLS and elevated roles using read-only identity probes', async () => {
     for (const patch of [{ database: 'postgres' }, { role: 'avnadmin' }, { session: 'avnadmin' }, { tls: false }, { elevated: true }]) {
-        const runtime = createPrismaRuntime({ NODE_ENV: 'development', CATALOG_POSTGRES_TARGET: 'aiven', AIVEN_DB_PASSWORD: 'fixture', AIVEN_CA_PATH: '../ca.pem' });
+        const runtime = createPrismaRuntime({ NODE_ENV: 'development', CATALOG_POSTGRES_TARGET: 'aiven', AIVEN_DB_PASSWORD: 'fixture', AIVEN_CA_PEM: rootCertificates[0] });
         runtime.client.$connect = async () => {};
         runtime.client.$disconnect = async () => {};
         runtime.client.$queryRaw = async () => [{ database: 'wavehouse_dev', role: 'wavehouse_app', session: 'wavehouse_app', tls: true, elevated: false, ...patch }];

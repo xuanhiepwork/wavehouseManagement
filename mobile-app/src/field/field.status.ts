@@ -5,6 +5,7 @@
 export type FieldStatusTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 const codes: Readonly<Record<string, {label: string; tone: FieldStatusTone}>> = {
+  POSTED: {label: 'Đã ghi sổ', tone: 'success'},
   DRAFT: {label: 'Bản nháp', tone: 'neutral'},
   SUBMITTED: {label: 'Chờ duyệt', tone: 'warning'},
   RETURNED: {label: 'Cần bổ sung', tone: 'danger'},

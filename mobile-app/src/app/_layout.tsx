@@ -32,6 +32,7 @@ export default function WaveHouseLayout() {
             <Stack.Screen name="field/sales/[id]" options={{title:'Chi tiết báo cáo'}} />
             <Stack.Screen name="field/schedule" options={{title:'Lịch làm việc'}} />
             <Stack.Screen name="field/roster" options={{title:'Phân ca'}} />
+            <Stack.Screen name="field/kitchen" options={{title:'Kho bếp'}} />
             <Stack.Screen name="field/deliveries" options={{title:'Giao hàng'}} />
             <Stack.Screen name="field/trip/[id]" options={{title:'Chuyến giao'}} />
             <Stack.Screen name="field/receiving" options={{title:'Nhận hàng'}} />

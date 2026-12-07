@@ -51,7 +51,7 @@ export function FieldFormQuantityInput({ unit, ...props }: SharedFieldProps & { 
 export type FieldFormOption = { readonly value: string; readonly label: string; readonly description?: string };
 export function FieldFormChoice({ label, value, onChange, options, error, disabled = false }: {
   label: string; value: string | null; onChange: (value: string) => void;
-  options: ReadonlyArray<FieldFormOption>; error?: string; disabled?: boolean;
+  options: readonly FieldFormOption[]; error?: string; disabled?: boolean;
 }) {
   return <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
     <Text style={styles.label} allowFontScaling>{label}</Text>

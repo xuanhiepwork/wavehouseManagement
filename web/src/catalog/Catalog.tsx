@@ -63,7 +63,7 @@ function Reference({ id, kind, reader }: { id: string; kind: 'product' | 'ingred
   const state = useCatalogRead(load)
   return <span className="reference">
     {state.loading && <span role="status">Đang tải {kind === 'product' ? 'sản phẩm' : 'nguyên liệu'}…</span>}
-    {state.error && <span><span role="alert">Không có tên. {state.error}</span> <button className="text-button" type="button" onClick={state.retry}>Thử lại {kind} name</button></span>}
+    {state.error && <span><span role="alert">Không có tên. {state.error}</span> <button className="text-button" type="button" onClick={state.retry}>Thử lại tên {kind === 'product' ? 'sản phẩm' : 'nguyên liệu'}</button></span>}
     {state.data && <span className="reference-name">{state.data.name} <Status active={'isActive' in state.data ? state.data.isActive : state.data.isAvailable} available={kind === 'product'} /></span>}
     <code>{id}</code>
   </span>
@@ -83,7 +83,7 @@ function FilterForm({ section, onApply }: { section: Section; onApply: (filters:
   const [draft, setDraft] = useState(defaults)
   function field(key: keyof Filters, value: string) { setDraft(previous => ({ ...previous, [key]: value })) }
   function submit(event: FormEvent) { event.preventDefault(); onApply(draft) }
-  return <form className="bộ lọc" aria-label={`Bộ lọc ${titles[section]}`} onSubmit={submit}>
+  return <form className="filters" aria-label={`Bộ lọc ${titles[section]}`} onSubmit={submit}>
     {section !== 'recipes' ? <>
       <label className="search-filter">Tìm kiếm<input type="search" value={draft.search} onChange={e => field('search', e.target.value)} placeholder="Mã hoặc tên" /></label>
       <label>Danh mục<input value={draft.category} onChange={e => field('category', e.target.value)} placeholder="Tất cả danh mục" /></label>

@@ -28,7 +28,7 @@ export function FieldFormNotice({ title, message, tone = 'information' }: {
 
 export type FieldReviewItem = { readonly label: string; readonly value: string | number | null | undefined; readonly emphasis?: boolean };
 export function FieldFormReview({ title = 'Kiểm tra trước khi xác nhận', items, description }: {
-  title?: string; description?: string; items: ReadonlyArray<FieldReviewItem>;
+  title?: string; description?: string; items: readonly FieldReviewItem[];
 }) {
   return <FieldFormSection title={title} description={description}>
     {items.map((item, index) => <View key={`${index}-${item.label}`} style={styles.reviewRow}>

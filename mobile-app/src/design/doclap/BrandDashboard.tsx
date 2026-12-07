@@ -98,7 +98,7 @@ export function BrandDashboard({
         <Text style={styles.brandWordmark}>ĐỘC LẬP · CÀ PHÊ</Text>
         <View style={styles.brandRule} />
         <Text allowFontScaling style={styles.greeting}>Xin chào{displayName ? `, ${displayName}` : ''}</Text>
-        <Text allowFontScaling style={styles.heroTitle}>Hôm nay bạn cần làm gì?</Text>
+        <Text allowFontScaling accessibilityRole="header" style={styles.heroTitle}>Không gian làm việc</Text>
         {heroDescription ? <Text allowFontScaling style={styles.heroDescription}>{heroDescription}</Text> : null}
         <View style={styles.chips}>
           <View style={styles.chip}><Text style={styles.chipText}>{roleLabel}</Text></View>
@@ -228,14 +228,14 @@ export function BrandDashboard({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.canvas },
-  scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.lg, width: '100%', maxWidth: controls.contentMaxWidth, alignSelf: 'center' },
+  scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md, width: '100%', maxWidth: controls.contentMaxWidth, alignSelf: 'center' },
   preview: { fontSize: typography.caption, fontWeight: '800', color: palette.warning, letterSpacing: 0.4 },
-  hero: { backgroundColor: palette.burgundy, borderRadius: radii.xl, padding: spacing.lg, gap: spacing.sm },
+  hero: { backgroundColor: palette.burgundy, borderRadius: radii.card, padding: spacing.md, gap: spacing.xs },
   brandWordmark: { fontSize: typography.caption, color: palette.coffeeCream, fontWeight: '800', letterSpacing: 1.3 },
   brandRule: { height: 4, width: 54, borderRadius: 3, backgroundColor: palette.orange },
   heroDescription: { fontSize: typography.label, lineHeight: 21, color: '#FFEDE4' },
   greeting: { fontSize: typography.body, color: palette.coffeeCream, fontWeight: '600' },
-  heroTitle: { fontSize: typography.heading, color: palette.white, fontWeight: '800', lineHeight: 31 },
+  heroTitle: { fontSize: typography.heading, color: palette.white, fontWeight: '800', lineHeight: 29 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
   chip: { borderRadius: radii.pill, borderWidth: 1, borderColor: '#E4BBAF', paddingHorizontal: spacing.sm, paddingVertical: 6 },
   chipText: { color: palette.white, fontSize: typography.caption, fontWeight: '700' },
@@ -250,28 +250,28 @@ const styles = StyleSheet.create({
   gridRow: { width: '100%', flexDirection: 'row', columnGap: GRID_GAP, alignItems: 'stretch' },
   gridColumn: { flex: 1, minWidth: 0 },
   workTile: {
-    width: '100%', minHeight: 142, paddingHorizontal: 6, paddingTop: 9, paddingBottom: 9,
+    width: '100%', minHeight: 108, paddingHorizontal: 6, paddingTop: 9, paddingBottom: 9,
     borderWidth: 1, borderColor: palette.border, borderRadius: 15,
-    backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'flex-start',
+    backgroundColor: palette.white, alignItems: 'center', justifyContent: 'flex-start',
   },
   tileTop: { width: '100%', height: 44, alignItems: 'center', justifyContent: 'center' },
   tileIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: palette.coffeeCream, alignItems: 'center', justifyContent: 'center' },
   tileChevron: { position: 'absolute', right: 0, top: 8, color: palette.burgundy, fontSize: 15, fontWeight: '800' },
-  tileTitleArea: { width: '100%', height: 32, marginTop: 5, alignItems: 'center', justifyContent: 'flex-end' },
+  tileTitleArea: { width: '100%', minHeight: 28, marginTop: 5, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { width: '100%', fontSize: 12, lineHeight: 15, color: palette.text, fontWeight: '800', textAlign: 'center' },
-  tileDescription: { width: '100%', marginTop: 2, fontSize: 10, lineHeight: 13, color: palette.textSecondary, textAlign: 'center' },
+  tileDescription: { width: '100%', marginTop: 2, fontSize: 12, lineHeight: 16, color: palette.textSecondary, textAlign: 'center' },
   notice: { gap: spacing.sm },
   noticeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
   noticeTitle: { color: palette.text, fontSize: typography.body, fontWeight: '700', flexShrink: 1 },
   description: { fontSize: 12, color: palette.textSecondary, lineHeight: 17 },
   suggestionTile: {
-    width: '100%', minHeight: 138, paddingHorizontal: 5, paddingTop: 10, paddingBottom: 10,
+    width: '100%', minHeight: 108, paddingHorizontal: 5, paddingTop: 10, paddingBottom: 10,
     borderWidth: 1, borderColor: palette.border, borderRadius: 15,
-    backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'flex-start',
+    backgroundColor: palette.white, alignItems: 'center', justifyContent: 'flex-start',
   },
   suggestionIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: palette.coffeeCream, alignItems: 'center', justifyContent: 'center' },
   suggestionTitle: { width: '100%', marginTop: 5, fontSize: 12, lineHeight: 16, color: palette.burgundy, fontWeight: '800', textAlign: 'center' },
-  suggestionDescription: { width: '100%', marginTop: 2, fontSize: 10, lineHeight: 13, color: palette.textSecondary, textAlign: 'center' },
+  suggestionDescription: { width: '100%', marginTop: 2, fontSize: 12, lineHeight: 16, color: palette.textSecondary, textAlign: 'center' },
   pressed: { opacity: 0.74 },
   inactive: { opacity: 0.5 },
   footerNote: { color: palette.textSecondary, fontSize: typography.caption, lineHeight: 19 },

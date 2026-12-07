@@ -1,0 +1,13 @@
+{
+  "build": {
+    "internal": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://wavehousemanagement.onrender.com/api"
+      }
+    }
+  }
+}

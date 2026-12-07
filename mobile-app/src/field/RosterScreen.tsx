@@ -1,5 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
+import { OperationsRosterScreen } from './OperationsRosterScreen.tsx';
 import { fieldApi } from './field.api.ts';
 import type { WorkShift } from './field.types.ts';
 import { FieldFormNotice, FieldFormReview, FieldFormToggle } from './FieldForm.ts';
@@ -11,11 +12,20 @@ const endOfWeek=(day:string)=>new Date(Date.parse(`${monday(day)}T00:00:00Z`)+6*
 const monday=(day:string)=>{const date=new Date(`${day}T00:00:00Z`);if(!Number.isFinite(+date))return '';return new Date(+date-((date.getUTCDay()+6)%7)*86400000).toISOString().slice(0,10);};
 export function RosterScreen(){
   const {user}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
+  const [operations,setOperations]=useState(false);
+  const chain=user?.role==='ADMIN'||(user?.role==='BRANCH_MANAGER'&&user.workKind==='GENERAL_MANAGER');
+  if(chain&&operations)return <OperationsRosterScreen onBack={()=>setOperations(false)}/>;
+  return <SalesRosterScreen onOperations={chain?()=>setOperations(true):undefined}/>;
+}
+function SalesRosterScreen({onOperations}:{onOperations?:()=>void}){
+  const {user}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
   const [day,setDay]=useState(businessToday());const [date,setDate]=useState(businessToday());
   const [areaId,setAreaId]=useState(user?.areaId??'');
   const [shift,setShift]=useState<WorkShift>('MORNING');
   const [worker,setWorker]=useState('');const [branch,setBranch]=useState('');const [confirm,setConfirm]=useState(false);
   const [publishConfirm,setPublishConfirm]=useState(false);
+  const [amendId,setAmendId]=useState<string|null>(null);
+  const [replacement,setReplacement]=useState('');const [reason,setReason]=useState('');
   const [cancelId,setCancelId]=useState<string|null>(null);
   const areas=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.areas(signal),[]));
   const roster=useFieldRead(useCallback(async(signal:AbortSignal)=>{
@@ -36,20 +46,31 @@ export function RosterScreen(){
   const plan=roster.value?.plans.find(p=>p.branchId===branch&&p.businessDate.slice(0,10)===day&&p.shift===shift);
   const eligible=available.filter(u=>target?.siteKind==='COUNTER'?u.workKind==='SALES':target?.siteKind==='STORE'&&u.workKind==='STORE'&&u.branchId===branch);
   return <Page title="Phân công ca trong khu" lead="Chọn nhân viên đã đăng ký rảnh. Backend kiểm tra trùng ca và phạm vi khu vực trước khi lưu.">
+    {onOperations?<Action secondary label="Lập lịch vận hành" disabled={mutation.busy} onPress={onOperations}/>:null}
     <Panel><Header>Khu vực phụ trách</Header>
       {areas.value?.filter(a=>a.isActive!==false).map(a=><Action key={a.id} secondary={areaId!==a.id}
-        label={`${areaId===a.id?'✓ ':''}${a.name}`} onPress={()=>{setPublishConfirm(false);setAreaId(a.id);setWorker('');setBranch('');setConfirm(false);}}/>)}
+        label={`${areaId===a.id?'✓ ':''}${a.name}`} onPress={()=>{setAmendId(null);setReplacement('');setReason('');setPublishConfirm(false);setAreaId(a.id);setWorker('');setBranch('');setConfirm(false);}}/>)}
       <LoadControl loading={areas.loading} error={areas.error} onRefresh={()=>{void areas.refresh();}}/>
       <FieldInput label="Ngày ca (YYYY-MM-DD)" value={date} onChangeText={setDate}/>
       <Action label="Xem lịch ngày" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(`${date}T00:00:00Z`))||new Date(`${date}T00:00:00Z`).toISOString().slice(0,10)!==date} onPress={()=>{
-        setPublishConfirm(false);setDay(date);setWorker('');setBranch('');setConfirm(false);
+        setAmendId(null);setReplacement('');setReason('');setPublishConfirm(false);setDay(date);setWorker('');setBranch('');setConfirm(false);
       }}/>
-      <Header>Ca muốn xếp</Header><Selection options={shifts} value={shift} onChange={v=>{setShift(v);setWorker('');setConfirm(false);}}/>
+      <Header>Ca muốn xếp</Header><Selection options={shifts} value={shift} onChange={v=>{setAmendId(null);setReplacement('');setReason('');setShift(v);setWorker('');setConfirm(false);}}/>
     </Panel>
     <FieldListHeading title="Ca đã phân công" count={roster.value ? assignments.filter(a=>a.shift===shift).length : undefined} unit="ca"/>
     {assignments.filter(a=>a.shift===shift).map(a=><Panel key={a.id}>
       <Header>{a.user?.displayName??'Nhân viên'}</Header>
       <Copy>{a.branch?.name??'Quầy'} · {formatShift(a.shift)}</Copy><Status>{a.status==='DRAFT'?'Nháp':a.status==='SCHEDULED'?'Chính thức':'Đã hủy'}</Status>
+      {a.status==='SCHEDULED'&&day>businessToday()?<>
+        <Action secondary label="Điều chỉnh người thực hiện" disabled={mutation.busy||roster.loading||!!mutation.error} onPress={()=>{setAmendId(a.id);setReplacement('');setReason('');}}/>
+        {amendId===a.id?<>
+          <Copy small>Chỉ thay người cho đúng ca đã công bố; Backend sẽ xác minh lại các ràng buộc và ghi audit.</Copy>
+          {available.filter(u=>u.id!==a.userId&&!assignments.some(row=>row.userId===u.id&&row.shift===a.shift&&row.status!=='CANCELLED')&&(a.branch?.siteKind==='COUNTER'?u.workKind==='SALES':a.branch?.siteKind==='STORE'&&u.workKind==='STORE'&&u.branchId===a.branchId)).map(u=><Action key={u.id} secondary={replacement!==u.id} label={u.displayName} disabled={mutation.busy} onPress={()=>setReplacement(u.id)}/>)}
+          <FieldInput label="Lý do điều chỉnh (8–500 ký tự)" value={reason} onChangeText={setReason} multiline/>
+          <Action label="Xác nhận thay người" disabled={!replacement||reason.trim().length<8||reason.trim().length>500||mutation.busy||roster.loading||!!mutation.error} onPress={()=>{void mutation.execute(()=>fieldApi.amendAssignment(a.id,{expectedVersion:a.version,replacementUserId:replacement,reason:reason.trim()}),()=>{setAmendId(null);setReplacement('');setReason('');void roster.refresh();});}}/>
+          <Action secondary label="Đóng điều chỉnh" disabled={mutation.busy} onPress={()=>{setAmendId(null);setReplacement('');setReason('');}}/>
+        </>:null}
+      </>:null}
       {a.status==='DRAFT'?<>
         <Action secondary label="Xem yêu cầu hủy phân công" onPress={()=>setCancelId(a.id)}/>
         {cancelId===a.id?<>
@@ -69,7 +90,7 @@ export function RosterScreen(){
         </>:null}
       </>:null}
     </Panel>)}
-    <LoadControl loading={roster.loading} error={roster.error} onRefresh={()=>{void roster.refresh();}}/>
+    <LoadControl loading={roster.loading} error={roster.error} onRefresh={()=>{setAmendId(null);setReplacement('');setReason('');mutation.reset();void roster.refresh();}}/>
     {roster.value!==null&&!assignments.some(a=>a.shift===shift)?<FieldEmptyRecords title="Chưa có phân công trong ca này"/>:null}
     <Header>Xếp ca mới</Header>
     <Panel>

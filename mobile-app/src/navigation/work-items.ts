@@ -1,4 +1,5 @@
 import type { MobileUser } from '../auth/session.ts';
+import { canSeeKitchen } from '../field/kitchen-model.ts';
 import type { BrandIconName } from '../design/BrandIcon.tsx';
 
 /** Visible links only. Backend remains the authority for permission checks. */
@@ -27,6 +28,7 @@ const manager: readonly WorkItem[] = [
   { href: '/field/inventory', title: 'Tồn kho', subtitle: 'Theo dõi các quầy', icon: 'inventory' },
   { href: '/field/schedule', title: 'Lịch làm', subtitle: 'Ca làm trong ngày', icon: 'schedule' },
 ];
+const kitchen: WorkItem = { href: '/field/kitchen', title: 'Kho bếp', subtitle: 'Tồn kho, nhập hàng và mẻ pha chế', icon: 'inventory' };
 const recommendations: readonly WorkItem[] = [
   { href: '/ingredients', title: 'Nguyên liệu', subtitle: 'Tra cứu đơn vị và tồn tối thiểu', icon: 'ingredients' },
   { href: '/products', title: 'Sản phẩm', subtitle: 'Giá bán theo kích cỡ', icon: 'products' },
@@ -42,18 +44,18 @@ export function roleLabel(user: MobileUser): string {
 }
 export function workItemsFor(user: MobileUser): readonly WorkItem[] {
   if (user.role === 'ADMIN') {
-    return [...manager, { href: '/field/deliveries', title: 'Phân phối', subtitle: 'Theo dõi chuyến giao', icon: 'delivery' }];
+    return [...manager, kitchen, { href: '/field/deliveries', title: 'Phân phối', subtitle: 'Theo dõi chuyến giao', icon: 'delivery' }];
   }
-  if (user.role === 'BRANCH_MANAGER') return user.workKind === 'GENERAL_MANAGER' ? [...manager.filter(i=>['/field/manager','/field/sales','/field/schedule','/field/roster','/field/inventory'].includes(i.href)).map(i=>i.href==='/field/manager'?{...i,title:'Quản lý toàn chuỗi'}:i), {href:'/field/deliveries',title:'Phân phối',subtitle:'Theo dõi chuyến giao',icon:'delivery'}] as const : manager;
+  if (user.role === 'BRANCH_MANAGER') return user.workKind === 'GENERAL_MANAGER' ? [...manager.filter(i=>['/field/manager','/field/sales','/field/schedule','/field/roster','/field/inventory'].includes(i.href)).map(i=>i.href==='/field/manager'?{...i,title:'Quản lý toàn chuỗi'}:i), ...(canSeeKitchen(user)?[kitchen]:[]), {href:'/field/deliveries',title:'Phân phối',subtitle:'Theo dõi chuyến giao',icon:'delivery'}] as const : manager;
   if (user.role === 'STAFF' && (user.workKind === 'SALES' || user.workKind === 'STORE')) return sales;
-  if (user.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY') return delivery;
+  if (user.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY') return [...delivery, kitchen];
   return [];
 }
 export function suggestedItems(): readonly WorkItem[] { return recommendations; }
 export function historyItemsFor(user: MobileUser): readonly WorkItem[] {
-  if (user.workKind === 'GENERAL_MANAGER') return [manager[1],manager[4]];
-  if (user.role !== 'STAFF') return [manager[1], manager[2], manager[4]];
+  if (user.workKind === 'GENERAL_MANAGER') return [manager[1],manager[4],...(canSeeKitchen(user)?[kitchen]:[])];
+  if (user.role !== 'STAFF') return [manager[1], manager[2], manager[4],...(canSeeKitchen(user)?[kitchen]:[])];
   if ((user.workKind === 'SALES' || user.workKind === 'STORE')) return [sales[0], sales[1], sales[2]];
-  if (user.workKind === 'KITCHEN_DELIVERY') return [delivery[0]];
+  if (user.workKind === 'KITCHEN_DELIVERY') return [delivery[0], kitchen];
   return [];
 }

@@ -130,11 +130,11 @@ function ReferencePicker(props: CatalogReferencePickerProps) {
           </select>
         </label>
         <span aria-live="polite">{state.data
-          ? `Trang ${state.data.pagination.page} of ${state.data.pagination.totalPages || 1}`
+          ? `Trang ${state.data.pagination.page}/${state.data.pagination.totalPages || 1}`
           : `Trang ${query.page}`}</span>
-        <div><button type="button" aria-label={`Trước ${plural} page`} disabled={disabled || query.page <= 1 || state.loading}
+        <div><button type="button" aria-label={`Trang ${plural} trước`} disabled={disabled || query.page <= 1 || state.loading}
           onClick={() => setQuery(previous => ({ ...previous, page: previous.page - 1 }))}>Trước</button>
-          <button type="button" aria-label={`Sau ${plural} page`}
+          <button type="button" aria-label={`Trang ${plural} sau`}
             disabled={disabled || !state.data || query.page >= state.data.pagination.totalPages || state.loading}
             onClick={() => setQuery(previous => ({ ...previous, page: previous.page + 1 }))}>Sau</button></div>
       </footer>

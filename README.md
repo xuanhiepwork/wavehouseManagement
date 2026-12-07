@@ -800,3 +800,1815 @@ Các quyết định còn cần xác nhận trước phát hành: mapping ngư�
 6. Khi bàn giao tiếp, ghi rõ file đã sửa, commit, API/schema thay đổi, migration/mapping (nếu có), lệnh áp dụng, test đã chạy, kết quả, lỗi còn mở và bước tiếp theo. Không ghi thông tin đăng nhập thật hoặc dữ liệu nhân sự vào tài liệu công khai.
 
 **Điểm tiếp tục ngay sau tài liệu này:** Nhận và kiểm tra `WaveHouse-V2-Source.zip`, xác định chính xác cấu trúc hiện tại, xây dựng bộ code V2 chạy trực tiếp trên nhánh `test`. Chưa có bản triển khai V2 ở thời điểm ghi nhận.
+
+
+---
+
+# DEVELOPMENT CHECKPOINT & PROJECT HANDOVER
+## Cập nhật ngày 06/12/2026 — WaveHouse Management System V2
+
+> **CURRENT PHASE:** Part 5B.1 — PostgreSQL Native Migration QA
+>
+> **CURRENT TASK:** Giải nén và xác minh PostgreSQL 18.7 Binaries.
+>
+> **LAST VERIFIED GATE:** Part 5A — OFFLINE_GATE_PASS (23/23).
+>
+> **NEXT ACTION:** PostgreSQL Preflight → Migration QA → API Integration & RBAC QA.
+>
+> **TARGET RELEASE:** Android APK — Internal Distribution.
+>
+> **WORKING BRANCH:** test.
+>
+> **PRODUCTION DEPLOYMENT V2:** NOT RUN.
+
+Phần cập nhật này là checkpoint phát triển mới nhất,
+thay thế những thông tin trạng thái đã lỗi thời trong
+các phần README trước đó.
+
+Giữ lại các phần cũ để phục vụ việc tra cứu lịch sử,
+đặc tả nghiệp vụ và các quyết định kiến trúc.
+
+Không được hiểu việc hoàn thành phát triển mã nguồn
+hoặc Unit Test PASS là toàn bộ hệ thống đã được nghiệm thu.
+
+---
+
+## 1. PROJECT OVERVIEW
+
+### 1.1. Thông tin dự án
+
+| Thuộc tính | Thông tin |
+|---|---|
+| Project | WaveHouse Management System |
+| Business Brand | ĐỘC LẬP CÀ PHÊ |
+| Version | V2 Development |
+| Project Type | Internal Business Management System |
+| Target Users | Nhân viên và quản lý chuỗi cà phê |
+| Main Language | Vietnamese |
+| Development Environment | Windows |
+| Working Directory | D:\code\DoAn\WaveHouseManagement |
+| Working Branch | test |
+| Production Branch | main |
+| Mobile Distribution | Android APK |
+| Last Updated | 06/12/2026 |
+
+### 1.2. Mục tiêu dự án
+
+Xây dựng hệ thống quản lý vận hành tập trung cho
+chuỗi ĐỘC LẬP CÀ PHÊ, bao gồm:
+
+- Quản lý nguyên vật liệu.
+- Quản lý sản phẩm.
+- Quản lý công thức pha chế.
+- Quản lý kho và kiểm kê.
+- Quản lý nhân sự.
+- Quản lý khu vực.
+- Quản lý quầy bán hàng và cửa hàng.
+- Đăng ký lịch rảnh.
+- Phân công ca làm việc.
+- Công bố và điều chỉnh lịch làm việc.
+- Quản lý bán hàng.
+- Quản lý kho bếp và giao nhận.
+- Camera và hình ảnh minh chứng.
+- Báo cáo vận hành.
+- AI Forecasting và Inventory Planning.
+- Phân quyền truy cập theo vai trò và phạm vi dữ liệu.
+
+---
+
+## 2. TECHNICAL ARCHITECTURE
+
+### 2.1. Technology Stack
+
+| Layer | Technology | Directory |
+|---|---|---|
+| Web Frontend | React + TypeScript + Vite | web/ |
+| Mobile Frontend | React Native + Expo Router | mobile-app/ |
+| Backend | Node.js + Express + TypeScript | backend/ |
+| ORM | Prisma 7.10.1 tại checkpoint QA | backend/ |
+| Production Database | PostgreSQL — Aiven | Cloud |
+| QA Database | PostgreSQL Native 18.7 | Local |
+| AI Service | Python + FastAPI | ai-service/ |
+| Web Hosting | Vercel | Cloud |
+| Backend Hosting | Render | Cloud |
+| Version Control | Git + GitHub | Repository |
+| Mobile Release | Signed Android APK | Internal |
+
+### 2.2. System Architecture
+
+```mermaid
+flowchart TD
+    W[Web Application - React Vite]
+    M[Android Application - React Native Expo]
+
+    W --> V[Vercel Hosting]
+    V --> B[Backend API - Render]
+    M --> B
+
+    B --> P[Prisma ORM]
+    P --> D[(PostgreSQL - Aiven)]
+
+    B -. AI Integration .-> A[AI Service - FastAPI]
+```
+
+Web và Mobile sử dụng chung Backend API,
+hệ thống tài khoản, phân quyền và database.
+
+Mobile không được kết nối trực tiếp đến PostgreSQL.
+
+### 2.3. Public Endpoints
+
+Repository:
+
+https://github.com/xuanhiepwork/wavehouseManagement
+
+Web Production:
+
+https://wavehouse-web-iota.vercel.app
+
+Backend Production:
+
+https://wavehousemanagement.onrender.com
+
+Mobile Production API dự kiến:
+
+https://wavehousemanagement.onrender.com/api
+
+Cần kiểm tra cơ chế chuẩn hóa API Base URL
+trước khi cấu hình Mobile Release để tránh lặp /api.
+
+Các địa chỉ trên là checkpoint triển khai lịch sử.
+Cần xác minh lại runtime, commit và trạng thái hosting
+trước khi phát hành V2.
+
+---
+
+## 3. DEVELOPMENT DECISIONS
+
+Các quyết định đã thống nhất với chủ dự án:
+
+### 3.1. Git Workflow
+
+- Tiếp tục phát triển trực tiếp trên branch `test`.
+- Không tự động tạo branch mới.
+- Branch `main` dành cho Production.
+- Không merge vào main trước khi hoàn thành QA.
+- Không tự động commit hoặc push khi chưa được yêu cầu.
+- Không ghi đè hoặc xóa thay đổi đang có trong working tree.
+- Không sử dụng git reset --hard để xử lý lỗi thông thường.
+
+### 3.2. Development Workflow
+
+- Không sử dụng Codex trong quy trình hiện tại.
+- Ưu tiên PowerShell và công cụ QA tự động.
+- Tái sử dụng kiến trúc và mã nguồn hiện có.
+- Không viết lại toàn bộ hệ thống nếu không cần thiết.
+- Không thay đổi nghiệp vụ ngoài phạm vi được yêu cầu.
+- Không báo PASS khi chưa có kết quả kiểm thử thực tế.
+- Mọi thay đổi phải có khả năng kiểm tra và rollback.
+
+### 3.3. Database Strategy
+
+- Không sử dụng Docker cho QA local.
+- Sử dụng PostgreSQL Native.
+- QA sử dụng database thử nghiệm độc lập.
+- Chỉ bind database và API QA vào loopback khi phù hợp.
+- Không sử dụng dữ liệu nhân viên thực tế trong QA.
+- Không chạy migration thử nghiệm trên Aiven Production.
+- Không thay đổi cấu hình Production để xử lý lỗi QA local.
+- Không vô hiệu hóa TLS hoặc xác minh chứng chỉ Aiven.
+
+Quyết định không dùng Docker áp dụng cho quy trình
+phát triển và QA hiện tại; không tự ý thay đổi
+cấu hình Docker đã tồn tại trên Render Production.
+
+### 3.4. Mobile Distribution Strategy
+
+Quyết định cuối cùng:
+
+ANDROID APK — INTERNAL DISTRIBUTION.
+
+Không triển khai PWA thay thế Mobile App.
+
+Không phát hành trên Google Play hoặc App Store
+trong giai đoạn đầu.
+
+Sử dụng React Native + Expo hiện có để phát triển
+ứng dụng Android độc lập.
+
+Mục tiêu:
+
+- Nhân viên tải APK từ nguồn phân phối nội bộ.
+- Cài đặt ứng dụng trên điện thoại Android.
+- Không cần Expo Go để vận hành bản Release.
+- Không phụ thuộc vào Metro Development Server.
+- Không cần bật máy tính của Developer.
+- Kết nối Backend qua HTTPS.
+- Chỉ người có tài khoản hợp lệ mới được đăng nhập.
+
+Lưu ý:
+
+- APK Android không hỗ trợ iPhone.
+- Cần quản lý Android package name và signing key.
+- Cần kiểm tra chính sách Android Developer Verification
+  tại thời điểm phát hành.
+- Không mặc định việc phân phối APK ngoài Google Play
+  luôn miễn phí hoặc không có yêu cầu xác minh.
+
+---
+
+## 4. BUSINESS REQUIREMENTS — WAVEHOUSE V2
+
+### 4.1. Six Workforce Roles
+
+| Role | Phạm vi nghiệp vụ |
+|---|---|
+| Nhân viên quầy | Khu vực được phân công, làm việc linh hoạt tại các quầy theo ca |
+| Nhân viên cửa hàng | Cửa hàng được phân công |
+| Nhân viên vận hành | Kho, bếp, giao nhận và nhiệm vụ vận hành |
+| Quản lý khu vực | Nhân sự và điểm bán thuộc khu vực được quản lý |
+| Quản lý tổng | Quản lý nghiệp vụ toàn chuỗi |
+| Quản trị viên | Quản trị tài khoản, quyền và cấu hình hệ thống |
+
+Quản lý tổng không đồng nghĩa với Quản trị viên.
+
+Không cấp quyền Admin cho Quản lý tổng chỉ vì
+vai trò này có phạm vi quản lý toàn chuỗi.
+
+### 4.2. Technical Role Mapping
+
+Sáu vai trò nghiệp vụ được triển khai dựa trên
+sự kết hợp giữa UserRole và WorkKind.
+
+| Business Role | UserRole | WorkKind |
+|---|---|---|
+| Nhân viên quầy | STAFF | SALES |
+| Nhân viên cửa hàng | STAFF | STORE |
+| Nhân viên vận hành | STAFF | KITCHEN_DELIVERY |
+| Quản lý khu vực | BRANCH_MANAGER | SALES |
+| Quản lý tổng | BRANCH_MANAGER | GENERAL_MANAGER |
+| Quản trị viên | ADMIN | SALES |
+
+Phải đối chiếu Prisma Schema và workforce-policy.ts
+trước khi chỉnh sửa mô hình phân quyền.
+
+Không tự ý chuyển sang sáu giá trị UserRole enum
+hoặc thay đổi mapping tài khoản hiện có.
+
+### 4.3. Scheduling Business Rules
+
+- Nhân viên đăng ký lịch rảnh cho tuần tiếp theo.
+- Thời gian đăng ký theo quy định thứ 5,
+  sử dụng múi giờ Việt Nam.
+- Đăng ký tối thiểu 4 buổi theo yêu cầu nghiệp vụ.
+- Nhân viên quầy được điều phối trong khu vực.
+- Nhân viên cửa hàng làm việc theo cửa hàng được gán.
+- Nhân viên vận hành có lịch riêng.
+- Lịch vận hành bao gồm kho, bếp và giao nhận.
+- Mỗi ca đang hoạt động tại quầy có từ 1 đến 3 nhân viên.
+- Không tự áp dụng giới hạn 3 người cho cửa hàng.
+- Không phân công trùng ca.
+- Không phân công ngoài phạm vi được phép.
+- Lịch nháp không hiển thị như lịch đã công bố.
+- Quản lý có thể công bố lịch hợp lệ.
+- Điều chỉnh lịch đã công bố cần kiểm tra điều kiện,
+  lý do thay đổi và lưu lịch sử.
+- Các nghiệp vụ nhạy cảm phải được kiểm tra tại Backend,
+  không chỉ ẩn hoặc hiện nút tại Frontend.
+
+Những quy tắc trên đã có triển khai và các bài test
+ở nhiều mức độ, nhưng vẫn cần HTTP Integration QA,
+Concurrency QA và Business Workflow QA.
+
+---
+
+## 5. BRAND & DESIGN SYSTEM
+
+### 5.1. Design Direction
+
+Modern Minimalist Business Application.
+
+Ưu tiên:
+
+- Giao diện chuyên nghiệp.
+- Đơn giản và dễ thao tác.
+- Nhận diện thương hiệu nhất quán.
+- Thông tin nghiệp vụ rõ ràng.
+- Phù hợp với nhân viên làm việc tại quầy.
+- Hạn chế trang trí không cần thiết.
+
+### 5.2. Brand Colors
+
+| Token | HEX | Purpose |
+|---|---|---|
+| Primary | #5B070D | Burgundy — màu thương hiệu |
+| Accent | #D64027 | Điểm nhấn |
+| Secondary | #F0DCBC | Màu kem bổ trợ |
+| Background | #FFFFFF | Nền chính |
+
+Đảm bảo độ tương phản chữ và các trạng thái
+Success, Warning, Error phù hợp.
+
+### 5.3. Web Design
+
+- Việt hóa nội dung dành cho người dùng.
+- Sidebar thống nhất theo vai trò.
+- Catalog sử dụng menu mở rộng.
+- Danh mục bao gồm nguyên liệu, sản phẩm và công thức.
+- Có khu vực Cài đặt phù hợp với quyền truy cập.
+- AI Forecasting sử dụng nền trắng.
+- Không để giao diện tràn ngang không cần thiết.
+
+### 5.4. Mobile Design
+
+Giữ thanh điều hướng chính gồm:
+
+1. Trang chủ.
+2. Công việc.
+3. Camera.
+4. Lịch sử.
+5. Tài khoản.
+
+Nội dung hiển thị phụ thuộc vào vai trò,
+phạm vi dữ liệu và quyền Backend.
+
+Không loại bỏ Camera chỉ để đơn giản hóa giao diện.
+
+---
+
+## 6. DEVELOPMENT HISTORY
+
+### 6.1. Implementation Parts
+
+| Part | Scope | Status |
+|---|---|---|
+| Part 1 | Branding, Sidebar, Catalog, Scheduling Foundation | IMPLEMENTED |
+| Part 2 | Workforce Roles, Scope, RBAC | IMPLEMENTED |
+| Part 3 | Scheduling, Operations Roster, Publication | IMPLEMENTED |
+| Part 4 | Schedule Amendment, Audit, Password Management | IMPLEMENTED |
+| Repair R1 | Backend Build, Frontend Lint, Unit Test Repair | APPLIED |
+| Repair R2 | Backend Unit Tests, Web Test Repair | APPLIED |
+| Repair R3 | Remaining Web Test Repair | APPLIED |
+| Repair R4 | QA Runner Stability | COMPLETED VIA QA RECOVERY |
+
+IMPLEMENTED không có nghĩa là đã nghiệm thu
+toàn bộ nghiệp vụ bằng dữ liệu thực tế.
+
+### 6.2. V2 Database Migrations
+
+Các migration V2 đã bổ sung:
+
+- 20261203090000_workforce_profiles
+- 20261203140000_schedule_publication
+- 20261203160000_schedule_amendment_audit
+
+Tổng số migration tại baseline QA: 21.
+
+Chưa áp dụng migration V2 lên Aiven Production
+trong quy trình QA hiện tại.
+
+### 6.3. Last Verified Git Checkpoint
+
+Baseline:
+
+9715f91 + Parts 1-4 + Repair R1 + R2 + R3.
+
+Git HEAD trong báo cáo ngày 05/12/2026:
+
+031ca322a364f158e4835221eb56d7913a7d982a
+
+Branch:
+
+test
+
+Source snapshot:
+
+448 files.
+
+Baseline checked:
+
+110 source files.
+
+Migration baseline:
+
+21 migrations.
+
+Lưu ý:
+
+Các bản cập nhật có thể tồn tại dưới dạng
+uncommitted changes trong working tree.
+
+Git HEAD không đại diện đầy đủ cho tất cả thay đổi
+chưa commit.
+
+Phải kiểm tra git status, git diff và baseline thực tế
+trước khi sửa hoặc tái sử dụng báo cáo QA.
+
+---
+
+## 7. LAST VERIFIED QA RESULT
+
+### 7.1. Part 5A — Full Automated QA
+
+Ngày xác nhận: 05/12/2026.
+
+Kết quả:
+
+OFFLINE_GATE_PASS.
+
+23/23 hạng mục bắt buộc PASS.
+
+| Test Group | Passed | Total | Status |
+|---|---:|---:|---|
+| Backend Unit Tests | 105 | 105 | PASS |
+| V2 Policy & RBAC Tests | 64 | 64 | PASS |
+| Web Tests | 436 | 436 | PASS |
+| Mobile Tests | 454 | 454 | PASS |
+| Total Test Executions | 1059 | 1059 | PASS |
+
+Tổng trên là số lượt thực thi test được báo cáo
+theo các nhóm, không phải số nghiệp vụ độc lập.
+
+### 7.2. Build and Static Validation
+
+| Check | Status |
+|---|---|
+| Part 4 Baseline | PASS |
+| Confirmed TypeScript Fix | PASS |
+| Git Diff Check | PASS |
+| Source Snapshot | PASS |
+| Backend npm ci | PASS |
+| Prisma Validate | PASS |
+| Backend Build | PASS |
+| Backend Unit | PASS |
+| Weekly Scheduling Policy | PASS |
+| Workforce Policy | PASS |
+| Schedule Publication Policy | PASS |
+| Schedule Amendment Policy | PASS |
+| Scheduling Publication Routes | PASS |
+| Schedule Amendment Routes | PASS |
+| RBAC Boundary | PASS |
+| Web npm ci | PASS |
+| Web Build | PASS |
+| Web Lint | PASS |
+| Web Tests | PASS |
+| Mobile npm ci | PASS |
+| Mobile TypeScript | PASS |
+| Mobile Lint | PASS |
+| Mobile Tests | PASS |
+
+### 7.3. Web Test Repair History
+
+| Checkpoint | Passed | Failed |
+|---|---:|---:|
+| Initial QA | 227 | 209 |
+| Repair R1 | 332 | 104 |
+| Repair R2 | 435 | 1 |
+| Repair R3 | 436 | 0 |
+| QA Recovery 05/12 | 436 | 0 |
+
+### 7.4. Verified Report
+
+File:
+
+WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip
+
+Important entries:
+
+- full-report/summary.json
+- full-report/BACKEND_UNIT.log
+- full-report/WEB_TEST.log
+- full-report/MOBILE_TEST.log
+- native-report/INITDB.log
+- native-report/summary.json
+- recovery.json
+
+Full QA summary:
+
+- overall: OFFLINE_GATE_PASS
+- completed: true
+- fatal: null
+- missingRequired: []
+
+Tuy nhiên, Recovery tổng thể chưa PASS
+do Part 5B.1 thất bại tại bước initdb.
+
+Không được nhầm lẫn Full QA PASS
+với toàn bộ QA Recovery PASS.
+
+---
+
+## 8. CURRENT BLOCKER — POSTGRESQL NATIVE
+
+### 8.1. Previous Failure
+
+Part 5B.1 đã kiểm tra thành công:
+
+- Điều kiện Part 5A.
+- Baseline 110 file.
+- Baseline 21 migration.
+- PostgreSQL executable version 18.7.
+
+Quá trình dừng tại:
+
+STOP: INITDB_FAILED
+
+Error:
+
+initdb: error: file
+"C:/Program Files/PostgreSQL/18/share/postgres.bki"
+does not exist
+
+PostgreSQL cũ tại:
+
+C:\Program Files\PostgreSQL\18
+
+Thiếu các file:
+
+- share/postgres.bki
+- share/postgresql.conf.sample
+- share/pg_hba.conf.sample
+- share/pg_ident.conf.sample
+
+Nguyên nhân đã xác định là PostgreSQL không tìm thấy
+các file hệ thống cần thiết để khởi tạo database.
+
+Đây chưa phải lỗi SQL Migration hoặc Business Logic.
+
+21 migration chưa được thực thi trong lần chạy đó.
+
+### 8.2. Resolution Applied
+
+Đã tải PostgreSQL Binaries ZIP đầy đủ
+từ EnterpriseDB.
+
+Version:
+
+PostgreSQL 18.7-2 Windows x64.
+
+Download:
+
+D:\tools\postgresql18\postgresql18.zip
+
+Downloaded size:
+
+371.47 MiB.
+
+Download Status:
+
+PASS.
+
+Không cần tải lại file ZIP.
+
+### 8.3. Current Execution State
+
+Tại checkpoint ngày 06/12/2026:
+
+- ZIP_FOUND=PASS.
+- ZIP_SIZE_MB=371.47.
+- Expand-Archive đang thực hiện.
+- Chưa có thông báo EXTRACT=PASS.
+- Chưa có POSTGRES_LAYOUT=PASS.
+- Chưa chạy lại Migration QA.
+- Chưa chạy lại API Integration QA.
+
+Đây là vị trí phát triển hiện tại.
+
+Không bắt đầu một tiến trình giải nén thứ hai
+nếu tiến trình hiện tại vẫn đang hoạt động.
+
+Không chạy Migration QA khi chưa xác minh
+cấu trúc PostgreSQL sau giải nén.
+
+---
+
+## 9. IMMEDIATE NEXT ACTION
+
+### 9.1. Verify PostgreSQL Extraction
+
+Expected directory:
+
+D:\tools\postgresql18\pgsql
+
+Expected PostgreSQL binaries:
+
+D:\tools\postgresql18\pgsql\bin
+
+Sau khi quá trình giải nén kết thúc,
+chạy PowerShell:
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+
+    $pg = "D:\tools\postgresql18\pgsql"
+
+    $required = @(
+        "bin\postgres.exe",
+        "bin\initdb.exe",
+        "bin\pg_ctl.exe",
+        "bin\psql.exe",
+        "share\postgres.bki",
+        "share\postgresql.conf.sample",
+        "share\pg_hba.conf.sample",
+        "share\pg_ident.conf.sample",
+        "lib"
+    )
+
+    foreach ($file in $required) {
+        $path = Join-Path $pg $file
+
+        if (!(Test-Path -LiteralPath $path)) {
+            throw "STOP: POSTGRESQL_FILE_MISSING $path"
+        }
+
+        Write-Host "FOUND: $file" -ForegroundColor Green
+    }
+
+    & "$pg\bin\postgres.exe" --version
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "STOP: POSTGRES_VERSION_CHECK_FAILED"
+    }
+
+    & "$pg\bin\initdb.exe" --version
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "STOP: INITDB_VERSION_CHECK_FAILED"
+    }
+
+    Write-Host "POSTGRES_LAYOUT=PASS" -ForegroundColor Green
+}
+```
+
+Expected:
+
+POSTGRES_LAYOUT=PASS
+
+Nếu đường dẫn pgsql không đúng, kiểm tra
+cấu trúc thư mục được giải nén thực tế.
+
+Không tải lại ZIP trước khi xác định nguyên nhân.
+
+### 9.2. Resume Part 5B.1 and Part 5B.2
+
+Required packages in Downloads:
+
+1. WaveHouse-V2-QA-Resume-Part5B1-Part5B2.zip
+
+2. WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip
+
+QA Resume được thiết kế để tiếp tục từ
+báo cáo Full QA đã đạt.
+
+Không cần chạy lại Full QA nếu mã nguồn
+ứng dụng không thay đổi kể từ báo cáo đó.
+
+Công cụ kiểm tra HEAD, 110 file baseline
+và 21 migration, nhưng không phải fingerprint
+đầy đủ của toàn bộ working tree.
+
+Nếu có thay đổi mã nguồn nghiệp vụ hoặc test,
+phải đánh giá lại phạm vi QA và chạy lại
+các bước cần thiết trước khi công nhận PASS.
+
+Execution command:
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+
+    $repo = "D:\code\DoAn\WaveHouseManagement"
+    $downloads = Join-Path $env:USERPROFILE "Downloads"
+    $pgBin = "D:\tools\postgresql18\pgsql\bin"
+
+    Set-Location $repo
+
+    if ((git branch --show-current) -ne "test") {
+        throw "STOP: EXPECTED_TEST_BRANCH"
+    }
+
+    $zip = Join-Path $downloads `
+        "WaveHouse-V2-QA-Resume-Part5B1-Part5B2.zip"
+
+    $previous = Join-Path $downloads `
+        "WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip"
+
+    foreach ($file in @($zip, $previous)) {
+        if (!(Test-Path -LiteralPath $file)) {
+            throw "STOP: FILE_NOT_FOUND $file"
+        }
+    }
+
+    if (!(Test-Path "$pgBin\initdb.exe")) {
+        throw "STOP: POSTGRESQL_NOT_READY"
+    }
+
+    $destination = Join-Path $env:TEMP (
+        "WaveHouse-QA-Resume-" +
+        [guid]::NewGuid().ToString("N")
+    )
+
+    Expand-Archive `
+        -LiteralPath $zip `
+        -DestinationPath $destination
+
+    $runner = Join-Path $destination `
+        "Run-QA-Resume.ps1"
+
+    if (!(Test-Path -LiteralPath $runner)) {
+        throw "STOP: RUNNER_NOT_FOUND"
+    }
+
+    powershell.exe -NoProfile `
+        -ExecutionPolicy RemoteSigned `
+        -File $runner `
+        -Repository $repo `
+        -PostgresBin $pgBin `
+        -PreviousReport $previous
+
+    $qaExit = $LASTEXITCODE
+
+    Write-Host "`nQA_EXIT=$qaExit"
+
+    $report = Get-ChildItem $downloads `
+        -Filter "WaveHouse-V2-QA-Resume-Report-*.zip" |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+
+    if ($report) {
+        Write-Host "REPORT=$($report.FullName)"
+
+        explorer.exe "/select,`"$($report.FullName)`""
+    }
+}
+```
+
+### 9.3. Expected QA Gates
+
+Part 5A:
+
+OFFLINE_GATE_PASS
+
+Part 5B.1:
+
+SQL_MIGRATION_SMOKE_PASS
+
+Part 5B.2:
+
+HTTP_INTEGRATION_SMOKE_PASS
+
+QA Resume tổng thể:
+
+QA_RECOVERY=PASS
+
+Process:
+
+QA_EXIT=0
+
+Đây là kết quả mong đợi, chưa phải kết quả thực tế
+tại checkpoint ngày 06/12/2026.
+
+### 9.4. Report Output
+
+Expected ZIP:
+
+WaveHouse-V2-QA-Resume-Report-*.zip
+
+Expected Raw Report Directory:
+
+Downloads/WaveHouse-V2-QA-Resume-*
+
+Important report files:
+
+- recovery.json
+- full-report/summary.json
+- native-report/summary.json
+- api-report/summary.json
+- PART5B1.console.log
+- PART5B2.console.log
+
+Chỉ gửi báo cáo sau khi kiểm tra
+không chứa credentials hoặc dữ liệu nhạy cảm.
+
+Nếu Part 5B.1 FAIL, không chạy Part 5B.2.
+
+Nếu Part 5B.2 FAIL, không chuyển sang nghiệm thu V2.
+
+Không sửa summary.json để biến FAIL thành PASS.
+
+---
+
+## 10. MOBILE DEVELOPMENT CHECKPOINT
+
+### 10.1. Current Environment
+
+| Component | Status |
+|---|---|
+| Git Branch | test |
+| Node.js | v24.12.0 |
+| Expo package | FOUND |
+| Expo CLI | FOUND |
+| Mobile node_modules | PRESENT |
+| Android ADB | AVAILABLE |
+| Android Device | NOT CONNECTED |
+| Metro Server | NOT RUNNING tại lần kiểm tra |
+| Android APK | NOT BUILT |
+| Mobile UI/UX Review | PENDING |
+
+### 10.2. Current Mobile Issues
+
+Issue 1:
+
+CommandError: Specify at most one of:
+--offline, --host, --tunnel, --lan, --localhost
+
+Cause:
+
+Câu lệnh trước đó sử dụng đồng thời
+--offline và --localhost.
+
+Issue 2:
+
+adb.exe: no devices/emulators found
+
+Cause:
+
+ADB chưa phát hiện thiết bị hoặc Android Emulator
+đang hoạt động.
+
+Issue 3:
+
+ERR_CONNECTION_REFUSED (-102)
+
+URL:
+
+http://localhost:8081/
+
+Cause:
+
+Tại thời điểm kiểm tra, Metro Server
+chưa phục vụ request tại địa chỉ này.
+
+Lỗi localhost:8081 trong VS Code không phải
+lỗi PostgreSQL hoặc Migration.
+
+Metro hoạt động cũng không đồng nghĩa
+toàn bộ ứng dụng Web hoặc Mobile đã PASS.
+
+### 10.3. Start Android Emulator
+
+Kiểm tra AVD hiện có:
+
+```powershell
+emulator -list-avds
+```
+
+Tên AVD đã sử dụng trước đây:
+
+WaveHouse_Pixel4a_API36
+
+Nếu AVD này còn tồn tại:
+
+```powershell
+emulator -avd WaveHouse_Pixel4a_API36
+```
+
+Sử dụng đúng tên AVD thực tế
+nếu danh sách đã thay đổi.
+
+Kiểm tra thiết bị:
+
+```powershell
+adb devices
+```
+
+Expected:
+
+emulator-5554    device
+
+Device ID có thể khác.
+
+### 10.4. Start Expo Development Server
+
+```powershell
+Set-Location "D:\code\DoAn\WaveHouseManagement\mobile-app"
+
+$env:EXPO_OFFLINE = "1"
+$env:EXPO_NO_TELEMETRY = "1"
+
+& ".\node_modules\.bin\expo.cmd" start --localhost --port 8081
+```
+
+Không sử dụng đồng thời nhiều host-mode flags.
+
+Nếu CLI hiện tại vẫn báo xung đột,
+kiểm tra expo start --help và chỉ chọn
+một chế độ phù hợp.
+
+Không sử dụng Expo Tunnel khi muốn phát triển
+offline hoặc tiết kiệm dữ liệu mạng.
+
+### 10.5. Open Mobile UI Preview
+
+Sau khi Metro và Emulator hoạt động:
+
+```powershell
+adb reverse tcp:8081 tcp:8081
+
+adb shell am start -a android.intent.action.VIEW -d "exp://127.0.0.1:8081/--/doclap-preview"
+```
+
+Preview route:
+
+/doclap-preview
+
+Source location tại source snapshot:
+
+mobile-app/src/app/doclap-preview.tsx
+
+Preview phục vụ phát triển giao diện.
+Không sử dụng preview làm bằng chứng
+nghiệm thu nghiệp vụ Production.
+
+Cần kiểm tra và bảo vệ hoặc loại trừ
+các development-only route trước khi build Release.
+
+### 10.6. Resource Management
+
+- Không cần mở Emulator khi đang chạy Database QA.
+- Ưu tiên chạy tuần tự để tiết kiệm RAM.
+- Không cài lại dependencies nếu chưa cần thiết.
+- Tận dụng npm cache hiện có.
+- Tránh tải thư viện khi sử dụng mạng di động.
+- Không tự ý tắt toàn bộ tiến trình node.exe
+  hoặc postgres.exe trên Windows.
+
+---
+
+## 11. MASTER DEVELOPMENT ROADMAP
+
+Status definitions:
+
+- IMPLEMENTED: Mã nguồn đã được triển khai.
+- PASS: Có báo cáo hoặc bằng chứng kiểm thử đạt.
+- IN PROGRESS: Đang thực hiện.
+- BLOCKED: Chưa đủ điều kiện thực hiện.
+- PENDING: Chưa thực hiện.
+- NOT VERIFIED: Chưa có đủ bằng chứng xác nhận.
+
+| Phase | Work Item | Status |
+|---|---|---|
+| Part 1 | Branding & UI Foundation | IMPLEMENTED |
+| Part 2 | Workforce & RBAC | IMPLEMENTED |
+| Part 3 | Scheduling & Publication | IMPLEMENTED |
+| Part 4 | Business Enhancement & Audit | IMPLEMENTED |
+| Repair R1-R3 | Source and Test Repair | PASS |
+| Repair R4 | QA Runner Recovery | PASS |
+| Part 5A | Full Automated QA | PASS |
+| Part 5B.1 | Native PostgreSQL Migration QA | IN PROGRESS |
+| Part 5B.2 | API Integration & RBAC QA | BLOCKED |
+| Part 5B.3 | Business Workflow QA | PENDING |
+| Part 5C | V2 Acceptance | PENDING |
+| Part 6 | Mobile UI/UX Development | PENDING / Preliminary Review |
+| Part 7 | Android Device QA | PENDING |
+| Part 8 | Production Deployment | PENDING |
+| Part 9 | Android APK Release | PENDING |
+
+### Development Flow
+
+```mermaid
+flowchart TD
+    A[Parts 1-4: V2 Development]
+    B[Repair R1-R4]
+    C[Part 5A: Full QA PASS]
+    D[PostgreSQL Extraction and Preflight]
+    E[Part 5B.1: Migration QA]
+    F[Part 5B.2: API and RBAC QA]
+    G[Part 5B.3: Business Workflow QA]
+    H[Part 5C: V2 Acceptance]
+    I[Part 6: Mobile UI UX]
+    J[Part 7: Android Device QA]
+    K[Part 8: Production Deployment]
+    L[Part 9: APK Release]
+
+    A --> B --> C --> D --> E --> F --> G --> H
+    H --> I --> J --> K --> L
+
+    classDef done fill:#dcfce7,color:#14532d
+    classDef current fill:#fef3c7,color:#92400e
+    classDef pending fill:#f3f4f6,color:#374151
+
+    class A,B,C done
+    class D,E current
+    class F,G,H,I,J,K,L pending
+```
+
+Mobile UI/UX có thể được chuẩn bị song song
+nếu không ảnh hưởng đến QA đang thực hiện.
+
+Khi thay đổi mã nguồn sau checkpoint QA,
+phải chạy lại các bài test bị ảnh hưởng.
+
+---
+
+## 12. PART 5B.1 — MIGRATION QA
+
+### Objective
+
+Xác minh migration V2 trên PostgreSQL Native
+trước khi áp dụng lên Production.
+
+### Scope
+
+- Khởi tạo PostgreSQL cluster thử nghiệm.
+- Kiểm tra database identity.
+- Áp dụng 21 SQL migrations.
+- Bảo toàn dữ liệu mẫu legacy.
+- Kiểm tra workforce profiles.
+- Kiểm tra scheduling tables.
+- Kiểm tra schedule publication.
+- Kiểm tra amendment audit.
+- Kiểm tra database constraints.
+- Kiểm tra database grants trong phạm vi QA.
+- Dọn dẹp cluster thử nghiệm.
+
+### Acceptance Criteria
+
+- Không có migration SQL thất bại.
+- Dữ liệu mẫu được bảo toàn.
+- Các ràng buộc bắt buộc hoạt động.
+- Không kết nối Aiven Production.
+- Cleanup thành công.
+- Report overall = SQL_MIGRATION_SMOKE_PASS.
+
+Lưu ý:
+
+SQL Migration Smoke PASS không thay thế việc
+xác minh Prisma migration history, migration status,
+schema drift và quyền database Production.
+
+---
+
+## 13. PART 5B.2 — API INTEGRATION & RBAC QA
+
+### Objective
+
+Kiểm thử Backend qua HTTP thật,
+kết hợp Express, Prisma và PostgreSQL.
+
+### Planned Verification
+
+Authentication:
+
+- Đăng nhập đủ sáu vai trò.
+- Từ chối thông tin đăng nhập không hợp lệ.
+- Kiểm tra token và phiên xác thực.
+- Kiểm tra đổi mật khẩu.
+- Kiểm tra thu hồi phiên trong phạm vi hỗ trợ.
+
+Authorization:
+
+- Chặn truy cập ngoài khu vực.
+- Chặn truy cập ngoài cửa hàng.
+- Chặn truy cập trái phép bằng ID trực tiếp.
+- Kiểm tra quyền Quản lý tổng.
+- Kiểm tra ranh giới quyền Admin.
+- Kiểm tra phạm vi báo cáo và kiểm kê.
+
+Scheduling:
+
+- Kiểm tra đăng ký lịch rảnh.
+- Kiểm tra thời hạn đăng ký.
+- Kiểm tra giới hạn 1-3 nhân viên tại quầy.
+- Kiểm tra phân công đồng thời.
+- Kiểm tra trùng ca.
+- Kiểm tra lưu lịch nháp.
+- Kiểm tra công bố lịch.
+- Kiểm tra điều chỉnh lịch.
+- Kiểm tra audit history.
+- Kiểm tra lịch vận hành riêng.
+
+### Acceptance Criteria
+
+Report overall:
+
+HTTP_INTEGRATION_SMOKE_PASS
+
+Concurrency QA:
+
+PASS
+
+Cleanup:
+
+PASS
+
+Lưu ý:
+
+Bộ API Smoke hiện tại không thay thế
+toàn bộ Business Workflow QA hoặc việc xác minh
+luồng khởi động Backend Production.
+
+Một số quyền thử nghiệm có thể khác quyền
+của database role trên Aiven.
+
+---
+
+## 14. PART 5B.3 — BUSINESS WORKFLOW QA
+
+Thực hiện sau khi Part 5B.1 và Part 5B.2 PASS.
+
+### Test Scenarios
+
+| ID | Workflow |
+|---|---|
+| WF-01 | Tạo và phân quyền tài khoản |
+| WF-02 | Quản lý khu vực, quầy và cửa hàng |
+| WF-03 | Đăng ký lịch rảnh |
+| WF-04 | Quản lý phân công nhân sự |
+| WF-05 | Công bố lịch và nhân viên xem lịch |
+| WF-06 | Điều chỉnh lịch đã công bố |
+| WF-07 | Quản lý nguyên vật liệu |
+| WF-08 | Quản lý sản phẩm và công thức |
+| WF-09 | Nhập kho và xuất kho |
+| WF-10 | Kiểm kê và đối chiếu tồn kho |
+| WF-11 | Quản lý bán hàng theo ca |
+| WF-12 | Kho bếp và giao nhận |
+| WF-13 | Camera và Evidence |
+| WF-14 | Báo cáo và phạm vi dữ liệu |
+| WF-15 | AI Forecasting và fallback |
+| WF-16 | Đồng bộ dữ liệu Web và Mobile |
+| WF-17 | Loading, Empty, Error và Retry |
+| WF-18 | Bảo mật tài khoản và dữ liệu |
+
+Đây là phạm vi kiểm thử dự kiến.
+
+Cần đối chiếu các chức năng đã triển khai,
+API contract và quy trình nghiệp vụ thực tế
+để xây dựng test case đầy đủ.
+
+Không tạo chức năng mới ngoài yêu cầu
+chỉ để phù hợp với test plan.
+
+---
+
+## 15. PART 5C — V2 ACCEPTANCE
+
+Điều kiện nghiệm thu:
+
+- Part 5A PASS hoặc có báo cáo cập nhật tương đương.
+- Part 5B.1 PASS.
+- Part 5B.2 PASS.
+- Part 5B.3 đạt tiêu chí nghiệp vụ.
+- Không còn lỗi P0 hoặc P1 chặn phát hành.
+- Kiểm tra đủ sáu vai trò.
+- Kiểm tra phạm vi dữ liệu tại Backend.
+- Kiểm tra dữ liệu Web và Mobile nhất quán.
+- Có danh sách known issues và deferred work.
+- Có báo cáo QA và bằng chứng tương ứng.
+
+Không công nhận hệ thống đã hoàn thiện
+chỉ dựa trên tỷ lệ Unit Test PASS.
+
+---
+
+## 16. PART 6 — MOBILE UI/UX DEVELOPMENT
+
+### Objective
+
+Hoàn thiện ứng dụng Android dành cho nhân viên,
+tận dụng React Native + Expo hiện có.
+
+### Roadmap
+
+| ID | Task | Status |
+|---|---|---|
+| 6.1 | Audit giao diện hiện tại | PRELIMINARY |
+| 6.2 | Chuẩn hóa Design System | PENDING |
+| 6.3 | Hoàn thiện Login Screen | PENDING |
+| 6.4 | Dashboard theo sáu vai trò | PENDING |
+| 6.5 | Bottom Navigation | PENDING |
+| 6.6 | Scheduling và Work Screens | PENDING |
+| 6.7 | Inventory và Sales Screens | PENDING |
+| 6.8 | Camera và Evidence | PENDING |
+| 6.9 | History và Account | PENDING |
+| 6.10 | Loading, Empty, Error States | PENDING |
+| 6.11 | Responsive và Accessibility | PENDING |
+| 6.12 | Mobile Regression Testing | PENDING |
+
+Trước khi thiết kế lại:
+
+- Đọc Mobile README và source code hiện tại.
+- Kiểm tra Design System hiện có.
+- Kiểm tra các reusable components.
+- Chụp giao diện thực tế trên Emulator.
+- Xác định vấn đề UI/UX cụ thể.
+- Không viết lại toàn bộ ứng dụng.
+
+---
+
+## 17. PART 7 — ANDROID DEVICE QA
+
+### Scope
+
+- Android Emulator.
+- Điện thoại Android thực tế.
+- Nhiều kích thước màn hình.
+- Navigation.
+- Authentication.
+- Camera permission.
+- Location permission nếu nghiệp vụ yêu cầu.
+- Evidence upload.
+- Network timeout.
+- Loading và retry.
+- Session expiration.
+- API error handling.
+- Background và foreground behavior.
+- Bộ nhớ và hiệu năng.
+- Giao diện tiếng Việt.
+- Accessibility và kích thước vùng chạm.
+
+Không coi Expo Go chạy thành công
+là bản Android Release đã được nghiệm thu.
+
+---
+
+## 18. PART 8 — PRODUCTION DEPLOYMENT
+
+Chỉ triển khai sau khi đạt các QA Gate bắt buộc.
+
+### Deployment Checklist
+
+- [ ] Xác minh working tree và Git diff.
+- [ ] Review toàn bộ thay đổi V2.
+- [ ] Hoàn thành QA Regression cuối cùng.
+- [ ] Xác minh commit Production hiện tại.
+- [ ] Backup database Aiven.
+- [ ] Xác minh khả năng restore.
+- [ ] Kiểm tra Prisma migration history.
+- [ ] Kiểm tra schema drift.
+- [ ] Kiểm tra database role và quyền migration.
+- [ ] Xác minh tương thích phiên bản PostgreSQL.
+- [ ] Chuẩn bị kế hoạch migration Production.
+- [ ] Chuẩn bị rollback plan.
+- [ ] Nhận phê duyệt trước khi thay đổi Production.
+- [ ] Commit và push branch test theo quy trình.
+- [ ] Merge test vào main khi được phê duyệt.
+- [ ] Triển khai migration theo thứ tự đã xác minh.
+- [ ] Xác minh Backend Render.
+- [ ] Xác minh Web Vercel.
+- [ ] Kiểm tra API HTTPS.
+- [ ] Kiểm tra CORS và Vercel Rewrite.
+- [ ] Kiểm tra phân quyền Production.
+- [ ] Thực hiện Post-deployment Smoke Test.
+
+Không sử dụng Prisma migrate reset hoặc db push
+để sửa Production một cách tùy tiện.
+
+Không thực hiện migration nếu chưa có backup,
+quyền thích hợp và kế hoạch khôi phục.
+
+---
+
+## 19. PART 9 — ANDROID APK RELEASE
+
+### Distribution Model
+
+Internal Android APK Distribution.
+
+### Roadmap
+
+| ID | Work Item | Status |
+|---|---|---|
+| 9.1 | Application Name | PENDING |
+| 9.2 | App Icon | PENDING |
+| 9.3 | Splash Screen | PENDING |
+| 9.4 | Android Package Name | PENDING |
+| 9.5 | Version Name and Version Code | PENDING |
+| 9.6 | Android Signing Configuration | PENDING |
+| 9.7 | Production API Configuration | PENDING |
+| 9.8 | Android Release Build | PENDING |
+| 9.9 | Signed APK Export | PENDING |
+| 9.10 | APK Installation Testing | PENDING |
+| 9.11 | Security and Permission Review | PENDING |
+| 9.12 | Internal Download Page | PENDING |
+| 9.13 | Download QR Code | PENDING |
+| 9.14 | Employee Distribution | PENDING |
+| 9.15 | Update and Version Management | PENDING |
+
+### Expected Artifact
+
+DocLapCoffee-v2.0.0.apk
+
+Tên và phiên bản trên là dự kiến,
+chưa phải artifact đã được build.
+
+### Release Requirements
+
+- APK có chữ ký hợp lệ.
+- Package name ổn định qua các phiên bản.
+- Version code tăng theo phiên bản.
+- Không sử dụng Debug Build để phát hành chính thức.
+- Không chứa credentials hoặc database connection URL.
+- Không phụ thuộc Metro.
+- Không yêu cầu Expo Go.
+- Kết nối Backend Production qua HTTPS.
+- Development-only routes được kiểm soát.
+- Có cơ chế cập nhật và quản lý phiên bản.
+- Signing key được lưu giữ an toàn.
+- Tuân thủ yêu cầu phân phối Android hiện hành.
+
+---
+
+## 20. SECURITY & DATA PROTECTION
+
+### Mandatory Rules
+
+- Không commit file .env.
+- Không commit mật khẩu database.
+- Không commit JWT Secret.
+- Không commit API token.
+- Không commit Android signing key.
+- Không commit dữ liệu nhân sự thực tế.
+- Không commit thông tin đăng nhập tài khoản.
+- Không hiển thị secret trong Terminal logs.
+- Không đưa secret vào README.
+- Không upload secret trong QA reports.
+- Không cấp quyền database vượt mức cần thiết.
+- Không bỏ qua xác minh TLS.
+- Không bỏ qua Backend authorization checks.
+- Không vô hiệu hóa test chỉ để đạt PASS.
+- Không sửa báo cáo kiểm thử để tạo kết quả giả.
+
+Biến EXPO_PUBLIC_* có thể xuất hiện trong
+bundle ứng dụng, vì vậy không được chứa bí mật.
+
+Chỉ sử dụng EXPO_PUBLIC_API_BASE_URL
+cho địa chỉ API được phép công khai.
+
+---
+
+## 21. KNOWN ISSUES & OPEN ITEMS
+
+| ID | Issue | Status |
+|---|---|---|
+| KI-01 | PostgreSQL cũ thiếu share files | IDENTIFIED |
+| KI-02 | PostgreSQL ZIP mới đang giải nén | IN PROGRESS |
+| KI-03 | Migration SQL chưa thực hiện thành công | BLOCKED |
+| KI-04 | API Integration chưa được nghiệm thu | BLOCKED |
+| KI-05 | Business Workflow QA chưa chạy | PENDING |
+| KI-06 | Metro localhost:8081 chưa hoạt động | OPEN |
+| KI-07 | ADB chưa có thiết bị | OPEN |
+| KI-08 | Mobile UI/UX chưa đánh giá trực quan đầy đủ | PENDING |
+| KI-09 | App Name, Icon, Splash cần hoàn thiện | PENDING |
+| KI-10 | Android APK chưa được build | PENDING |
+| KI-11 | Production V2 Migration chưa chạy | PENDING |
+| KI-12 | Web JS bundle lớn hơn 500 kB | NON-BLOCKING |
+| KI-13 | AI Production Integration chưa xác minh đầy đủ | NOT VERIFIED |
+| KI-14 | Camera và Evidence End-to-End QA | NOT VERIFIED |
+| KI-15 | Prisma Migration History và Production Drift | NOT VERIFIED |
+
+Các nội dung chưa hoàn thiện cần tiếp tục đối chiếu:
+
+- Mobile Change Password UI.
+- Phạm vi quyền của các API nghiệp vụ cũ.
+- Tính nhất quán của Việt hóa.
+- Lịch sử điều chỉnh ca và giao diện audit.
+- Giới hạn điều chỉnh lịch trong ngày.
+- Luồng khởi động Backend Production.
+- Quyền database runtime so với quyền QA.
+- AI Forecasting và fallback B7.
+- Camera và Evidence trên thiết bị thật.
+
+Không coi các nội dung trên là lỗi đã xác nhận
+nếu chưa có kết quả kiểm thử tương ứng.
+
+---
+
+## 22. HANDOVER INSTRUCTIONS FOR DEVELOPERS AND AI
+
+Khi tiếp nhận repository này:
+
+### Step 1 — Read Documentation
+
+Đọc theo thứ tự:
+
+1. Root README.md.
+2. Development Checkpoint mới nhất.
+3. backend/README.md.
+4. web/README.md.
+5. mobile-app/README.md.
+6. ai-service/README.md.
+7. Prisma Schema và Migration History.
+8. QA reports mới nhất.
+9. Các tài liệu nghiệp vụ liên quan.
+
+### Step 2 — Verify Current Environment
+
+```powershell
+Set-Location "D:\code\DoAn\WaveHouseManagement"
+
+git branch --show-current
+
+git rev-parse HEAD
+
+git status --short
+
+git diff --stat
+
+git diff --check
+
+node --version
+
+npm --version
+```
+
+Không in nội dung file môi trường hoặc secret.
+
+### Step 3 — Determine Current Phase
+
+Đọc checkpoint mới nhất và đối chiếu
+báo cáo QA thực tế.
+
+Không mặc định rằng mọi công việc ghi
+trong roadmap đã được thực hiện.
+
+Nếu checkpoint này chưa được cập nhật:
+
+CURRENT_PHASE = PART5B1
+
+CURRENT_TASK = POSTGRESQL_NATIVE_PREFLIGHT
+
+LAST_VERIFIED_GATE = OFFLINE_GATE_PASS
+
+NEXT_GATE = SQL_MIGRATION_SMOKE_PASS
+
+NEXT_AFTER_GATE = HTTP_INTEGRATION_SMOKE_PASS
+
+### Step 4 — Continue From Existing State
+
+- Không bắt đầu lại dự án từ đầu.
+- Không áp dụng lại Parts 1-4 nếu đã tồn tại.
+- Không áp dụng lại Repair R1-R3 một cách tùy tiện.
+- Không chạy lại Full QA nếu báo cáo còn phù hợp
+  và mã nguồn không thay đổi.
+- Không bỏ qua QA Gate bắt buộc.
+- Không tạo Migration mới nếu chưa có yêu cầu.
+- Không thay đổi kiến trúc APK sang PWA.
+- Không sử dụng Docker cho Native QA.
+- Không tự động triển khai Production.
+- Không giả định có quyền truy cập máy tính của người dùng.
+
+### Step 5 — Implementation Discipline
+
+Mỗi đợt triển khai cần thực hiện:
+
+1. Xác định mục tiêu.
+2. Kiểm tra mã nguồn và trạng thái hiện tại.
+3. Xác định file cần thay đổi.
+4. Xác định phạm vi ảnh hưởng.
+5. Thực hiện thay đổi có kiểm soát.
+6. Kiểm tra build và lint.
+7. Chạy test phù hợp.
+8. Xuất báo cáo thực tế.
+9. Cập nhật README checkpoint.
+10. Xác định bước tiếp theo.
+
+Nếu môi trường không hỗ trợ việc chạy test,
+phải ghi rõ NOT RUN hoặc NOT VERIFIED.
+
+Không tuyên bố đã sửa file, đã chạy build
+hoặc đã kiểm thử nếu thực tế chưa thực hiện.
+
+---
+
+## 23. CHECKPOINT UPDATE TEMPLATE
+
+Sử dụng mẫu sau để cập nhật README
+sau mỗi giai đoạn triển khai.
+
+### Development Checkpoint — YYYY-MM-DD
+
+**Current Phase:**
+
+**Current Task:**
+
+**Git Branch:**
+
+**Git HEAD:**
+
+**Working Tree State:**
+
+**Completed Work:**
+
+- 
+
+**Modified Files:**
+
+- 
+
+**Verified Test Results:**
+
+| Test | Result | Evidence |
+|---|---|---|
+| | | |
+
+**Remaining Issues:**
+
+- 
+
+**Blockers:**
+
+- 
+
+**Latest Report:**
+
+**Next Action:**
+
+**Next QA Gate:**
+
+**Production Impact:**
+
+**Decisions Requiring Approval:**
+
+---
+
+## 24. CURRENT RESUME CHECKLIST
+
+- [x] Implement Parts 1-4.
+- [x] Apply Repair R1.
+- [x] Apply Repair R2.
+- [x] Apply Repair R3.
+- [x] Complete QA Recovery.
+- [x] Part 5A — 23/23 PASS.
+- [x] Identify PostgreSQL missing share files.
+- [x] Download PostgreSQL 18.7 Binaries ZIP.
+- [ ] Complete PostgreSQL ZIP extraction.
+- [ ] Confirm POSTGRES_LAYOUT=PASS.
+- [ ] Execute QA Resume.
+- [ ] Part 5B.1 — SQL_MIGRATION_SMOKE_PASS.
+- [ ] Part 5B.2 — HTTP_INTEGRATION_SMOKE_PASS.
+- [ ] Part 5B.3 — Business Workflow QA.
+- [ ] Part 5C — V2 Acceptance.
+- [ ] Part 6 — Mobile UI/UX Development.
+- [ ] Part 7 — Android Device QA.
+- [ ] Part 8 — Production Deployment.
+- [ ] Part 9 — Signed APK Build.
+- [ ] Internal APK Distribution.
+
+---
+
+## 25. FINAL PROJECT STATUS
+
+Last Updated:
+
+06/12/2026
+
+Current Phase:
+
+PART 5B.1 — POSTGRESQL NATIVE MIGRATION QA
+
+Current Position:
+
+PostgreSQL 18.7 Binaries ZIP đã tải hoàn tất.
+Đang giải nén vào D:\tools\postgresql18.
+
+Next Action:
+
+Verify PostgreSQL layout.
+
+Next Execution:
+
+Run-QA-Resume.ps1.
+
+Last Verified QA:
+
+Part 5A — OFFLINE_GATE_PASS.
+
+Final Target:
+
+Production-ready WaveHouse V2,
+Web Administration và Android APK nội bộ
+dành cho nhân viên ĐỘC LẬP CÀ PHÊ.
+
+PROJECT STATUS: IN DEVELOPMENT / QA.
+
+PRODUCTION RELEASE V2: NOT APPROVED.
+
+---
+
+## Development Checkpoint — 06/12/2026, 15:11 ICT
+
+### Completed
+
+- PostgreSQL 18.7 ZIP extraction: PASS.
+- PostgreSQL layout verification: PASS.
+- PostgreSQL INITDB: PASS.
+- Temporary QA cluster cleanup: PASS.
+- Part 5A: OFFLINE_GATE_PASS (reused).
+- Expo Metro Server: RUNNING.
+- Mobile Login UI via Expo Web: rendered.
+
+### Current Blockers
+
+- Native PostgreSQL startup: ETIMEDOUT.
+- Part 5B.1: FAIL before SQL migration.
+- Part 5B.2: BLOCKED.
+- Mobile backend connection: NOT VERIFIED.
+- Android emulator executable: not found in PATH.
+
+### Current PostgreSQL Binary Directory
+
+D:\tools\postgresql18\pgsql\bin
+
+### Latest QA Report
+
+WaveHouse-V2-QA-Resume-Report-20261206_150605-57a8ffc3.zip
+
+### Next Action
+
+1. Inspect postgres-native.log.
+2. Apply QA tooling workaround:
+   WaveHouse-V2-QA-Resume-PGCTL-Fix.zip.
+3. Resume Part 5B.1 and Part 5B.2.
+4. Locate Android Emulator executable.
+5. Review /doclap-preview.
+6. Continue Mobile UI/UX development.
+
+### Constraints
+
+- No application source changes in PGCTL Fix.
+- Windows runtime verification still pending.
+- No Docker.
+- No PWA.
+- Android APK internal distribution.
+- Continue on branch test.
+- Do not access Aiven Production.
+
+
+## Development Checkpoint — 06/12/2026, 16:54 ICT
+
+### Completed
+
+- Part 5A: OFFLINE_GATE_PASS (23/23, reused).
+- PostgreSQL Native 18.7 setup: PASS.
+- PGCTL startup fix: PASS.
+- Part 5B.1: SQL_MIGRATION_SMOKE_PASS.
+- All 21 SQL migrations: PASS.
+- Legacy fixture preservation: PASS.
+- Database constraints and migration grants: PASS.
+- Backend build: PASS.
+- Temporary database and snapshot cleanup: PASS.
+- Mobile Expo Web preview: rendered.
+
+### Current Phase
+
+PART 5B.2 — API Integration & RBAC QA.
+
+### Current Blocker
+
+STOP: HTTP_QA_FAILED
+
+Detailed failure requires inspection of:
+
+- api-report/HTTP_QA.log
+- api-report/http-results.json
+- api-report/summary.json
+
+### Latest QA Report
+
+WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip
+
+### Android Environment
+
+SDK:
+C:\Users\ADMIN\AppData\Local\Android\Sdk
+
+AVD storage:
+D:\Android\avd
+
+Existing system images:
+
+- API 35 Google Play Store x86_64.
+- API 36 Google APIs PS16K x86_64.
+
+Existing WaveHouse_API36 AVD references
+a missing Google Play Store API 36 image.
+
+Next action:
+Create WaveHouse_QA_API35 using the installed image.
+
+### Next Development Actions
+
+1. Diagnose and repair Part 5B.2 HTTP QA.
+2. Re-run affected tests.
+3. Complete Part 5B.3 Business Workflow QA.
+4. Complete Part 5C V2 Acceptance.
+5. Restore Android Emulator environment.
+6. Continue Mobile UI/UX.
+7. Complete Android Device QA.
+8. Deploy Production after approval.
+9. Build and distribute signed Android APK.
+
+### Constraints
+
+- Continue on branch test.
+- No Docker.
+- No PWA.
+- No Codex.
+- No Production database changes during QA.
+- Preserve verified QA evidence.
+- Revalidate affected tests after source changes.
+- Do not fabricate PASS results.
+
+PRODUCTION RELEASE V2: NOT APPROVED.
+
+---
+
+<!-- WAVEHOUSE-CHECKPOINT-20261206-COMPLETION-B -->
+
+## Development Checkpoint — 06/12/2026, 18:52 ICT — Completion B
+
+> **Workflow:** CODE FIRST — CONSOLIDATED QA AFTER FEATURE FREEZE.  
+> **Branch:** `test` (không tự tạo branch, commit, push hoặc merge).  
+> **Next phase after Batch B:** Completion C — rà soát và hoàn thiện tích hợp còn thiếu, sau đó Feature Freeze.  
+> **Release target:** Android APK ký hợp lệ, phân phối nội bộ; không PWA, không Docker, không Codex.  
+> **Production V2:** NOT APPROVED / NOT DEPLOYED.
+
+Checkpoint này cập nhật trạng thái mới hơn so với các mục trước. Phân biệt mã đã viết, mã đã áp dụng và kết quả kiểm thử thực tế. Chỉ coi Batch B đã áp dụng khi installer trả `COMPLETION_B_APPLY=PASS` hoặc `ALREADY_APPLIED`; nội dung tài liệu không tự chứng minh kết quả QA.
+
+### 1. Mốc đã xác nhận trước các đợt Completion
+
+| Hạng mục | Kết quả lịch sử |
+|---|---|
+| Part 1–4 và R1–R3 | Đã triển khai |
+| Full QA 05/12/2026 | `OFFLINE_GATE_PASS`, 23/23; Backend 105/105; V2 policy/RBAC 64/64; Web 436/436; Mobile 454/454 (1.059 lượt test) |
+| PostgreSQL Native 18.7 | Đã giải nén, xác minh, khởi động thành công tại `D:\tools\postgresql18\pgsql\bin` |
+| Part 5B.1 06/12/2026 | `SQL_MIGRATION_SMOKE_PASS`, 21/21 migrations; legacy fixture, constraints, grants và cleanup PASS |
+| Part 5B.2 06/12/2026 | 17 nhóm HTTP PASS; `SALES_READ_SCOPE_AND_DIRECT_ID` FAIL `P2003`; nhóm đổi mật khẩu chưa chạy tới |
+| Đăng ký lịch hợp lệ thứ Năm | Chưa chạy case positive vì ngày kiểm thử không phải thứ Năm |
+| Production startup, ACL thực tế, Prisma migration history, browser/device QA | NOT VERIFIED |
+
+Bằng chứng: `WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip` (full-report, native-report, api-report). Báo cáo Full QA gốc: `WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip`. HEAD trong báo cáo lịch sử: `031ca322a364f158e4835221eb56d7913a7d982a`. HEAD không bao gồm working-tree changes. Không tái sử dụng báo cáo lịch sử để chứng nhận bản Completion.
+
+### 2. Completion A — người dùng báo đã áp dụng
+
+- Dashboard Mobile gọn hơn, giữ năm tab và Camera; Preview mở rộng từ ba lên sáu vai trò.
+- Thêm đổi mật khẩu Mobile qua API hiện hữu, lập/điều chỉnh lịch vận hành và thay người ca bán hàng; thêm test chưa chạy.
+- Sửa fixture QA báo cáo bán hàng: tạo report và revision trong một transaction; không nới lỏng constraint. Chưa xác nhận HTTP QA lại.
+- Dự thảo app name, icon, `vn.doclapcoffee.wavehouse`, version 2.0.0, EAS internal APK; chưa tạo signing key, chưa build APK.
+- Package: `WaveHouse-V2-Completion-Batch-A.zip`. Người dùng báo hoàn tất áp dụng; cần đối chiếu hash khi tiếp nhận source. Build/lint/tests của A chưa chạy.
+
+### 3. Completion B — kho bếp Mobile và tổng quan quản lý
+
+Package: `WaveHouse-V2-Completion-Batch-B.zip`.
+
+- Thêm `/field/kitchen`: danh sách kho hoạt động được máy chủ cấp quyền, tồn kho, biến động, phiếu nhập và mẻ pha chế.
+- Tạo phiếu nhập nháp với nguyên liệu, số lượng, đơn giá, nhà cung cấp; tạo mẻ pha chế nháp với đầu vào/đầu ra. Dùng API `/api/kitchen/...` hiện có, không thêm endpoint hoặc migration.
+- Ghi sổ có bước xác nhận riêng; không tự động retry thao tác ghi. Nếu lỗi, khóa thao tác trong màn hình và yêu cầu đối chiếu dữ liệu trước khi mở khóa. Backend vẫn xác minh quyền, trạng thái, số lượng và transaction.
+- Kiểm tra số lượng dương, giới hạn chữ số thập phân, đơn giá không âm, nguyên liệu tính theo cái, trùng SKU và đầu vào/đầu ra. Không chuyển số tiền thành số float để gửi API.
+- Link Kho bếp xuất hiện trong Trang chủ/Công việc/Lịch sử cho nhân viên vận hành, Quản lý tổng hợp lệ và Admin; không cấp quyền kho qua UI cho vai trò bán hàng hoặc quản lý khu vực. Quyền kho cụ thể do Backend xác nhận.
+- Dashboard quản lý đọc tổng hợp ngày từ API `kitchen-planning/operations`: điểm bán, điểm chờ nhận, sai lệch, báo cáo bán và kiểm kê. Không tự điền số 0 khi chưa tải thành công.
+- Thêm 3 test model kho bếp, cập nhật test navigation; chưa chạy.
+- Không sửa Backend, Web, AI, SQL migration hoặc dependency versions trong B. Không tự động tải thư viện, chạy QA hay deploy.
+
+File thay đổi: `mobile-app/src/field/{KitchenScreen.tsx,kitchen-model.ts,field.api.ts,field.status.ts,FieldHome.tsx,ManagerScreen.tsx,home-model.ts}`, `mobile-app/src/app/{_layout.tsx,field/kitchen.tsx}`, `mobile-app/src/navigation/work-items.ts`, `mobile-app/__tests__/{kitchen-model.test.ts,brand-work-navigation.test.ts,doclap-live-home.test.ts}`.
+
+**Trạng thái B:** CODE PREPARED; installer có hash guard/backup, chỉ ghi khi file khớp preimage hoặc bản đã áp dụng. `README.md` được nối checkpoint này khi áp dụng, không thay thế lịch sử. Build, typecheck, lint, unit, HTTP và Android QA đều NOT RUN. Không khẳng định chức năng đã vận hành thành công.
+
+### 4. Lộ trình tăng tốc — phần phát triển tiếp theo
+
+| Giai đoạn | Trạng thái / điều kiện |
+|---|---|
+| Completion A | USER-REPORTED APPLIED; chưa QA |
+| Completion B | CODE PREPARED; áp dụng và xác minh hash |
+| Completion C | Rà soát Web/Mobile/Backend/AI theo đặc tả, hoàn thiện các khoảng trống thực tế: giao nhận, sai lệch và đối soát, duyệt hủy hàng, ảnh minh chứng, báo cáo, giao diện và bảo mật release. Giữ các module B7/AI2 hiện có, không tự đổi nghiệp vụ. |
+| Feature Freeze | Review source thực tế, khóa scope, xác minh các màn hình/endpoint; cập nhật baseline QA cho source cuối |
+| Consolidated QA | Full regression → Migration Native → HTTP/RBAC → Business Workflow → Android real device → nghiệm thu V2 |
+| Production | Sao lưu/restore plan, kiểm tra version/ACL/Prisma history và migration; phê duyệt trước khi merge/deploy |
+| APK Release | Chốt icon/splash/package/signing, xác minh HTTPS API, build APK ký, kiểm tra cài đặt/cập nhật, trang tải + QR và chính sách phân phối Android hiện hành |
+
+Không bỏ qua lỗi QA lịch sử; sửa fixture Sales vẫn cần kiểm tra lại. Không phát hành khi còn lỗi chặn, thiếu bảo mật hoặc chưa nghiệm thu. Không coi một smoke test là nghiệm thu toàn bộ nghiệp vụ. Các test, build và lỗi tích hợp được gom vào đợt QA sau khi code hoàn tất, theo quyết định chủ dự án. Kiểm tra tính toàn vẹn bộ cài không phải QA ứng dụng.
+
+### 5. Hạ tầng phát triển hiện tại
+
+- Repo: `D:\code\DoAn\WaveHouseManagement`; nhánh `test`.
+- Node v24.12.0; Expo SDK 58 theo package.json trong snapshot; kiểm tra lại local trước build. `mobile-app/node_modules` đã có tại lần kiểm tra trước.
+- PostgreSQL Native: `D:\tools\postgresql18\pgsql\bin` (18.7). Không kết nối Aiven khi QA; không chạy migration Production.
+- Metro: đã chạy tại `http://localhost:8081`; Chrome `/doclap-preview` đã render ba nhóm demo trước A. Chưa xem trực quan sáu nhóm mới.
+- Android SDK: `C:\Users\ADMIN\AppData\Local\Android\Sdk`; AVD ở `D:\Android\avd`. `WaveHouse_API36` tham chiếu system image API36 Play Store không tồn tại; máy có API35 Play Store và API36 PS16K. Tạo `WaveHouse_QA_API35` thất bại do `AVDMANAGER_NOT_FOUND`; ADB chưa có thiết bị. Tạm dừng Emulator đến Android QA, không tải lại system image khi chưa cần. Có thể dùng Device Manager với image đã cài hoặc thiết bị Android phù hợp.
+- API Production lịch sử: `https://wavehousemanagement.onrender.com/api`; Web: `https://wavehouse-web-iota.vercel.app`. Kiểm tra lại trạng thái trước khi release. Mobile chỉ kết nối HTTPS API, không kết nối PostgreSQL trực tiếp. Không đưa secret vào EXPO_PUBLIC_* hay README.
+
+### 6. Hướng dẫn người tiếp nhận / AI
+
+1. Đọc checkpoint này và tài liệu nghiệp vụ trước đó. Kiểm tra `git branch --show-current`, `git rev-parse HEAD`, `git status --short`, `git diff --stat`; không reset hoặc ghi đè thay đổi người dùng.
+2. Xác minh Batch A và B bằng manifest/hashes. Nếu installer báo xung đột, đọc source thật, merge có kiểm soát; không bỏ guard. Không khôi phục snapshot cũ vào repo.
+3. Tiếp tục Completion C: ưu tiên rà soát source thực tế và các tính năng còn thiếu, chỉ triển khai theo đặc tả. Không tạo thêm vòng QA toàn bộ giữa các batch trừ khi chủ dự án đổi yêu cầu.
+4. Khi Feature Freeze, dùng bộ `qa/Run-QA-Recovery.ps1` trong package cuối có baseline đúng với source cuối; không chạy bộ baseline A/B cũ sau khi đã sửa C. Runner hiện chỉ thực hiện Full QA, SQL smoke và HTTP smoke. Cần bổ sung Business/Android/Production startup/Prisma history QA riêng.
+5. Báo cáo rõ các file thay đổi, trạng thái NOT RUN/FAIL/PASS, lỗi và bước tiếp theo. Không đánh dấu PASS nếu chưa có bằng chứng. Không in hoặc gửi thông tin xác thực.
+
+**NEXT ACTION:** sau khi áp dụng Batch B, tiếp tục Completion C.  
+**NEXT QA GATE:** Feature Freeze → Full Regression.  
+**PRODUCTION RELEASE V2:** NOT APPROVED.
+
+<!-- END WAVEHOUSE-CHECKPOINT-20261206-COMPLETION-B -->

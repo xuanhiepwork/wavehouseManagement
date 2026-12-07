@@ -20,7 +20,7 @@ export function liveHomeFor(user: MobileUser): LiveHomeModel {
     heroDescription: manager
       ? 'Theo dõi tình hình các quầy và xử lý công việc được phân quyền.'
       : delivery
-        ? 'Kiểm tra danh sách chuyến giao và xác nhận khi đã dừng xe an toàn.'
+        ? 'Kiểm tra lịch vận hành, kho bếp và chuyến giao; chỉ xác nhận khi đã dừng xe an toàn.'
         : user.role === 'STAFF' && (user.workKind === 'SALES' || user.workKind === 'STORE')
           ? 'Xem ca làm, cập nhật doanh thu và theo dõi hàng hóa tại quầy.'
           : 'Xem các chức năng đã được cấp quyền cho tài khoản.',

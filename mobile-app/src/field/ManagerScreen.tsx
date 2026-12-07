@@ -15,14 +15,14 @@ export function ManagerScreen(){
   const plans=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.plans(day,signal),[day]));
   const discrepancy=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.discrepancies(day,signal),[day]));
   const counts=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.counts(day,signal),[day]));
-  if(user?.role==='STAFF')return <Page title="Không có quyền"><Warning>Chức năng chỉ dành cho quản lý khu và quản trị.</Warning></Page>;
-  return <Page compact title="Điều hành khu vực" lead="Số liệu trực tiếp từ phạm vi máy chủ cho phép; không dùng bảng cũ khi mất mạng.">
+  if(user?.role==='STAFF')return <Page title="Không có quyền"><Warning>Chức năng chỉ dành cho quản lý và quản trị viên.</Warning></Page>;
+  return <Page compact title={user?.role==='ADMIN'||user?.workKind==='GENERAL_MANAGER'?'Điều hành toàn chuỗi':'Điều hành khu vực'} lead="Số liệu trực tiếp từ phạm vi máy chủ cho phép; không dùng bảng cũ khi mất mạng.">
     <Panel><FieldInput label="Ngày kinh doanh (YYYY-MM-DD)" value={date} onChangeText={setDate}/>
       <Action label="Xem tình hình ngày" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date)} onPress={()=>setDay(date)}/>
     </Panel>
     <Header>Tình hình vận hành</Header>
     {summary.value?<Panel>
-      <FieldFactRow label="Quầy thuộc phạm vi" value={summary.value.branchCount}/>
+      <FieldFactRow label="Điểm bán thuộc phạm vi" value={summary.value.branchCount}/>
       <FieldFactRow label="Điểm chờ nhận hàng" value={summary.value.pendingReceivingStops} emphasis/>
       <FieldFactRow label="Điểm đã nhận" value={summary.value.receivedStops}/>
       <FieldFactRow label="Điểm sai lệch" value={summary.value.discrepantStops} emphasis/>

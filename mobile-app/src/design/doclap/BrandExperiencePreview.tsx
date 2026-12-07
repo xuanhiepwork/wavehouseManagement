@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandIcon } from '../BrandIcon';
+import { liveHomeFor } from '../../field/home-model';
+import type { MobileUser } from '../../auth/session';
 import { BrandBadge } from './BrandBadge';
 import { BrandBottomNav } from './BrandBottomNav';
 import { BrandCard } from './BrandCard';
@@ -11,67 +14,26 @@ import { BrandScreenShell } from './BrandScreenShell';
 import type { TabItem } from './navigation';
 import { controls, palette, radii, spacing, typography } from './theme';
 
-type PreviewRole = 'sales' | 'courier' | 'manager';
-
-const roles: { id: PreviewRole; label: string }[] = [
-  { id: 'sales', label: 'Bán hàng' },
-  { id: 'courier', label: 'Giao hàng' },
-  { id: 'manager', label: 'Quản lý khu' },
+type PreviewRole = 'counter' | 'store' | 'operations' | 'area' | 'general' | 'admin';
+const profiles: { id: PreviewRole; label: string; role: MobileUser['role']; kind: MobileUser['workKind']; areaId: string | null; branchId: string | null }[] = [
+  { id:'counter', label:'Nhân viên quầy', role:'STAFF', kind:'SALES', areaId:'preview-area', branchId:null },
+  { id:'store', label:'Nhân viên cửa hàng', role:'STAFF', kind:'STORE', areaId:null, branchId:'preview-store' },
+  { id:'operations', label:'Nhân viên vận hành', role:'STAFF', kind:'KITCHEN_DELIVERY', areaId:null, branchId:null },
+  { id:'area', label:'Quản lý khu vực', role:'BRANCH_MANAGER', kind:'SALES', areaId:'preview-area', branchId:null },
+  { id:'general', label:'Quản lý tổng', role:'BRANCH_MANAGER', kind:'GENERAL_MANAGER', areaId:null, branchId:null },
+  { id:'admin', label:'Quản trị viên', role:'ADMIN', kind:'SALES', areaId:null, branchId:null },
 ];
-
-const roleName: Record<PreviewRole, string> = {
-  sales: 'Nhân viên bán hàng',
-  courier: 'Nhân viên kho / giao hàng',
-  manager: 'Quản lý khu vực',
-};
-
-const actionDefinitions: Record<PreviewRole, { id: string; title: string; short: string }[]> = {
-  sales: [
-    { id: 'sale', title: 'Bán hàng', short: 'BH' },
-    { id: 'shift', title: 'Ca làm', short: 'CA' },
-    { id: 'stock', title: 'Tồn tại quầy', short: 'TK' },
-    { id: 'receive', title: 'Nhận hàng', short: 'NH' },
-    { id: 'report-damage', title: 'Báo thiếu / hỏng', short: 'BC' },
-    { id: 'sales-report', title: 'Báo cáo cuối ca', short: 'DT' },
-  ],
-  courier: [
-    { id: 'trips', title: 'Chuyến giao', short: 'CG' },
-    { id: 'route', title: 'Chi tiết tuyến', short: 'TL' },
-    { id: 'handover', title: 'Xác nhận bàn giao', short: 'BG' },
-    { id: 'discrepancy', title: 'Báo sai lệch', short: 'SL' },
-    { id: 'evidence', title: 'Ảnh minh chứng', short: 'AH' },
-    { id: 'delivery-schedule', title: 'Lịch giao', short: 'LG' },
-  ],
-  manager: [
-    { id: 'overview', title: 'Tổng quan khu', short: 'TQ' },
-    { id: 'approve', title: 'Phê duyệt', short: 'PD' },
-    { id: 'variance', title: 'Chênh lệch', short: 'CL' },
-    { id: 'roster', title: 'Phân ca', short: 'PC' },
-    { id: 'inventory', title: 'Kiểm kê', short: 'KK' },
-    { id: 'booth-health', title: 'Tình trạng quầy', short: 'QD' },
-  ],
-};
-
-function ActionGlyph({ short }: { short: string }) {
-  return (
-    <View style={styles.actionGlyph}>
-      <Text style={styles.actionGlyphText}>{short}</Text>
-    </View>
-  );
+function previewModel(role: PreviewRole) {
+  const p = profiles.find(item => item.id === role) ?? profiles[0]!;
+  return liveHomeFor({ id: `preview-${p.id}`, email:'preview@example.invalid', displayName:'Nhân viên mẫu', role:p.role, workKind:p.kind, areaId:p.areaId, branchId:p.branchId });
 }
-
-function toActions(role: PreviewRole): DashboardAction[] {
-  return actionDefinitions[role].map(({ id, title, short }) => ({
-    id,
-    title,
-    icon: <ActionGlyph short={short} />,
-  }));
-}
-
 const previewNotices: Record<PreviewRole, DashboardNotice[]> = {
-  sales: [{ id: 'demo-sales', title: 'Kiểm tra tồn đầu ca', description: 'Minh họa việc cần làm trước khi bán hàng.', tone: 'warning', status: 'Cần xử lý' }],
-  courier: [{ id: 'demo-courier', title: 'Kiểm tra hàng trước khi giao', description: 'Minh họa bước xác nhận khi nhận chuyến.', tone: 'warning', status: 'Cần xử lý' }],
-  manager: [{ id: 'demo-manager', title: 'Báo cáo chờ xét duyệt', description: 'Minh họa nhóm công việc ưu tiên của quản lý.', tone: 'info', status: 'Chờ duyệt' }],
+  counter: [{id:'stock',title:'Kiểm tra tồn đầu ca',tone:'warning',status:'Cần xử lý',description:'Dữ liệu minh họa.'}],
+  store: [{id:'store-stock',title:'Kiểm tra hàng tại cửa hàng',tone:'warning',status:'Cần xử lý',description:'Dữ liệu minh họa.'}],
+  operations: [{id:'delivery',title:'Kiểm tra nhiệm vụ vận hành',tone:'info',status:'Ca mẫu',description:'Dữ liệu minh họa.'}],
+  area: [{id:'review',title:'Báo cáo chờ xét duyệt',tone:'info',status:'Chờ duyệt',description:'Dữ liệu minh họa.'}],
+  general: [{id:'chain',title:'Theo dõi vận hành toàn chuỗi',tone:'info',status:'Minh họa'}],
+  admin: [{id:'admin',title:'Theo dõi công việc được cấp quyền',tone:'info',status:'Minh họa'}],
 };
 
 /**
@@ -80,13 +42,12 @@ const previewNotices: Record<PreviewRole, DashboardNotice[]> = {
  */
 export function BrandExperiencePreview() {
   const insets = useSafeAreaInsets();
-  const [role, setRole] = useState<PreviewRole>('sales');
+  const [role, setRole] = useState<PreviewRole>('counter');
   const [tab, setTab] = useState<TabItem>('home');
-  const actions = useMemo(() => toActions(role), [role]);
-  const recommendations = useMemo<DashboardAction[]>(() => [
-    { id: 'catalog', title: 'Danh mục nguyên liệu', description: 'Tham khảo nguyên liệu và định mức', icon: <ActionGlyph short="DM" /> },
-    { id: 'help', title: 'Hướng dẫn sử dụng', description: 'Các thao tác cơ bản tại hiện trường', icon: <ActionGlyph short="HD" /> },
-  ], []);
+  const model = useMemo(() => previewModel(role), [role]);
+  const toActions = (items: typeof model.work): DashboardAction[] => items.map(item => ({ id:item.href, title:item.title, description:item.subtitle, icon:<BrandIcon name={item.icon} color={palette.burgundy} size={26}/> }));
+  const actions = toActions(model.work);
+  const recommendations = toActions(model.recommendations);
 
   const showPreviewNotice = (name: string) => {
     Alert.alert('Bản xem trước ĐỘC LẬP', `${name} chỉ đang minh họa giao diện. Chưa thực hiện giao dịch hoặc gọi API.`, [{ text: 'Đã hiểu' }]);
@@ -108,7 +69,7 @@ export function BrandExperiencePreview() {
     >
       <StatusBar barStyle="dark-content" />
       <View style={styles.roles}>
-        {roles.map((item) => (
+        {profiles.map((item) => (
           <Pressable
             key={item.id}
             accessibilityRole="button"
@@ -123,7 +84,8 @@ export function BrandExperiencePreview() {
       </View>
       {(tab === 'home' || tab === 'work') ? (
         <BrandDashboard
-          roleLabel={roleName[role]}
+          roleLabel={model.roleLabel}
+          heroDescription={model.heroDescription}
           locationLabel="Địa điểm minh họa"
           workTitle={tab === 'work' ? 'Danh sách công việc' : 'Công việc hôm nay'}
           workSubtitle={tab === 'work' ? 'Chọn một nghiệp vụ để xem thao tác' : 'Các thao tác thường dùng'}
@@ -151,13 +113,11 @@ export function BrandExperiencePreview() {
 }
 
 const styles = StyleSheet.create({
-  roles: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm, alignItems: 'center' },
-  roleButton: { flex: 1, minHeight: controls.minTouch, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm, backgroundColor: palette.white, borderColor: palette.border, borderWidth: 1, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  roles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm, alignItems: 'center' },
+  roleButton: { flexGrow: 1, flexBasis: '29%', minHeight: controls.minTouch, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm, backgroundColor: palette.white, borderColor: palette.border, borderWidth: 1, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   roleSelected: { borderColor: palette.burgundy, backgroundColor: palette.burgundy },
   roleLabel: { color: palette.text, fontWeight: '700', fontSize: typography.caption, textAlign: 'center' },
   roleSelectedLabel: { color: palette.white },
-  actionGlyph: { width: 38, height: 38, borderRadius: radii.md, backgroundColor: palette.subtle, alignItems: 'center', justifyContent: 'center' },
-  actionGlyphText: { color: palette.burgundy, fontSize: typography.label, fontWeight: '800' },
   otherContent: { padding: spacing.md, gap: spacing.md },
   demoWarning: { color: palette.warning, fontSize: typography.caption, fontWeight: '800' },
   otherTitle: { color: palette.burgundy, fontSize: typography.heading, fontWeight: '800', marginBottom: spacing.xs },

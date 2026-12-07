@@ -1,3 +1,4 @@
+import type { KitchenWarehouse, KitchenIngredient, KitchenBalance, KitchenMovement, KitchenReceipt, KitchenBatch, ReceiptDraft, BatchDraft } from './kitchen-model.ts';
 import { getCatalogBaseUrl } from '../config/catalog.ts';
 import { clearAuthSessionIfTokenMatches, currentAccessToken } from '../auth/session.ts';
 import type { Availability, DeliveryTrip, NamedPlace, OperationsSummary, SalesInput, SalesReport,
@@ -87,6 +88,19 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PATCH' = 'GET', b
 
 function items<T>(value: unknown): T[] { if (!isItems(value)) throw new FieldApiError('MALFORMED'); return value.items as T[]; }
 function data<T>(value: unknown): T { if (!isData(value)) throw new FieldApiError('MALFORMED'); return value.data as T; }
+// Central kitchen uses existing authenticated routes and explicit once-only mutations.
+export const kitchenApi = {
+  warehouses: async (signal?: AbortSignal) => items<KitchenWarehouse>(await call<unknown>('/kitchen/warehouses', 'GET', undefined, signal)),
+  ingredients: async (signal?: AbortSignal) => items<KitchenIngredient>(await call<unknown>('/kitchen/ingredients', 'GET', undefined, signal)),
+  balances: async (id: string, signal?: AbortSignal) => items<KitchenBalance>(await call<unknown>(`/kitchen/warehouses/${validSegment(id)}/balances`, 'GET', undefined, signal)),
+  movements: async (id: string, signal?: AbortSignal) => items<KitchenMovement>(await call<unknown>(`/kitchen/warehouses/${validSegment(id)}/movements`, 'GET', undefined, signal)),
+  receipts: async (id: string, signal?: AbortSignal) => items<KitchenReceipt>(await call<unknown>(`/kitchen/warehouses/${validSegment(id)}/receipts`, 'GET', undefined, signal)),
+  batches: async (id: string, signal?: AbortSignal) => items<KitchenBatch>(await call<unknown>(`/kitchen/warehouses/${validSegment(id)}/batches`, 'GET', undefined, signal)),
+  createReceipt: async (id: string, draft: ReceiptDraft) => data<KitchenReceipt>(await call<unknown>(`/kitchen/warehouses/${validSegment(id)}/receipts`, 'POST', draft)),
+  createBatch: async (id: string, draft: BatchDraft) => data<KitchenBatch>(await call<unknown>(`/kitchen/warehouses/${validSegment(id)}/batches`, 'POST', draft)),
+  postReceipt: async (id: string) => data<KitchenReceipt>(await call<unknown>(`/kitchen/receipts/${validSegment(id)}/post`, 'POST')),
+  postBatch: async (id: string) => data<KitchenBatch>(await call<unknown>(`/kitchen/batches/${validSegment(id)}/post`, 'POST')),
+};
 export const fieldApi = {
   workContext: async (date: string, signal?: AbortSignal): Promise<WorkContext> => {
     const result = await call<unknown>(`/sales-reports/work-context${qs({businessDate:date})}`, 'GET', undefined, signal);
@@ -96,6 +110,20 @@ export const fieldApi = {
   assignments: async (from: string, to: string, areaId?: string, signal?: AbortSignal) =>
     items<WorkAssignment>(await call<unknown>(`/scheduling/assignments${qs({from,to,areaId})}`, 'GET', undefined, signal)),
   operationAssignments: async(from:string,to:string,signal?:AbortSignal)=>items<OperationAssignment>(await call<unknown>(`/scheduling/operations/assignments${qs({from,to})}`,'GET',undefined,signal)),
+  operationRoster: async(weekStart:string,signal?:AbortSignal) => {
+    const value=await call<unknown>(`/scheduling/operations/roster${qs({weekStart})}`,'GET',undefined,signal);
+    if(!object(value)||!Array.isArray(value.staff)||!Array.isArray(value.availability)) throw new FieldApiError('MALFORMED');
+    return value as unknown as {staff:{id:string;displayName:string}[];availability:{userId:string;businessDate:string;shift:WorkShift}[]};
+  },
+  createOperationAssignment: async(payload:{userId:string;businessDate:string;shift:WorkShift;tasks:OperationAssignment['tasks']}) =>
+    data<OperationAssignment>(await call<unknown>('/scheduling/operations/assignments','POST',payload)),
+  changeOperationAssignment: async(id:string,expectedVersion:number,payload:{status?:'DRAFT'|'CANCELLED';tasks?:OperationAssignment['tasks']}) =>
+    data<OperationAssignment>(await call<unknown>(`/scheduling/operations/assignments/${validSegment(id)}`,'PATCH',{expectedVersion,...payload})),
+  publishOperations: async(weekStart:string) => data<unknown>(await call<unknown>('/scheduling/operations/publish','POST',{weekStart})),
+  amendOperationAssignment: async(id:string,payload:{expectedVersion:number;tasks:OperationAssignment['tasks'];reason:string;replacementUserId?:string}) =>
+    data<unknown>(await call<unknown>(`/scheduling/operations/assignments/${validSegment(id)}/amend`,'POST',payload)),
+  amendAssignment: async(id:string,payload:{expectedVersion:number;replacementUserId:string;reason:string}) =>
+    data<unknown>(await call<unknown>(`/scheduling/assignments/${validSegment(id)}/amend`,'POST',payload)),
   schedulePlans: async(areaId:string,weekStart:string,signal?:AbortSignal)=>items<SchedulePlan>(await call<unknown>(`/scheduling/plans${qs({areaId,weekStart})}`,'GET',undefined,signal)),
   openScheduleSlot: async(branchId:string,businessDate:string,shift:WorkShift)=>data<unknown>(await call<unknown>('/scheduling/plans','POST',{branchId,businessDate,shift,open:true})),
   publishSchedule: async(areaId:string,weekStart:string)=>data<unknown>(await call<unknown>('/scheduling/publish','POST',{areaId,weekStart})),
