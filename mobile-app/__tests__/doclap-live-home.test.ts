@@ -17,7 +17,7 @@ test('sales homepage uses authorized real feature routes without invented workfl
 
 test('operations homepage exposes delivery, schedule and kitchen actions', () => {
   const model = liveHomeFor(account('STAFF', 'KITCHEN_DELIVERY'));
-  assert.deepEqual(model.work.map(item => item.href), ['/field/deliveries', '/field/schedule', '/field/kitchen']);
+  assert.deepEqual(model.work.map(item => item.href), ['/field/deliveries', '/field/schedule', '/field/kitchen', '/field/writeoffs']);
   assert.match(model.heroDescription, /dừng xe an toàn/);
 });
 

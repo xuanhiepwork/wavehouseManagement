@@ -2612,3 +2612,51 @@ Không bỏ qua lỗi QA lịch sử; sửa fixture Sales vẫn cần kiểm tra
 **PRODUCTION RELEASE V2:** NOT APPROVED.
 
 <!-- END WAVEHOUSE-CHECKPOINT-20261206-COMPLETION-B -->
+
+
+---
+
+<!-- WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->
+
+## Development Checkpoint — 07/12/2026 — Completion C
+
+> **Workflow:** CODE FIRST — CONSOLIDATED QA AFTER FEATURE FREEZE.  
+> **Branch:** `test`. Không Docker, không PWA, không Codex, không tự commit/push/merge.  
+> **Release:** Android APK nội bộ, chưa build/chưa ký/chưa phân phối.  
+> **Production:** NOT APPROVED / NOT DEPLOYED V2.
+
+### Trạng thái
+
+- Parts 1–4, Repair R1–R4: đã triển khai trước đây. Part 5A lịch sử `OFFLINE_GATE_PASS` 23/23 (105 Backend, 64 V2 policy, 436 Web, 454 Mobile); Part 5B.1 lịch sử `SQL_MIGRATION_SMOKE_PASS`, 21/21 migrations. Không dùng báo cáo cũ làm bằng chứng cho mã nguồn A/B/C.
+- Part 5B.2 lịch sử: 17 nhóm HTTP PASS, `SALES_READ_SCOPE_AND_DIRECT_ID` FAIL P2003, case đổi mật khẩu chưa chạy. Batch A đã sửa fixture report + revision trong cùng transaction, chưa xác minh lại. Báo cáo: `WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip`. HEAD lịch sử `031ca322a364f158e4835221eb56d7913a7d982a`, không đại diện toàn bộ working tree.
+- Completion A/B: người dùng báo đã áp dụng; installer C kiểm tra hashes. A bổ sung Mobile dashboard, sáu nhóm preview, đổi mật khẩu, lịch vận hành và APK config; B bổ sung kho bếp và dashboard quản lý. Không có build/test mới đã xác nhận.
+- Completion C: code prepared từ snapshot + Parts 1–4 + R1–R3 + A/B. Chỉ coi đã áp dụng khi `COMPLETION_C_APPLY=PASS` hoặc `ALREADY_APPLIED`.
+
+### Nội dung C
+
+- `/field/reconciliation`: xem hồ sơ G6 theo ngày, hàng giao/nhận/hỏng, kết luận phân loại và giải trình, xem ảnh theo stop và audit; đọc G7 đối soát hàng thiếu, hàng đã thu hồi và còn thiếu; duyệt/từ chối chứng từ G7 hiện có.
+- `/field/writeoffs`: danh sách G8, nguyên liệu, số lượng, nguyên nhân, giải trình, lịch sử và duyệt/từ chối. UI không cho tự duyệt; G7 chặn người nhận tự duyệt; quản lý khu vực chỉ được kết luận G6 trong phạm vi; Backend quyết định quyền thực tế. Nhân viên vận hành thấy danh sách G8 theo kho được cấp quyền, không duyệt. Nhân viên quầy/cửa hàng không có link G6–G8.
+- Lập yêu cầu G7/G8 giữ trên Web hiện có; chưa bổ sung tạo mới trên Mobile. Đây là phân chia giao diện được đề xuất, cần xác nhận trước freeze nếu yêu cầu Mobile đầy đủ.
+- Camera: Việt hóa lỗi, khóa gửi lại khi kết quả chưa xác định, thêm tải lại ảnh đã lưu, kiểm tra generation khi import/upload; không sửa cơ chế xác minh SHA-256 và không chứng thực GPS độc lập.
+- Release: `getCatalogBaseUrl` chỉ cho HTTP loopback khi chạy dev/test (không cho trong release bundle); giữ HTTPS và APK config A. `doclap-preview` đã có guard __DEV__; cần xác minh bản Release. Không tạo key hoặc tăng version tại C.
+- 4 test model/policy mới; cập nhật các kỳ vọng navigation; chưa chạy. Không đổi backend, schema, migration, dependency hoặc AI B7/AI2. Đã rà soát API hiện hữu cho chức năng trên, chưa audit đầy đủ toàn bộ source.
+- Kế hoạch chi tiết: `docs/handover/V2_COMPLETION_QA_PLAN.md`.
+
+### Tiếp theo
+
+1. Đối chiếu source thực tế, đọc danh sách file còn thiếu, chốt scope Web/Mobile (bao gồm tạo yêu cầu G7/G8 nếu cần), quyền cũ, audit/lịch trong ngày, AI, UI, APK. Hoàn thiện các khoảng trống còn lại trước Feature Freeze. Không báo hoàn thành toàn dự án chỉ dựa trên Batch C.
+2. Feature Freeze: kiểm tra working tree, source fingerprint, không dùng baseline cũ; chốt QA runner và bổ sung ca nghiệp vụ. Chưa chạy build/lint/unit/migration/HTTP/device QA cho mã mới.
+3. Consolidated QA: Full Regression → SQL Migration Native → HTTP/RBAC → Business Workflow → Android Device → Acceptance. `qa/Run-QA-Recovery.ps1` trong C hỗ trợ ba gate đầu, không phải toàn bộ nghiệm thu.
+4. Production: backup/restore, Prisma history/ACL/schema drift, approval, merge/deploy theo quy trình, kiểm thử sau deploy. APK: package/icon/signing/HTTPS, release build, kiểm thử bản cài độc lập, cập nhật, trang tải/QR, chính sách Android hiện hành.
+
+### Môi trường / blocker còn lại
+
+- Windows repo `D:\code\DoAn\WaveHouseManagement`, Node v24.12.0, Expo SDK 58 theo snapshot. Native PostgreSQL 18.7 `D:\tools\postgresql18\pgsql\bin`, PGCTL Fix lịch sử đã khắc phục timeout. QA local, không Aiven Production.
+- Metro /doclap-preview từng render trên Chrome; không phải Android QA. SDK `C:\Users\ADMIN\AppData\Local\Android\Sdk`; AVD ở `D:\Android\avd`. AVD API36 Play Store thiếu system image tương ứng, `avdmanager` chưa tìm thấy, ADB chưa có thiết bị. Có API35 Play Store và API36 PS16K. Xử lý khi Android QA, không tải thêm nếu có thể dùng image hiện hữu.
+- Không gửi secrets hoặc thông tin tài khoản thật. Không chạy reset/db push Production. Giữ báo cáo gốc; không sửa summary.json thành PASS. Các file source không có trong snapshot hoặc đã đổi bên ngoài phải được đọc từ source thật trước khi sửa.
+
+**NEXT ACTION:** xác nhận installer C, rà soát scope/source cuối và hoàn thiện phần còn thiếu; sau đó Feature Freeze.  
+**NEXT QA GATE:** Full Regression trên source cuối; không chạy giữa các batch.  
+**PRODUCTION RELEASE V2:** NOT APPROVED.
+
+<!-- END WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->

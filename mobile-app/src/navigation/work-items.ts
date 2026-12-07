@@ -1,4 +1,5 @@
 import type { MobileUser } from '../auth/session.ts';
+import { canSeeReconciliation, canSeeWriteOffs } from '../field/approval-model.ts';
 import { canSeeKitchen } from '../field/kitchen-model.ts';
 import type { BrandIconName } from '../design/BrandIcon.tsx';
 
@@ -42,7 +43,7 @@ export function roleLabel(user: MobileUser): string {
   if (user.workKind === 'SALES') return user.areaId ? 'Nhân viên quầy' : 'Nhân viên bán hàng (tài khoản cũ)';
   return 'Nhân viên';
 }
-export function workItemsFor(user: MobileUser): readonly WorkItem[] {
+function baseWorkItems(user: MobileUser): readonly WorkItem[] {
   if (user.role === 'ADMIN') {
     return [...manager, kitchen, { href: '/field/deliveries', title: 'Phân phối', subtitle: 'Theo dõi chuyến giao', icon: 'delivery' }];
   }
@@ -51,11 +52,17 @@ export function workItemsFor(user: MobileUser): readonly WorkItem[] {
   if (user.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY') return [...delivery, kitchen];
   return [];
 }
+const reconciliation:WorkItem = {href:'/field/reconciliation', title:'Đối soát giao nhận',subtitle:'Sai lệch và thu hồi hàng thiếu',icon:'receiving'};
+const writeoffs:WorkItem = {href:'/field/writeoffs',title:'Hủy hàng',subtitle:'Chứng từ hao hụt và phê duyệt',icon:'inventory'};
+function approvalItems(user:MobileUser):WorkItem[]{return [...(canSeeReconciliation(user)?[reconciliation]:[]),...(canSeeWriteOffs(user)?[writeoffs]:[])];}
+export function workItemsFor(user:MobileUser):readonly WorkItem[]{return [...baseWorkItems(user),...approvalItems(user)];}
 export function suggestedItems(): readonly WorkItem[] { return recommendations; }
-export function historyItemsFor(user: MobileUser): readonly WorkItem[] {
+function baseHistoryItems(user: MobileUser): readonly WorkItem[] {
   if (user.workKind === 'GENERAL_MANAGER') return [manager[1],manager[4],...(canSeeKitchen(user)?[kitchen]:[])];
   if (user.role !== 'STAFF') return [manager[1], manager[2], manager[4],...(canSeeKitchen(user)?[kitchen]:[])];
   if ((user.workKind === 'SALES' || user.workKind === 'STORE')) return [sales[0], sales[1], sales[2]];
   if (user.workKind === 'KITCHEN_DELIVERY') return [delivery[0], kitchen];
   return [];
 }
+
+export function historyItemsFor(user:MobileUser):readonly WorkItem[]{return [...baseHistoryItems(user),...approvalItems(user)];}

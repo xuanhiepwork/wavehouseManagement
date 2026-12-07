@@ -1,3 +1,4 @@
+import type { Classification, DiscrepancyRecord, ReconciliationRecord, RecoveryRecord, ReviewDecision, WriteOffRecord } from './approval-model.ts';
 import type { KitchenWarehouse, KitchenIngredient, KitchenBalance, KitchenMovement, KitchenReceipt, KitchenBatch, ReceiptDraft, BatchDraft } from './kitchen-model.ts';
 import { getCatalogBaseUrl } from '../config/catalog.ts';
 import { clearAuthSessionIfTokenMatches, currentAccessToken } from '../auth/session.ts';
@@ -214,4 +215,15 @@ export const fieldApi = {
     `/delivery-discrepancies/cases${qs({businessDate})}`,'GET',undefined,signal)),
   dashboard: async (businessDate: string, signal?: AbortSignal) =>
     data<unknown>(await call<unknown>(`/dashboard/summary${qs({from:businessDate,to:businessDate})}`,'GET',undefined,signal)),
+};
+
+/** Existing G6–G8 API contracts; POSTs are explicit and never automatically retried. */
+export const approvalApi = {
+  discrepancies: async (day:string,signal?:AbortSignal)=>items<DiscrepancyRecord>(await call<unknown>(`/delivery-discrepancies/cases${qs({businessDate:day})}`,'GET',undefined,signal)),
+  resolve: async (id:string,classification:Classification,note:string)=>data<DiscrepancyRecord>(await call<unknown>(`/delivery-discrepancies/cases/${validSegment(id)}/resolve`,'POST',{classification,note:note.trim()})),
+  reconciliation: async (day:string,signal?:AbortSignal)=>items<ReconciliationRecord>(await call<unknown>(`/delivery-reconciliation/report${qs({businessDate:day})}`,'GET',undefined,signal)),
+  recoveries: async (day:string,signal?:AbortSignal)=>items<RecoveryRecord>(await call<unknown>(`/delivery-reconciliation/requests${qs({businessDate:day})}`,'GET',undefined,signal)),
+  reviewRecovery: async (id:string,decision:ReviewDecision,note:string)=>data<RecoveryRecord>(await call<unknown>(`/delivery-reconciliation/requests/${validSegment(id)}/review`,'POST',{decision,note:note.trim()})),
+  writeOffs: async (signal?:AbortSignal)=>items<WriteOffRecord>(await call<unknown>('/stock-writeoffs/requests','GET',undefined,signal)),
+  reviewWriteOff: async (id:string,decision:ReviewDecision,note:string)=>data<WriteOffRecord>(await call<unknown>(`/stock-writeoffs/requests/${validSegment(id)}/review`,'POST',{decision,note:note.trim()})),
 };

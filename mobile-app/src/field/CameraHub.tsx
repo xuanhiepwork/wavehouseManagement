@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getAuthSnapshot } from '../auth/session.ts';
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { listSavedEvidence, savedImageSource, uploadEvidence, verifySavedEvidence,
@@ -51,6 +52,9 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
   const [saved,setSaved] = useState<UploadedEvidence[]>([]);
   const [savedBusy,setSavedBusy] = useState(target.type !== 'general');
   const [saveBusy,setSaveBusy] = useState(false);
+  const [needsReconcile,setNeedsReconcile] = useState(false);
+  const uploadLock=useRef(false);
+  const readLock=useRef(false);
   const [albumBusy,setAlbumBusy] = useState(false);
   const [albumMessage,setAlbumMessage] = useState('');
   const [savedMessage,setSavedMessage] = useState('');
@@ -63,25 +67,39 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
       // Only update state from the asynchronous result, never synchronously in an effect.
       void listSavedEvidence({type:target.type,id:target.id})
         .then(rows => { if (active) setSaved(rows); })
-        .catch(() => { if (active) setSavedMessage('Chua tai duoc danh sach anh da luu.'); })
+        .catch(() => { if (active) {setNeedsReconcile(true);setSavedMessage('Chưa tải được danh sách ảnh đã lưu.');} })
         .finally(() => { if (active) setSavedBusy(false); });
     }
     return () => { active = false; };
   }, [target.type, target.id]);
+  const reloadSaved = async () => {
+    if (uploadLock.current || readLock.current || target.type==='general') return;
+    const generation=getAuthSnapshot().generation;
+    readLock.current=true;setSavedBusy(true);setSavedMessage('');
+    try {
+      const rows=await listSavedEvidence(target);
+      if(getAuthSnapshot().generation!==generation)return;
+      setSaved(rows);setNeedsReconcile(false);setSavedMessage('Đã tải lại. Hãy đối chiếu ảnh đã lưu trước khi gửi thêm.');
+    } catch {setSavedMessage('Chưa tải được danh sách ảnh. Không gửi lại khi chưa đối chiếu.');}
+    finally {readLock.current=false;setSavedBusy(false);}
+  };
   const uploadSelected = async () => {
-    if (saveBusy || !selected || target.type === 'general') return;
+    if (uploadLock.current || readLock.current || saveBusy || savedBusy || needsReconcile || !selected || target.type === 'general') return;
+    uploadLock.current=true;
+    const generation=getAuthSnapshot().generation;
     setSaveBusy(true);
     setSavedMessage('');
     setError('');
     try {
       const item = await uploadEvidence(target, selected);
+      if(getAuthSnapshot().generation!==generation)return;
       setSaved(current => current.some(row => row.id === item.id) ? current : [...current, item]);
       removeEvidence(selected.id);
       setSelectedId(null);
-      setSavedMessage('Anh da duoc luu tren Backend cua phieu nay.');
+      setSavedMessage('Ảnh đã được lưu trên máy chủ của phiếu này.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Khong tai duoc anh len Backend.');
-    } finally { setSaveBusy(false); }
+      if(getAuthSnapshot().generation===generation){setNeedsReconcile(true);setError(cause instanceof Error ? cause.message : 'Không tải được ảnh lên máy chủ.');}
+    } finally { uploadLock.current=false;setSaveBusy(false); }
   };
   // Explicit user action only: album copy is separate from Backend evidence upload.
   const saveSelectedToAlbum = async () => {
@@ -103,7 +121,7 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
       const verification = await verifySavedEvidence(target,id);
       setVerifications(current=>({...current,[id]:verification}));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Khong kiem tra duoc anh.');
+      setError(cause instanceof Error ? cause.message : 'Không kiểm tra được ảnh.');
     } finally {setCheckingId(null);}
   };
   const inProgress = useRef(false);
@@ -121,13 +139,14 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
       setError('Đã đạt giới hạn ảnh nháp. Hãy xóa ảnh không cần thiết trước.');return;
     }
     inProgress.current = true;
+    const generation=getAuthSnapshot().generation;
     setBusy(true);setError('');
     try {
       const result=await ImagePicker.launchImageLibraryAsync({
         mediaTypes:['images'],allowsEditing:false,exif:false,base64:true,
         quality:0.8,allowsMultipleSelection:false,
       });
-      if (result.canceled || !result.assets?.[0]?.uri) return;
+      if (getAuthSnapshot().generation!==generation || result.canceled || !result.assets?.[0]?.uri) return;
       const asset=result.assets[0];
       const photo=addEvidence({uri:asset.uri,kind,target,base64:asset.base64??undefined,
         mimeType:asset.mimeType??undefined});
@@ -197,9 +216,9 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
         multiline maxLength={500} style={styles.noteInput}/>
       <Text style={styles.counter}>{selected.note.length}/500 ký tự</Text>
       {target.type !== 'general' ? <BrandButton title={saveBusy ? 'Đang gửi...' : 'Gửi ảnh lên máy chủ'}
-        variant="accent" loading={saveBusy} disabled={saveBusy || saved.length >= 5 || !selected.base64 || !selected.mimeType}
+        variant="accent" loading={saveBusy} disabled={saveBusy || savedBusy || needsReconcile || saved.length >= 5 || !selected.base64 || !selected.mimeType}
         onPress={() => {void uploadSelected();}} fullWidth/> :
-        <Text style={styles.noticeText}>Anh tu do khong gan voi phieu nen khong duoc tai len may chu.</Text>}
+        <Text style={styles.noticeText}>Ảnh tự do không gắn với phiếu nên không được tải lên máy chủ.</Text>}
       <BrandButton title="Gỡ ảnh này khỏi danh sách" variant="outline" fullWidth
         onPress={()=>{removeEvidence(selected.id);setSelectedId(null);}}/>
     </BrandCard>}
@@ -213,6 +232,8 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
     {target.type !== 'general' ? <>
       <BrandSectionTitle subtitle="Ảnh xác nhận lưu trên Backend, chỉ người có quyền mới xem được">Minh chứng đã lưu ({saved.length}/5)</BrandSectionTitle>
       {savedBusy ? <Text style={styles.noticeText}>Đang tải danh sách minh chứng...</Text> : null}
+      {needsReconcile?<Text style={styles.noticeText}>Chưa xác định kết quả gửi ảnh. Tải lại danh sách và đối chiếu trước khi gửi tiếp.</Text>:null}
+      <BrandButton title="Tải lại ảnh đã lưu" variant="outline" disabled={savedBusy||saveBusy} onPress={()=>{void reloadSaved();}} fullWidth/>
       {savedMessage ? <Text style={styles.noticeText}>{savedMessage}</Text> : null}
       {saved.map(item => {
         const source = savedImageSource(target,item);

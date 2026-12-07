@@ -19,7 +19,7 @@ test('sales staff sees core booth work without manager approval or courier trip 
 });
 test('operations staff sees delivery, schedule and kitchen entry points', () => {
   assert.deepEqual(workItemsFor(example('STAFF', 'KITCHEN_DELIVERY')).map(x => x.href),
-    ['/field/deliveries', '/field/schedule', '/field/kitchen']);
+    ['/field/deliveries', '/field/schedule', '/field/kitchen', '/field/writeoffs']);
 });
 test('branch manager sees approvals and roster but not admin distribution', () => {
   const items = workItemsFor(example('BRANCH_MANAGER', null));
@@ -34,7 +34,7 @@ test('recommended read-only catalogue links exist for every signed-in role', () 
   assert.deepEqual(suggestedItems().map(x => x.href), ['/ingredients', '/products', '/recipes']);
 });
 test('history links point to existing business list routes rather than inventing a feed', () => {
-  assert.deepEqual(historyItemsFor(example('STAFF', 'KITCHEN_DELIVERY')).map(x => x.href), ['/field/deliveries', '/field/kitchen']);
+  assert.deepEqual(historyItemsFor(example('STAFF', 'KITCHEN_DELIVERY')).map(x => x.href), ['/field/deliveries', '/field/kitchen', '/field/writeoffs']);
   assert.equal(route(historyItemsFor(example('STAFF', 'SALES')), '/field/sales'), true);
 });
 test('user-facing role labels are contextual', () => {
