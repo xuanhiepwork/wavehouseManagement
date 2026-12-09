@@ -3,6 +3,7 @@ import type { AuthSession } from '../auth';
 import { apiRequest } from '../api';
 import './SchedulingPage.css';
 import OperationsSchedulePage from './OperationsSchedulePage';
+import ScheduleAudit from './ScheduleAudit';
 
 type Shift = 'MORNING' | 'AFTERNOON' | 'EVENING';
 type Area = { id: string; code: string; name: string; isActive: boolean };
@@ -269,7 +270,7 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
                 <tbody>{assignments.map(item => <tr key={item.id}>
                     <td>{asDay(item.businessDate)}</td><td>{SHIFT_NAMES[item.shift]}</td><td>{item.user.displayName}</td>
                     <td>{item.branch.name}</td><td>{item.status === 'SCHEDULED' ? 'Chính thức' : item.status==='DRAFT'?'Nháp':'Đã hủy'}</td>
-                    {manager && <td>{item.status==='SCHEDULED'?(future(item)?<button type="button" disabled={busy||loading} onClick={()=>{setAmend(item);setReplacement('');setAmendReason('');}}>Thay nhân viên</button>:'Chỉ đọc'):<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
+                    {manager && <td><ScheduleAudit key={`${item.id}/${item.version}`} session={session} id={item.id}/>{item.status==='SCHEDULED'?(future(item)?<button type="button" disabled={busy||loading} onClick={()=>{setAmend(item);setReplacement('');setAmendReason('');}}>Thay nhân viên</button>:'Chỉ đọc'):<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
                 </tr>)}{!assignments.length && <tr><td colSpan={manager ? 6 : 5}>Chưa có phân công cho tuần này.</td></tr>}</tbody>
             </table></div>
         </section>

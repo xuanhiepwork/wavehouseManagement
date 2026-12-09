@@ -2660,3 +2660,158 @@ Không bỏ qua lỗi QA lịch sử; sửa fixture Sales vẫn cần kiểm tra
 **PRODUCTION RELEASE V2:** NOT APPROVED.
 
 <!-- END WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->
+
+- Completion C: code prepared từ snapshot + Parts 1–4 + R1–R3 + A/B. Chỉ coi đã áp dụng khi `COMPLETION_C_APPLY=PASS` hoặc `ALREADY_APPLIED`.
+
+### Nội dung C
+
+- `/field/reconciliation`: xem hồ sơ G6 theo ngày, hàng giao/nhận/hỏng, kết luận phân loại và giải trình, xem ảnh theo stop và audit; đọc G7 đối soát hàng thiếu, hàng đã thu hồi và còn thiếu; duyệt/từ chối chứng từ G7 hiện có.
+- `/field/writeoffs`: danh sách G8, nguyên liệu, số lượng, nguyên nhân, giải trình, lịch sử và duyệt/từ chối. UI không cho tự duyệt; G7 chặn người nhận tự duyệt; quản lý khu vực chỉ được kết luận G6 trong phạm vi; Backend quyết định quyền thực tế. Nhân viên vận hành thấy danh sách G8 theo kho được cấp quyền, không duyệt. Nhân viên quầy/cửa hàng không có link G6–G8.
+- Lập yêu cầu G7/G8 giữ trên Web hiện có; chưa bổ sung tạo mới trên Mobile. Đây là phân chia giao diện được đề xuất, cần xác nhận trước freeze nếu yêu cầu Mobile đầy đủ.
+- Camera: Việt hóa lỗi, khóa gửi lại khi kết quả chưa xác định, thêm tải lại ảnh đã lưu, kiểm tra generation khi import/upload; không sửa cơ chế xác minh SHA-256 và không chứng thực GPS độc lập.
+- Release: `getCatalogBaseUrl` chỉ cho HTTP loopback khi chạy dev/test (không cho trong release bundle); giữ HTTPS và APK config A. `doclap-preview` đã có guard __DEV__; cần xác minh bản Release. Không tạo key hoặc tăng version tại C.
+- 4 test model/policy mới; cập nhật các kỳ vọng navigation; chưa chạy. Không đổi backend, schema, migration, dependency hoặc AI B7/AI2. Đã rà soát API hiện hữu cho chức năng trên, chưa audit đầy đủ toàn bộ source.
+- Kế hoạch chi tiết: `docs/handover/V2_COMPLETION_QA_PLAN.md`.
+
+### Tiếp theo
+
+1. Đối chiếu source thực tế, đọc danh sách file còn thiếu, chốt scope Web/Mobile (bao gồm tạo yêu cầu G7/G8 nếu cần), quyền cũ, audit/lịch trong ngày, AI, UI, APK. Hoàn thiện các khoảng trống còn lại trước Feature Freeze. Không báo hoàn thành toàn dự án chỉ dựa trên Batch C.
+2. Feature Freeze: kiểm tra working tree, source fingerprint, không dùng baseline cũ; chốt QA runner và bổ sung ca nghiệp vụ. Chưa chạy build/lint/unit/migration/HTTP/device QA cho mã mới.
+3. Consolidated QA: Full Regression → SQL Migration Native → HTTP/RBAC → Business Workflow → Android Device → Acceptance. `qa/Run-QA-Recovery.ps1` trong C hỗ trợ ba gate đầu, không phải toàn bộ nghiệm thu.
+4. Production: backup/restore, Prisma history/ACL/schema drift, approval, merge/deploy theo quy trình, kiểm thử sau deploy. APK: package/icon/signing/HTTPS, release build, kiểm thử bản cài độc lập, cập nhật, trang tải/QR, chính sách Android hiện hành.
+
+### Môi trường / blocker còn lại
+
+- Windows repo `D:\code\DoAn\WaveHouseManagement`, Node v24.12.0, Expo SDK 58 theo snapshot. Native PostgreSQL 18.7 `D:\tools\postgresql18\pgsql\bin`, PGCTL Fix lịch sử đã khắc phục timeout. QA local, không Aiven Production.
+- Metro /doclap-preview từng render trên Chrome; không phải Android QA. SDK `C:\Users\ADMIN\AppData\Local\Android\Sdk`; AVD ở `D:\Android\avd`. AVD API36 Play Store thiếu system image tương ứng, `avdmanager` chưa tìm thấy, ADB chưa có thiết bị. Có API35 Play Store và API36 PS16K. Xử lý khi Android QA, không tải thêm nếu có thể dùng image hiện hữu.
+- Không gửi secrets hoặc thông tin tài khoản thật. Không chạy reset/db push Production. Giữ báo cáo gốc; không sửa summary.json thành PASS. Các file source không có trong snapshot hoặc đã đổi bên ngoài phải được đọc từ source thật trước khi sửa.
+
+**NEXT ACTION:** xác nhận installer C, rà soát scope/source cuối và hoàn thiện phần còn thiếu; sau đó Feature Freeze.
+**NEXT QA GATE:** Full Regression trên source cuối; không chạy giữa các batch.
+**PRODUCTION RELEASE V2:** NOT APPROVED.
+
+<!-- END WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->
+
+---
+
+<!-- WAVEHOUSE-CHECKPOINT-20261207-FINAL-COMPLETION -->
+## Development Checkpoint — 07/12/2026 — Final Completion / candidate freeze
+
+### Trạng thái xác nhận
+
+- Branch làm việc: `test`. Batch A 15 file, B 13 file và C 15 file: installer báo PASS trong terminal do chủ dự án cung cấp. Không có bằng chứng build/test trên source A/B/C. HEAD hiện tại cần lấy lại từ Git, không sử dụng HEAD tháng trước như giá trị hiện hành.
+- Lịch sử: Part 5A 23/23 PASS ngày 05/12; Part 5B.1 SQL smoke 21/21 PASS ngày 06/12; Part 5B.2 17 ca HTTP PASS, dừng tại Sales P2003, fixture đã sửa trong A nhưng chưa chạy lại. Báo cáo lịch sử không chứng nhận source sau A/B/C/D.
+- PostgreSQL Native 18.7 tại `D:\tools\postgresql18\pgsql\bin` đã hoạt động. Không Docker; không PWA; APK Android nội bộ. Không commit/push/deploy tự động, không Aiven Production trong QA.
+
+### Final Completion (Batch D)
+
+- Thêm GET lịch sử phân công bán hàng/vận hành, giới hạn 100 sự kiện gần nhất, chỉ đọc. Quản lý khu vực chỉ được đọc phân công thuộc khu vực đang quản lý; quản lý tổng/Admin có quyền toàn chuỗi, lịch vận hành chỉ quản lý tổng/Admin. Nhân viên bị từ chối. Không thay đổi SQL hay quyền ghi lịch. Web/Mobile hiển thị lý do, người thao tác, thời gian Việt Nam và amendmentId.
+- Vô hiệu hóa namespace Socket.IO và bỏ relay `update_inventory` chưa xác thực. Web/Mobile source đã rà soát không sử dụng relay này; REST giữ nguyên. Nếu có client ngoài repo, cần nghiệm thu hợp đồng realtime thay thế trước release.
+- AI client chặn HTTP redirect (không gửi header key sang host khác), giữ AI B7/AI2/AI4/AI5 và hợp đồng fallback. Chưa kiểm thử AI tích hợp.
+- Bổ sung test audit, socket, AI và ca HTTP audit; chưa chạy. Không cài dependency, không thêm migration. Chỉ kiểm tra installer/cú pháp JS công cụ; chưa build/lint/unit/device QA.
+- Bộ công cụ QA cuối thêm fingerprint cho source tracked/untracked theo bộ lọc, kiểm lại trước/sau mỗi gate. Baseline known files vẫn được kiểm tra; không thay thế full source bằng snapshot cũ. Source ZIP cũ thiếu `backend/src/services/password.service.ts`, runner sẽ yêu cầu file thật trên máy; không tạo bản thay thế giả.
+
+### Scope V2 đã được chủ dự án đồng ý ngày 07/12/2026
+
+- Web quản trị/catalog/lập kế hoạch và tạo yêu cầu G7/G8; Mobile xem và duyệt G6–G8 theo quyền, cùng nghiệp vụ nhân viên, kho bếp, lịch, ảnh minh chứng. Chưa tạo yêu cầu G7/G8 mới trên Mobile. Điều chỉnh ca chính thức chỉ cho ngày tương lai; không mở điều chỉnh trong ngày khi chưa có giờ bắt đầu/kết thúc và quy tắc chứng từ. Đây là các giới hạn phạm vi đã được chủ dự án đồng ý; không tuyên bố chức năng ngoài phạm vi đã triển khai.
+- APK package dự thảo `vn.doclapcoffee.wavehouse`, version 2.0.0, icon monogram. Chưa ký/build; cần chốt package name và quy định phân phối, xác minh thiết bị thật.
+- Android AVD lỗi thiếu system image tương ứng; API35 Play Store và API36 PS16K có trên máy; `avdmanager` chưa tìm thấy. Tạm dừng cho đến Device QA. Chrome preview chỉ là UI, không nghiệm thu Android.
+
+### Next action
+
+1. Xác nhận installer D báo `FINAL_COMPLETION_APPLY=PASS` (hoặc ALREADY_APPLIED). Kiểm tra README bằng `Get-Content .\README.md -Encoding UTF8 -Tail 30`; không sửa encoding theo output mojibake của Windows PowerShell 5.1 nếu file vẫn đúng UTF-8.
+2. Phạm vi Web/Mobile và điều chỉnh ca tương lai đã được chủ dự án đồng ý; review Git status/diff và lưu fingerprint bằng `node qa/freeze-source.cjs record REPOSITORY REPORT_JSON_OUTSIDE_REPO` (đường dẫn `qa` thuộc ZIP giải nén, không phải repo). Đây là freeze candidate, không phải nghiệm thu. Không chỉnh mã nguồn trong đợt QA.
+3. Chạy `qa/Run-QA-Recovery.ps1 -Repository <repo> -PostgresBin D:\tools\postgresql18\pgsql\bin` từ package cuối sau khi chốt source. Công cụ tạo fingerprint mới của chính lần chạy, Full QA → SQL smoke → HTTP smoke, dừng khi gate lỗi. Không dùng báo cáo trước A/B/C/D. Sau khi sửa lỗi, review baseline mới và chạy regression phù hợp.
+4. Thực hiện Business QA WF01–WF16 trong `docs/handover/V2_COMPLETION_QA_PLAN.md`, Android thiết bị thật, kiểm thử khởi động server, Prisma history/ACL/schema drift và backup/restore. QA smoke không thay thế các kiểm thử này. Kiểm tra đăng ký thành công vào thứ Năm; ca positive chưa chạy ngày khác.
+5. Nghiệm thu V2; chỉ sau đó chuẩn bị Production, migration backup/restore, approval, deploy Render/Vercel/Aiven, build APK ký, nghiệm thu APK độc lập và phân phối nội bộ có quản lý phiên bản.
+
+### Khôi phục installer D (R1)
+
+- Installer cũ dừng `SOURCE_CHANGED_NO_WRITES` do `backend/README.md` khác hash; R1 giữ nội dung local, chỉ cập nhật đoạn Socket.IO khớp hoặc nối ghi chú thay thế rõ ràng. Hash tài liệu được đồng bộ vào 3 baseline QA trong package chuẩn bị riêng; các hash mã nguồn và 21 migration khác giữ nguyên. Chỉ sử dụng package được báo `PREPARED_PACKAGE` và có `PREPARED-OK.json`.
+- Không chạy QA trong installer. Không dùng báo cáo trước A/B/C/D để chứng nhận source mới.
+
+**NEXT PHASE:** Feature Freeze candidate → Consolidated QA.
+**APPLICATION QA:** NOT RUN trên source cuối.
+**PRODUCTION RELEASE V2:** NOT APPROVED.
+
+<!-- END WAVEHOUSE-CHECKPOINT-20261207-FINAL-COMPLETION -->
+
+---
+
+# Lộ trình còn lại
+GIAI ĐOẠN 1 — DEVELOPMENTPart 1–4
+Phát triển nghiệp vụ cốt lõi
+Đã triển khai
+
+Repair R1–R4
+Sửa lỗi và ổn định công cụ QA
+Đã triển khai
+
+Completion A
+Mobile UI, Account, Roster
+Đã triển khai
+
+Completion B
+Kho bếp và vận hành
+Đã triển khai
+
+Completion C
+Đối soát và phê duyệt
+Đã triển khai
+
+Completion D — R1
+Audit, bảo mật và hoàn thiện mã nguồn
+Hiện tại
+
+Feature Freeze
+Chốt mã nguồn
+Chờ
+
+
+GIAI ĐOẠN 2 — CONSOLIDATED QAQA-01
+Full Regression — Backend, Web, Mobile
+Chờ
+QA-02
+PostgreSQL Native Migration
+Chờ
+QA-03
+HTTP Integration & RBAC
+Chờ
+QA-04
+16 nhóm nghiệp vụ
+Chờ
+QA-05
+Android Device QA
+Chờ
+QA-06
+Security & Production Readiness
+Chờ
+QA-07
+Sửa lỗi tổng hợp
+Chờ
+QA-08
+Nghiệm thu V2
+Chờ
+
+GIAI ĐOẠN 3 — PRODUCTIONProduction Preparation
+Backup, Restore, Migration
+Chờ
+Production Deployment
+Render, Vercel, Aiven
+Chờ
+Production Verification
+Kiểm tra sau triển khai
+Chờ
+
+GIAI ĐOẠN 4 — APK RELEASERelease Build
+Build APK có chữ ký
+Chờ
+APK Acceptance
+Kiểm thử bản cài độc lập
+Chờ
+Internal Distribution
+Phát hành cho nhân viên
+Chờ
+Version Management
+Quản lý các bản cập nhật
+---

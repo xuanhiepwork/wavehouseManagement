@@ -42,3 +42,12 @@ Gói C có `qa/Run-QA-Recovery.ps1` dùng với `-Repository` và `-PostgresBin`
 | WF16 | Production startup mô phỏng an toàn, Prisma history, role/ACL, backup/restore | Không dùng Production để thử; xác minh compatibility trước migration thật |
 
 Mỗi test ghi ngày, source fingerprint, role, fixture ID giả lập, bước chạy, kết quả mong đợi/thực tế, PASS/FAIL/BLOCKED/NOT RUN, bằng chứng không chứa secret. Sau khi QA tập trung sửa lỗi, chạy regression phù hợp. Chỉ phát hành khi các gate bắt buộc đạt, không còn lỗi chặn và được phê duyệt.
+
+## Final Completion — bổ sung 07/12/2026
+
+- Audit lịch: hai GET `/api/scheduling/assignments/:id/history` và `/api/scheduling/operations/assignments/:id/history`. Kiểm thử người quản lý đúng/sai khu vực, nhân viên bị từ chối, quản lý tổng/admin, ID sai, lịch đã hủy, lý do và cặp amendmentId. Web và Mobile phải tra cứu được, không sửa lịch sử. Giới hạn 100 sự kiện gần nhất/phân công; không phải lịch sử toàn chuỗi.
+- Socket.IO: vô hiệu hóa relay client không xác thực (không có client Web/Mobile trong source đã rà soát). Kiểm thử REST vẫn hoạt động, namespace từ chối kết nối. Nếu có tích hợp ngoài repo dùng relay, phải thay bằng hợp đồng realtime có xác thực/phạm vi quyền trước phát hành.
+- AI3: từ chối redirect để tránh chuyển tiếp header key đến host khác. Giữ nguyên AI B7/AI2/AI4/AI5, kiểm tra fallback và upstream lỗi/redirect bằng fixture, không gọi dịch vụ thật trong QA offline.
+- Giữ G7/G8 tạo chứng từ trên Web, Mobile xem/duyệt. Giữ điều chỉnh ca chính thức ngày tương lai; chưa có giờ ca chính xác để cho phép đổi ca trong ngày an toàn.
+- Fingerprint: `qa/freeze-source.cjs` lưu danh sách hash raw của các file source tracked/untracked không bị ignore trong backend/web/mobile-app/ai-service và docs/handover, bỏ qua .env, key, generated, dependencies, dữ liệu local; kiểm tra lại trước/sau mỗi gate. Không phải kiểm tra secret hay ký chứng nhận; báo cáo chỉ có giá trị cho fingerprint thực tế.
+- Các gate tự động vẫn chỉ là Full Regression, SQL smoke và HTTP smoke; các nhóm WF01–WF16 chưa chạy cho source cuối. Chỉ phát hành sau khi hoàn thành business/device/Prisma history/startup/production security và release acceptance.

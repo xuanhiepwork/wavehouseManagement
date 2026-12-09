@@ -1,4 +1,4 @@
-﻿const { test } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { createApp } = require('../dist/app');
@@ -37,17 +37,14 @@ test('parser and missing route errors retain JSON contracts', async () => {
         assert.equal(missing.status, 404); assert.deepEqual(await missing.json(), { error: 'Not found' });
     });
 });
-test('Socket.IO retains existing notification relay', async () => {
+test('Socket.IO refuses anonymous namespace connection; no client inventory relay', async () => {
     await withServer(() => true, async url => {
         const request = (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(5000) });
         const base = url + '/socket.io/?EIO=4&transport=polling';
         const open = await (await request(base)).text();
         const { sid } = JSON.parse(open.slice(1)), session = `${base}&sid=${sid}`;
         await request(session, { method: 'POST', body: '40' });
-        assert.match(await (await request(session)).text(), /^40/);
-        const inventory = { itemId: 'coffee', quantity: 5 };
-        await request(session, { method: 'POST', body: `42${JSON.stringify(['update_inventory', inventory])}` });
-        assert.deepEqual(JSON.parse((await (await request(session)).text()).slice(2)), ['inventory_changed', inventory]);
+        assert.match(await (await request(session)).text(), /44.*Realtime notifications disabled/);
     });
 });
 test('authentication and complete PostgreSQL dependencies are mandatory', () => {

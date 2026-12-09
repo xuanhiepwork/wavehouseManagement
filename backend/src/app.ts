@@ -201,10 +201,10 @@ export function createApp(isDatabaseReady: () => boolean | Promise<boolean> = ()
     app.use('/api/ingredients', postgresIngredientRouter(options.postgresIngredients!));
     app.use('/api/products', postgresProductRouter(options.postgresProducts!));
     app.use('/api/recipes', postgresRecipeRouter(options.postgresRecipes!));
-    io.on('connection', socket => {
-        // Existing notification relay; persistence remains in authenticated inventory APIs.
-        socket.on('update_inventory', (data: unknown) => { io.emit('inventory_changed', data); });
-    });
+    // No first-party clients use the former unauthenticated inventory relay.
+    // Keep the server handle for shutdown; reject namespace connections until
+    // a scoped, authenticated, server-originated event contract is implemented.
+    io.use((_socket, next) => next(new Error('Realtime notifications disabled')));
     app.use((_req, res) => { res.status(404).json({ error: 'Not found' }); });
     app.use(errorHandler);
     return { app, server, io };

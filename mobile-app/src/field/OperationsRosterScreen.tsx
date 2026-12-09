@@ -1,3 +1,4 @@
+import { ScheduleAudit } from './ScheduleAudit.tsx';
 import { useCallback, useState } from 'react';
 import { fieldApi } from './field.api.ts';
 import type { OperationAssignment, WorkShift } from './field.types.ts';
@@ -34,7 +35,7 @@ export function OperationsRosterScreen({onBack}:{onBack:()=>void}) {
       {mutation.error?<><StateNotice error={mutation.error}/><Copy small>Tải lại trước khi thực hiện thao tác khác. Không tự gửi lại yêu cầu ghi.</Copy></>:null}
     </Panel>
     <Header>Lịch trong tuần</Header>
-    {read.value?.rows.map(row=><Panel key={row.id}><Header>{row.user.displayName}</Header><Copy>{row.businessDate.slice(0,10)} · {formatShift(row.shift)}</Copy><Status>{row.status}</Status><Copy>{row.tasks.map(t=>taskLabels[t]).join(' · ')}</Copy>
+    {read.value?.rows.map(row=><Panel key={row.id}><ScheduleAudit key={`${row.id}/${row.version}`} id={row.id} operations/><Header>{row.user.displayName}</Header><Copy>{row.businessDate.slice(0,10)} · {formatShift(row.shift)}</Copy><Status>{row.status}</Status><Copy>{row.tasks.map(t=>taskLabels[t]).join(' · ')}</Copy>
       {row.businessDate.slice(0,10)>businessToday()&&row.status!=='CANCELLED'?<Action secondary label={row.status==='SCHEDULED'?'Điều chỉnh ca':'Sửa nhiệm vụ'} disabled={!ready} onPress={()=>{clear();setEdit(row);setDay(row.businessDate.slice(0,10));setInput(row.businessDate.slice(0,10));setShift(row.shift);setTasks(row.tasks);}}/>:null}
       {row.businessDate.slice(0,10)>businessToday()&&row.status==='CANCELLED'?<Action secondary label="Chọn khôi phục ca" disabled={!ready} onPress={()=>{clear();setEdit(row);setDay(row.businessDate.slice(0,10));setInput(row.businessDate.slice(0,10));setShift(row.shift);setTasks(row.tasks);}}/>:null}
     </Panel>)}

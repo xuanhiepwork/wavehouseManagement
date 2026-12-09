@@ -103,6 +103,7 @@ export const kitchenApi = {
   postBatch: async (id: string) => data<KitchenBatch>(await call<unknown>(`/kitchen/batches/${validSegment(id)}/post`, 'POST')),
 };
 export const fieldApi = {
+  assignmentHistory: async(id:string,operations:boolean,signal?:AbortSignal)=>call<{items:{id:string;action:string;reason:string|null;amendmentId:string|null;createdAt:string;actor:{displayName:string}}[];truncated:boolean}>(`/scheduling/${operations?'operations/':''}assignments/${validSegment(id)}/history`,'GET',undefined,signal),
   workContext: async (date: string, signal?: AbortSignal): Promise<WorkContext> => {
     const result = await call<unknown>(`/sales-reports/work-context${qs({businessDate:date})}`, 'GET', undefined, signal);
     if (!object(result) || !Array.isArray(result.branches) || !Array.isArray(result.assignments)) throw new FieldApiError('MALFORMED');

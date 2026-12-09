@@ -24,8 +24,7 @@ comma-separated list of browser origins; otherwise all origins are allowed.
 - `GET /health`: 200 with `{"status":"ok"}` when PostgreSQL is reachable;
   otherwise 503 with `{"status":"unavailable"}`.
 - `GET /api-docs/`: Swagger UI; `/api-docs.json`: OpenAPI schema.
-- Socket.IO `update_inventory` relays its payload as `inventory_changed`.
-  This is a scaffold event and does not validate or persist inventory.
+- Socket.IO namespace connections are disabled; the former unauthenticated `update_inventory` relay is removed. Inventory state is served by authenticated REST APIs. External realtime clients require a separately reviewed authenticated contract.
 
 Run `npm test` for compilation and database-free unit/regression tests.
 `npm run prisma:validate` and client generation use the offline config.
@@ -535,3 +534,13 @@ desktop và toàn bộ hồi quy W7.2/W7.3/W7.4. Không có kiểm tra nào đư
 ```
 npx vercel@latest deploy --logs
 ```
+
+<!-- WAVEHOUSE-BACKEND-README-FINAL-D-R1 -->
+## V2 — Socket.IO security checkpoint (Batch D)
+
+This checkpoint supersedes any earlier documentation describing an active `update_inventory` / `inventory_changed` relay.
+
+- Socket.IO namespace connections are disabled; the former unauthenticated `update_inventory` relay is removed. Inventory state is served by authenticated REST APIs. External realtime clients require a separately reviewed authenticated contract.
+- This is the intended Batch D behavior; application QA remains NOT RUN until the consolidated QA phase.
+
+<!-- END WAVEHOUSE-BACKEND-README-FINAL-D-R1 -->

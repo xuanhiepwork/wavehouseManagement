@@ -1,3 +1,4 @@
+import { ScheduleAudit } from './ScheduleAudit.tsx';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
 import { OperationsRosterScreen } from './OperationsRosterScreen.tsx';
@@ -58,7 +59,7 @@ function SalesRosterScreen({onOperations}:{onOperations?:()=>void}){
       <Header>Ca muốn xếp</Header><Selection options={shifts} value={shift} onChange={v=>{setAmendId(null);setReplacement('');setReason('');setShift(v);setWorker('');setConfirm(false);}}/>
     </Panel>
     <FieldListHeading title="Ca đã phân công" count={roster.value ? assignments.filter(a=>a.shift===shift).length : undefined} unit="ca"/>
-    {assignments.filter(a=>a.shift===shift).map(a=><Panel key={a.id}>
+    {assignments.filter(a=>a.shift===shift).map(a=><Panel key={a.id}><ScheduleAudit key={`${a.id}/${a.version}`} id={a.id}/>
       <Header>{a.user?.displayName??'Nhân viên'}</Header>
       <Copy>{a.branch?.name??'Quầy'} · {formatShift(a.shift)}</Copy><Status>{a.status==='DRAFT'?'Nháp':a.status==='SCHEDULED'?'Chính thức':'Đã hủy'}</Status>
       {a.status==='SCHEDULED'&&day>businessToday()?<>
