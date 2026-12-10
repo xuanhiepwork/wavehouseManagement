@@ -1,6 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import type { InventoryMovementKind } from '../generated/prisma/enums';
 import { UUID_RE } from '../utils/admin-api';
+import { isGeneralManager } from './workforce-policy';
 
 export type StockChange = {
     branchId: string;
@@ -49,7 +50,7 @@ export async function applyInventoryMovement(
     const [branch, ingredient, actor] = await Promise.all([
         tx.branch.findUnique({
             where: { id: branchId },
-            select: { isActive: true },
+            select: { isActive: true, areaId: true },
         }),
         tx.ingredient.findUnique({
             where: { id: ingredientId },
@@ -61,6 +62,9 @@ export async function applyInventoryMovement(
                 isActive: true,
                 role: true,
                 branchId: true,
+                areaId: true,
+                workKind: true,
+                area: { select: { isActive: true } },
             },
         }),
     ]);
@@ -72,13 +76,28 @@ export async function applyInventoryMovement(
         );
     }
 
-    if (
-        !actor?.isActive ||
-        (
-            actor.role !== 'ADMIN' &&
-            actor.branchId !== branchId
-        )
-    ) {
+    if (!actor?.isActive) {
+        throw new InventoryError('Inventory access denied', 403);
+    }
+
+    // B6 approvals use the V2 manager scope; all other movement kinds retain
+    // the existing branch-only permission. An area never gains access via
+    // a legacy branchId. The count must already have been approved in this tx.
+    if (kind === 'COUNT_ADJUSTMENT') {
+        const allowed = actor.role === 'ADMIN' || isGeneralManager(actor) ||
+            (actor.role === 'BRANCH_MANAGER' && actor.workKind === 'SALES' &&
+                (actor.areaId ? actor.area?.isActive === true && branch.areaId === actor.areaId
+                    : actor.branchId === branchId));
+        if (!allowed) throw new InventoryError('Inventory access denied', 403);
+        const count = await tx.shiftStockCount.findUnique({
+            where: { id: sourceId },
+            select: { branchId: true, status: true, approvedById: true, createdById: true },
+        });
+        if (!count || count.branchId !== branchId || count.status !== 'APPROVED' ||
+            count.approvedById !== actorId || count.createdById === actorId) {
+            throw new InventoryError('Inventory access denied', 403);
+        }
+    } else if (actor.role !== 'ADMIN' && actor.branchId !== branchId) {
         throw new InventoryError('Inventory access denied', 403);
     }
 

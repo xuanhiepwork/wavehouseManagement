@@ -6,6 +6,7 @@ import { Link, usePathname } from 'expo-router';
 import { getAuthSnapshot, subscribeAuth } from './session.ts';
 import { BrandBottomNav } from '../navigation/BrandBottomNav.tsx';
 import { roleLabel } from '../navigation/work-items.ts';
+import { canOpenRoute } from '../navigation/role-policy.ts';
 import { BrandSignIn } from '../design/doclap/BrandSignIn';
 import { palette } from '../design/tokens.ts';
 
@@ -24,11 +25,11 @@ const styles = StyleSheet.create({
 });
 
 /** Keep the same route-level auth boundary and unchanged session implementation. */
-export function AuthGate({ children }: { children: ReactNode }) {
-  const { user } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
+export function AuthGate({ children, route }: { children: ReactNode; route?: string }) {
+  const { user, generation } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
   const pathname = usePathname();
   // Only root tabs hide the native Stack header; nested routes already have one.
-  const isTabScreen = pathname === '/' || pathname === '/work' || pathname === '/camera' || pathname === '/history' || pathname === '/account';
+  const isTabScreen = ['/', '/work', '/camera', '/history', '/account'].includes(route ?? pathname);
   if (!user) return <BrandSignIn />;
   return <SafeAreaView edges={isTabScreen ? ['top'] : []} style={styles.root}>
     <View style={styles.header}>
@@ -43,7 +44,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
         </Pressable>
       </Link>
     </View>
-    <View style={styles.body}>{children}</View>
+    <View style={styles.body} key={generation}>{canOpenRoute(user, route ?? pathname) ? children :
+      <View style={{padding:20,gap:16}}><Text accessibilityRole="alert" style={styles.brand}>Không có quyền mở chức năng này</Text>
+        <Text style={styles.detail}>Tài khoản hiện tại không thuộc nhóm nghiệp vụ này.</Text>
+        <Link href="/work" style={styles.accountText}>Về Công việc</Link></View>}</View>
     <BrandBottomNav />
   </SafeAreaView>;
 }

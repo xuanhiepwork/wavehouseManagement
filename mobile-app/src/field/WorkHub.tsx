@@ -5,7 +5,7 @@ import { BrandCard } from '../design/doclap/BrandCard';
 import { BrandHubLayout, BrandSectionTitle } from '../design/doclap/BrandHubLayout';
 import { palette, spacing } from '../design/doclap/theme';
 import { SuggestedList, WorkGrid } from '../navigation/WorkCards.tsx';
-import { roleLabel, suggestedItems, workItemsFor } from '../navigation/work-items.ts';
+import { roleLabel, suggestedItems, workGroupsFor, scopeLabel } from '../navigation/work-items.ts';
 import type { WorkItem } from '../navigation/work-items.ts';
 
 function matchItem(item: WorkItem, query: string): boolean {
@@ -17,14 +17,15 @@ function matchItem(item: WorkItem, query: string): boolean {
 export function WorkHub() {
   const { user } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
   const [search, setSearch] = useState('');
-  const items = useMemo(() => user ? workItemsFor(user) : [], [user]);
+  const groups = useMemo(() => user ? workGroupsFor(user) : [], [user]);
+  const items = useMemo(() => groups.flatMap(g => g.items), [groups]);
   const recommendations = useMemo(() => suggestedItems(), []);
   const query = search.trim().toLocaleLowerCase('vi-VN');
   const shown = items.filter(item => matchItem(item, query));
   const shownRecommendations = recommendations.filter(item => matchItem(item, query));
   if (!user) return null;
   return <BrandHubLayout eyebrow="ĐỘC LẬP · CÔNG VIỆC" title="Nhiệm vụ của bạn"
-    description={`${roleLabel(user)} · Chỉ hiển thị thao tác thuộc nhóm quyền của tài khoản`}
+    description={`${roleLabel(user)} · ${scopeLabel(user)}`}
     footer="Thông tin và quyền thực hiện cuối cùng được xác nhận tại màn hình nghiệp vụ và máy chủ. Khi mạng yếu, kiểm tra trạng thái trước khi gửi lại thao tác ghi.">
     <BrandCard>
       <View style={styles.searchGroup}>
@@ -33,7 +34,7 @@ export function WorkHub() {
           value={search}
           onChangeText={setSearch}
           accessibilityLabel="Tìm trong công việc và danh mục"
-          placeholder="Ví dụ: bán hàng, kiểm kê, phân ca..."
+          placeholder="Tìm trong nghiệp vụ được cấp quyền..."
           placeholderTextColor={palette.textSecondary}
           autoCapitalize="none"
           autoCorrect={false}
@@ -47,11 +48,11 @@ export function WorkHub() {
       </View>
     </BrandCard>
     <BrandSectionTitle subtitle={`${shown.length} / ${items.length} mục nghiệp vụ được hiển thị`}>Công việc chính</BrandSectionTitle>
-    {shown.length ? <WorkGrid items={shown} />
+    {shown.length ? groups.map(group => { const visible = group.items.filter(item => matchItem(item, query)); return visible.length ? <View key={group.title} style={styles.list}><BrandSectionTitle>{group.title}</BrandSectionTitle><WorkGrid items={visible}/></View> : null; })
       : <BrandCard><Text allowFontScaling style={styles.empty}>{items.length === 0
         ? 'Tài khoản chưa được phân công công việc. Vui lòng liên hệ quản lý.'
         : 'Không có công việc phù hợp từ khóa. Bạn có thể xóa tìm kiếm để xem tất cả.'}</Text></BrandCard>}
-    <BrandSectionTitle subtitle="Tra cứu danh mục nguyên liệu, sản phẩm và công thức">Đề Xuất</BrandSectionTitle>
+    <BrandSectionTitle subtitle="Tra cứu danh mục nguyên liệu, sản phẩm và công thức">Tra cứu danh mục</BrandSectionTitle>
     <View style={styles.list}>{shownRecommendations.length ? <SuggestedList items={shownRecommendations} />
       : <BrandCard><Text allowFontScaling style={styles.empty}>Không có danh mục phù hợp từ khóa.</Text></BrandCard>}</View>
   </BrandHubLayout>;

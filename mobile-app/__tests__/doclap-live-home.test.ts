@@ -5,24 +5,24 @@ import { displayBusinessDay, liveHomeFor } from '../src/field/home-model.ts';
 
 function account(role: MobileUser['role'], workKind: MobileUser['workKind'] = null): MobileUser {
   return { id: 'user', email: 'employee@example.test', displayName: 'Nhân viên',
-    role, workKind, branchId: null, areaId: null };
+    role, workKind, branchId: workKind==='STORE'?'branch':null, areaId: workKind==='SALES'&&role!=='ADMIN'?'area':null };
 }
 
 test('sales homepage uses authorized real feature routes without invented workflow links', () => {
   const model = liveHomeFor(account('STAFF', 'SALES'));
   assert.deepEqual(model.work.map(item => item.href),
     ['/field/sales', '/field/receiving', '/field/inventory', '/field/schedule']);
-  assert.equal(model.roleLabel, 'Nhân viên bán hàng (tài khoản cũ)');
+  assert.equal(model.roleLabel, 'Nhân viên quầy');
 });
 
 test('operations homepage exposes delivery, schedule and kitchen actions', () => {
   const model = liveHomeFor(account('STAFF', 'KITCHEN_DELIVERY'));
-  assert.deepEqual(model.work.map(item => item.href), ['/field/deliveries', '/field/schedule', '/field/kitchen', '/field/writeoffs']);
+  assert.deepEqual(model.work.map(item => item.href), ['/field/kitchen', '/field/writeoffs', '/field/deliveries', '/field/schedule']);
   assert.match(model.heroDescription, /dừng xe an toàn/);
 });
 
 test('manager and admin actions preserve existing permission-scoped destinations', () => {
-  const manager = liveHomeFor(account('BRANCH_MANAGER'));
+  const manager = liveHomeFor(account('BRANCH_MANAGER', 'SALES'));
   const admin = liveHomeFor(account('ADMIN'));
   assert.ok(manager.work.some(item => item.href === '/field/roster'));
   assert.ok(!manager.work.some(item => item.href === '/field/deliveries'));
@@ -33,7 +33,7 @@ test('manager and admin actions preserve existing permission-scoped destinations
 test('unassigned staff receives no operational shortcuts', () => {
   const model = liveHomeFor(account('STAFF'));
   assert.deepEqual(model.work, []);
-  assert.equal(model.roleLabel, 'Nhân viên');
+  assert.equal(model.roleLabel, 'Tài khoản chưa đủ phân quyền');
 });
 
 test('recommendations link only to existing read-only catalogue routes', () => {

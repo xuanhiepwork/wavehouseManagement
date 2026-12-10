@@ -46,6 +46,8 @@ export interface BrandDashboardProps {
   dayLabel?: string;
   /** Short guidance chosen for the authenticated role. */
   heroDescription?: string;
+  heroTitle?: string;
+  todayTitle?: string;
   /** Existing authenticated content, such as real shift assignments and request state. */
   todayContent?: React.ReactNode;
   onViewAllWork?: () => void;
@@ -70,6 +72,8 @@ export function BrandDashboard({
   locationLabel,
   dayLabel,
   heroDescription,
+  heroTitle = 'Không gian làm việc',
+  todayTitle = 'Thông tin hôm nay',
   todayContent,
   onViewAllWork,
   footerNote,
@@ -98,7 +102,7 @@ export function BrandDashboard({
         <Text style={styles.brandWordmark}>ĐỘC LẬP · CÀ PHÊ</Text>
         <View style={styles.brandRule} />
         <Text allowFontScaling style={styles.greeting}>Xin chào{displayName ? `, ${displayName}` : ''}</Text>
-        <Text allowFontScaling accessibilityRole="header" style={styles.heroTitle}>Không gian làm việc</Text>
+        <Text allowFontScaling accessibilityRole="header" style={styles.heroTitle}>{heroTitle}</Text>
         {heroDescription ? <Text allowFontScaling style={styles.heroDescription}>{heroDescription}</Text> : null}
         <View style={styles.chips}>
           <View style={styles.chip}><Text style={styles.chipText}>{roleLabel}</Text></View>
@@ -109,7 +113,7 @@ export function BrandDashboard({
 
       {todayContent ? (
         <View style={styles.section}>
-          <Text allowFontScaling style={styles.sectionTitle}>Thông tin hôm nay</Text>
+          <Text allowFontScaling style={styles.sectionTitle}>{todayTitle}</Text>
           {todayContent}
         </View>
       ) : null}

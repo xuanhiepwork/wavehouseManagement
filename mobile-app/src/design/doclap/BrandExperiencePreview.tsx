@@ -85,8 +85,10 @@ export function BrandExperiencePreview() {
       {(tab === 'home' || tab === 'work') ? (
         <BrandDashboard
           roleLabel={model.roleLabel}
+          heroTitle={model.heroTitle}
+          todayTitle={model.todayTitle}
           heroDescription={model.heroDescription}
-          locationLabel="Địa điểm minh họa"
+          locationLabel={model.scopeLabel}
           workTitle={tab === 'work' ? 'Danh sách công việc' : 'Công việc hôm nay'}
           workSubtitle={tab === 'work' ? 'Chọn một nghiệp vụ để xem thao tác' : 'Các thao tác thường dùng'}
           actions={actions}

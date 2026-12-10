@@ -1,4 +1,5 @@
 import type { MobileUser } from '../auth/session.ts';
+import { isManagement, isChain, positionOf } from '../navigation/role-policy.ts';
 
 export type ReviewDecision = 'POSTED' | 'REJECTED';
 export type Classification = 'SHORTAGE' | 'DAMAGED' | 'COUNT_ERROR' | 'OTHER';
@@ -19,11 +20,10 @@ export const classifications:readonly {code:Classification;label:string}[] = [
 const reasons:Record<string,string> = {EXPIRED:'Hết hạn',DAMAGED:'Hư hỏng',SPOILAGE:'Hao hụt chế biến/bảo quản',LOSS:'Mất mát',COUNT_VARIANCE:'Thiếu sau kiểm kê'};
 export function classificationLabel(value:string|null){return classifications.find(x=>x.code===value)?.label??(value||'Chưa phân loại');}
 export function writeOffReason(value:string){return reasons[value]??value;}
-export function canSeeReconciliation(user:MobileUser|null){return !!user&&(user.role==='ADMIN'||(user.role==='BRANCH_MANAGER'&&(user.workKind==='GENERAL_MANAGER'?user.areaId===null&&user.branchId===null:!!user.areaId)));}
-export function canSeeWriteOffs(user:MobileUser|null){return canSeeReconciliation(user)||!!user&&(user.role==='STAFF'&&user.workKind==='KITCHEN_DELIVERY');}
+export function canSeeReconciliation(user:MobileUser|null){return isManagement(user);}
+export function canSeeWriteOffs(user:MobileUser|null){return isManagement(user)||positionOf(user)==='OPERATIONS_STAFF';}
 export function canReviewStock(user:MobileUser|null, record:Pick<ReviewRecord,'status'|'createdById'>, receivedById?:string|null){
-  return !!user&&(user.role==='ADMIN'||(user.role==='BRANCH_MANAGER'&&user.workKind==='GENERAL_MANAGER'&&user.areaId===null&&user.branchId===null))
-    &&record.status==='SUBMITTED'&&record.createdById!==user.id&&receivedById!==user.id;
+  return !!user&&isChain(user)&&record.status==='SUBMITTED'&&record.createdById!==user.id&&receivedById!==user.id;
 }
 export function canResolveDiscrepancy(user:MobileUser|null, record:DiscrepancyRecord){return !!user&&canSeeReconciliation(user)&&record.status==='OPEN'&&record.stop.receivedById!==user.id;}
 export function validExplanation(value:string){const length=value.trim().length;return length>=10&&length<=500;}

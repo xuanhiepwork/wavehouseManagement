@@ -24,7 +24,7 @@ function signOut() {
     } },
   ]);
 }
-function ChangePasswordPanel() {
+export function ChangePasswordPanel() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');

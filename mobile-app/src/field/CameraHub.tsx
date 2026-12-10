@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { getAuthSnapshot } from '../auth/session.ts';
+import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
+import { evidenceKindsFor } from '../navigation/role-policy.ts';
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { listSavedEvidence, savedImageSource, uploadEvidence, verifySavedEvidence,
@@ -37,11 +38,14 @@ function suggestedKind(type:string):EvidenceKind {
 export function CameraHub({targetType,targetId,initialKind}: {
   targetType?:unknown;targetId?:unknown;initialKind?:unknown;
 }) {
+  const {user,generation}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
   const target = parseEvidenceTarget(targetType,targetId);
+  const allowed=evidenceKindsFor(user,target.type);
+  if (!allowed.length) return <BrandHubLayout eyebrow="ĐỘC LẬP · CAMERA" title="Không có quyền" description="Tài khoản không được sử dụng minh chứng cho loại phiếu này."><BrandButton title="Về công việc" onPress={()=>router.replace('/work')} /></BrandHubLayout>;
   // Re-mount target-specific state when navigating to a different business document.
-  return <CameraHubContent key={`${target.type}:${target.id}`} target={target} initialKind={initialKind}/>;
+  return <CameraHubContent key={`${generation}:${target.type}:${target.id}`} target={target} initialKind={initialKind} allowed={allowed}/>;
 }
-function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKind?:unknown}) {
+function CameraHubContent({target,initialKind,allowed}: {target:EvidenceTarget;initialKind?:unknown;allowed:readonly EvidenceKind[]}) {
   const snapshot = useSyncExternalStore(subscribeEvidence,getEvidenceSnapshot,getEvidenceSnapshot);
   const drafts = evidenceFor(target,snapshot);
   const [category,setCategory] = useState<EvidenceKind>(() =>
@@ -126,10 +130,7 @@ function CameraHubContent({target,initialKind}: {target:EvidenceTarget;initialKi
   };
   const inProgress = useRef(false);
   const selected = drafts.find(draft=>draft.id===selectedId)??drafts[0]??null;
-  const kinds = target.type==='trip' ? CATEGORIES.filter(item=>item.key==='delivery')
-    : target.type==='stop' ? CATEGORIES.filter(item=>item.key==='receiving'||item.key==='damage')
-    : target.type==='count' ? CATEGORIES.filter(item=>item.key==='inventory'||item.key==='damage')
-    : CATEGORIES;
+  const kinds = CATEGORIES.filter(item=>allowed.includes(item.key));
   const kind = kinds.some(item=>item.key===category) ? category : kinds[0].key;
 
   // Library imports remain explicitly separate: they do not prove original time or location.

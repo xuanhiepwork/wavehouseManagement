@@ -3,6 +3,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
 import { fieldApi } from './field.api.ts';
+import { isSalesPosition } from '../navigation/role-policy.ts';
 import { EvidenceContextCard } from './EvidenceContextCard';
 import type { WorkShift } from './field.types.ts';
 import { FieldFormNotice, FieldFormQuantityInput, FieldFormReview, FieldFormSection, FieldFormToggle } from './FieldForm.ts';
@@ -13,19 +14,21 @@ export function InventoryScreen(){
   const {user}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
   const day=businessToday();const [shift,setShift]=useState<WorkShift>('MORNING');
   const [branchId,setBranchId]=useState('');const [page,setPage]=useState(1);
+  const [countDate,setCountDate]=useState(day);const [countDay,setCountDay]=useState(day);
+  const counts=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.counts(countDay,signal),[countDay]));
   const branches=useFieldRead(useCallback((signal:AbortSignal)=>fieldApi.branches(day,shift,signal),[day,shift]));
   const balances=useFieldRead(useCallback((signal:AbortSignal)=>branchId?fieldApi.inventory(branchId,page,signal):
     Promise.resolve({items:[],total:0,page}),[branchId,page]));
-  return <Page title="Tồn kho quầy" lead="Chọn quầy được phép xem theo ngày. Dữ liệu phải tải từ máy chủ, không lấy giá trị cũ làm số thực đếm.">
+  return <Page title={user?.workKind==='STORE'?'Tồn kho cửa hàng':'Tồn kho điểm bán'} lead="Chọn điểm bán được phép xem theo ngày. Dữ liệu phải tải từ máy chủ, không lấy giá trị cũ làm số thực đếm.">
     <Panel><Header>Ca cần xem</Header><Selection options={shifts} value={shift} onChange={v=>{setShift(v);setBranchId('');setPage(1);}}/>
-      <Header>Quầy được phân công</Header>
+      <Header>Điểm bán được cấp quyền</Header>
       {branches.value?.map(b=><Action key={b.id} secondary={branchId!==b.id}
         label={`${branchId===b.id?'✓ ':''}${b.name}`} onPress={()=>{setBranchId(b.id);setPage(1);}}/>)}
       {branches.value!==null&&branches.value.length===0?<FieldEmptyRecords title="Chưa có quầy được phân công" description="Hãy chọn ca khác hoặc liên hệ quản lý để kiểm tra phân công."/>:null}
       <LoadControl loading={branches.loading} error={branches.error} onRefresh={()=>{void branches.refresh();}}/>
     </Panel>
     {branchId?<>
-      {user?.workKind!=='GENERAL_MANAGER'&&<Action label="Bắt đầu kiểm kê quầy theo ca" onPress={()=>router.push({pathname:'/field/count-new',params:{branchId,shift}})}/>}
+      {isSalesPosition(user)&&<Action label="Bắt đầu kiểm kê theo ca" onPress={()=>router.push({pathname:'/field/count-new',params:{branchId,shift}})}/>}
       <FieldListHeading title="Tồn kho ghi nhận" count={balances.value?.total} unit="SKU"/>
       {balances.value?.items.map(item=><Panel key={item.ingredientId}>
         <Header>{item.ingredient?.name??'Nguyên liệu'}</Header>
@@ -40,6 +43,16 @@ export function InventoryScreen(){
       </View>:null}
       <LoadControl loading={balances.loading} error={balances.error} onRefresh={()=>{void balances.refresh();}}/>
     </>:null}
+    <Panel><Header>Phiếu kiểm kê đã ghi nhận</Header>
+      <FieldInput label="Ngày phiếu (YYYY-MM-DD)" value={countDate} onChangeText={setCountDate}/>
+      <Action secondary label="Xem phiếu theo ngày" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(countDate)} onPress={()=>setCountDay(countDate)}/>
+      <Copy small>Danh sách tối đa 50 phiếu theo ngày và phạm vi máy chủ cấp. Chọn ngày khác để tra cứu.</Copy>
+      {counts.value?.map(c=><Panel key={c.id}><Header>{formatShift(c.shift)} · {String(c.businessDate).slice(0,10)}</Header>
+        <Status>{c.status}</Status><Copy>Điểm bán: {branches.value?.find(b=>b.id===c.branchId)?.name??c.branchId}</Copy>
+        <Action secondary label="Mở phiếu kiểm kê" onPress={()=>router.push({pathname:'/field/count/[id]',params:{id:c.id}})}/></Panel>)}
+      {counts.value?.length===0?<Copy>Chưa có phiếu thuộc phạm vi tài khoản trong ngày này.</Copy>:null}
+      <LoadControl loading={counts.loading} error={counts.error} onRefresh={()=>{void counts.refresh();}}/>
+    </Panel>
     <Copy small>Không sửa trực tiếp số lượng tồn kho từ điện thoại. Mọi điều chỉnh phải qua nghiệp vụ kiểm kê/duyệt của Backend.</Copy>
   </Page>;
 }
@@ -115,11 +128,11 @@ export function CountScreen({id}: {id:string}) {
         <Copy>SKU: {item.ingredientId}</Copy><Copy>Đã đếm: {String(item.countedQuantity)}</Copy>
         <Copy small>Đối chiếu hệ thống: {item.expectedQuantity===null?'Chưa chốt':String(item.expectedQuantity)}</Copy>
       </Panel>)}
-      {['DRAFT','RETURNED'].includes(data.status)&&user?.role==='STAFF'?<>
+      {['DRAFT','RETURNED'].includes(data.status)&&isSalesPosition(user)&&data.createdById===user?.id?<>
         <Action secondary label="Sửa số lượng thực đếm" onPress={()=>router.push({pathname:'/field/count-edit',params:{id}})}/>
         <Action label="Chuẩn bị gửi phiếu duyệt" onPress={()=>setArmed('submit')}/>
       </>:null}
-      {data.status==='SUBMITTED'&&manager?<>
+      {data.status==='SUBMITTED'&&manager&&data.createdById!==user?.id?<>
         <Action label="Chuẩn bị duyệt kiểm kê" onPress={()=>setArmed('approve')}/>
         <Action secondary label="Trả phiếu về để bổ sung" onPress={()=>setArmed('return')}/>
       </>:null}
@@ -162,7 +175,7 @@ export function CountEditScreen({id}:{id:string}) {
     setValues(Object.fromEntries(record.items.map(item => [item.ingredientId, String(item.countedQuantity)])));
     setVerified(false);
   }
-  const editable=user?.role==='STAFF'&&!!record&&['DRAFT','RETURNED'].includes(record.status);
+  const editable=isSalesPosition(user)&&!!record&&record.createdById===user?.id&&['DRAFT','RETURNED'].includes(record.status);
   const valid=!!record?.items.length&&record.items.every(item=>parseQuantity(values[item.ingredientId]??''));
   return <Page title="Bổ sung phiếu kiểm kê" lead="Chỉ sửa phiếu bản nháp hoặc bị trả lại. Mọi số lượng là số thực đếm, không phải số hệ thống.">
     {record?<Panel>

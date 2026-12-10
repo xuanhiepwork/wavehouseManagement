@@ -174,7 +174,7 @@ export const fieldApi = {
     return {items:raw.items as StockBalance[],total:raw.total,page};
   },
   stockCount: async(id:string,signal?:AbortSignal)=>data<{
-    id:string;branchId:string;businessDate:string;shift:WorkShift;status:string;note:string|null;returnReason:string|null;
+    id:string;branchId:string;businessDate:string;shift:WorkShift;status:string;note:string|null;returnReason:string|null;createdById:string;
     items:{ingredientId:string;countedQuantity:string;expectedQuantity:string|null;variance:string|null}[];
   }>(await call<unknown>(`/shift-stock-counts/${validSegment(id)}`,'GET',undefined,signal)),
   createCount: async(payload:{branchId:string;businessDate:string;shift:WorkShift;note:string|null;

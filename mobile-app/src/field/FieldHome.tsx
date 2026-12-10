@@ -11,6 +11,7 @@ import { Copy, LoadControl, Status, Warning, businessToday, formatShift, useFiel
 import type { WorkContext, OperationAssignment, OperationsSummary } from './field.types.ts';
 import { displayBusinessDay, liveHomeFor } from './home-model.ts';
 import type { WorkItem } from '../navigation/work-items.ts';
+import { isSalesPosition, isManagement, positionOf } from '../navigation/role-policy.ts';
 
 const styles = StyleSheet.create({
   dailyCard: { gap: 11 },
@@ -33,9 +34,9 @@ export function FieldHome() {
   const { user } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
   const router = useRouter();
   const day = businessToday();
-  const sales = user?.role === 'STAFF' && (user.workKind === 'SALES' || user.workKind === 'STORE');
-  const courier = user?.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY';
-  const manager = user?.role === 'ADMIN' || user?.role === 'BRANCH_MANAGER';
+  const sales = isSalesPosition(user);
+  const courier = positionOf(user) === 'OPERATIONS_STAFF';
+  const manager = isManagement(user);
 
   // Preserve the existing behavior: sales assignments come from the real API,
   // while other roles do not trigger a sales-specific operational request.
@@ -68,7 +69,7 @@ export function FieldHome() {
             {read.value.assignments.map((assignment, index) => (
               <View key={`${assignment.branchId}-${assignment.shift}-${index}`} style={styles.assignmentGroup}>
                 <Text allowFontScaling style={styles.assignmentTitle}>
-                  {read.value?.branches.find((branch) => branch.id === assignment.branchId)?.name ?? 'Quầy'}
+                  {read.value?.branches.find((branch) => branch.id === assignment.branchId)?.name ?? (user.workKind === 'STORE' ? 'Cửa hàng' : 'Quầy')}
                 </Text>
                 <Status>{formatShift(assignment.shift)}</Status>
               </View>
@@ -110,6 +111,10 @@ export function FieldHome() {
       roleLabel={model.roleLabel}
       dayLabel={displayBusinessDay(day)}
       heroDescription={model.heroDescription}
+      heroTitle={model.heroTitle}
+      todayTitle={model.todayTitle}
+      workTitle={model.workTitle}
+      locationLabel={model.scopeLabel}
       todayContent={todayContent}
       actions={toActions(model.work)}
       recommendations={toActions(model.recommendations)}

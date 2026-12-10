@@ -60,7 +60,7 @@ export interface SalesReport {
     totals: { grossSales: string; netRecorded: string; salesDifference: string;expectedCash:string;cashDifference:string|null } };
 }
 export interface StockBalance { ingredientId: string; quantity: string; ingredient: { code: string; name: string; unit: string } }
-export interface StockCountSummary { id: string; branchId: string; businessDate: string; shift: WorkShift; status: string }
+export interface StockCountSummary { id: string; branchId: string; businessDate: string; shift: WorkShift; status: string; createdById: string }
 export interface OperationsSummary {
   businessDate: string; branchCount: number; pendingReceivingStops: number; receivedStops: number;
   discrepantStops: number; submittedSalesReports: number; submittedStockCounts: number;

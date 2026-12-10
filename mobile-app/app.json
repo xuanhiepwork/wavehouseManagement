@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Độc Lập Cà Phê",
-    "slug": "mobile-app",
+    "slug": "wavehouse",
     "scheme": "wavehouse",
     "version": "2.0.0",
     "orientation": "portrait",
@@ -26,6 +26,17 @@
     "plugins": [
       "expo-router",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "7b6f04c3-a2bd-4e1d-8695-bbbacf7f9839"
+      }
+    },
+    "owner": "doclapgroup"
   }
 }

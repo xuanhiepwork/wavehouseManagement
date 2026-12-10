@@ -38,7 +38,7 @@ export function ScheduleScreen() {
     return {assignments,operations:[]};
   },[selectedDay,allAreas,user?.areaId,selectedArea,operationsView]));
   const mutation=useSafeMutation();
-  return <Page title="Lịch làm việc" lead="Hiển thị đúng quầy, ngày và ca trên máy chủ. Lưu lịch rảnh chỉ cho chính tài khoản nhân viên.">
+  return <Page title={isOperations?'Lịch vận hành của tôi':isSales?'Lịch làm việc của tôi':'Tra cứu lịch phân công'} lead={isOperations?'Nhiệm vụ Bếp, Kho, Giao hàng theo lịch đã công bố.':'Hiển thị đúng điểm bán, ngày và ca trên máy chủ. Lưu lịch rảnh chỉ cho chính tài khoản nhân viên.'}>
     {allAreas?<Panel><Action label={operationsView?'Chuyển sang lịch bán hàng':'Chuyển sang lịch vận hành'} onPress={()=>setShowOperations(v=>!v)}/></Panel>:null}
     {allAreas&&!operationsView?<Panel>
       <Header>Chọn khu vực xem lịch</Header>

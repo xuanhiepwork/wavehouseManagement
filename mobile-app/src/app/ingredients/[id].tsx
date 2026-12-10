@@ -4,5 +4,5 @@ import { IngredientDetailScreen } from '../../ingredients/IngredientScreens';
 
 export default function IngredientDetailRoute() {
   const { id } = useLocalSearchParams();
-  return <AuthGate><IngredientDetailScreen id={id} /></AuthGate>;
+  return <AuthGate route="/ingredients/[id]"><IngredientDetailScreen id={id} /></AuthGate>;
 }

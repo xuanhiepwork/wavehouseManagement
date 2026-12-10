@@ -1,4 +1,5 @@
 import type { MobileUser } from '../auth/session.ts';
+import { isChain, positionOf } from '../navigation/role-policy.ts';
 
 export type KitchenIngredient = { id: string; code: string; name: string; unit: string };
 export type KitchenWarehouse = { id: string; code: string; name: string; isActive: boolean };
@@ -13,8 +14,7 @@ export type BatchDraft = { code: string; note: string; inputs: KitchenLine[]; ou
 
 /** Visibility only: server enforces warehouse grants on every read and write. */
 export function canSeeKitchen(user: MobileUser): boolean {
-  return user.role === 'ADMIN' || (user.role === 'BRANCH_MANAGER' && user.workKind === 'GENERAL_MANAGER' && user.areaId === null && user.branchId === null)
-    || (user.role === 'STAFF' && user.workKind === 'KITCHEN_DELIVERY');
+  return isChain(user) || positionOf(user) === 'OPERATIONS_STAFF';
 }
 const quantity = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
 const price = /^(?:0|[1-9]\d{0,13})(?:\.\d{1,4})?$/;
