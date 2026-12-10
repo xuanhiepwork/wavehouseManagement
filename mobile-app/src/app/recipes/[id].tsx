@@ -4,5 +4,5 @@ import { RecipeDetailScreen } from '../../recipes/RecipeScreens';
 
 export default function RecipeDetailRoute() {
   const { id } = useLocalSearchParams();
-  return <AuthGate><RecipeDetailScreen id={id} /></AuthGate>;
+  return <AuthGate route="/recipes/[id]"><RecipeDetailScreen id={id} /></AuthGate>;
 }

@@ -92,3 +92,39 @@ describe('Mobile Backend authentication contract', () => {
     assert.equal(fetch.mock.calls.length, 0);
   });
 });
+
+
+describe('Mobile password change contract', () => {
+  const next = 'synthetic-password-new';
+  it('sends one authenticated request, then clears the revoked session', async () => {
+    beginAuthSession(accessToken, user);
+    const fetch = mock.fn<typeof globalThis.fetch>(async () => new Response(null, {status:204}));
+    await createMobileAuthClient({baseUrl,fetch}).changePassword('old-synthetic', next);
+    assert.equal(fetch.mock.calls.length,1);
+    const [url, init] = fetch.mock.calls[0].arguments;
+    assert.equal(url, `${baseUrl}/auth/change-password`);
+    assert.equal(init?.method,'POST');
+    assert.deepEqual(JSON.parse(String(init?.body)),{currentPassword:'old-synthetic',newPassword:next});
+    assert.equal((init?.headers as Record<string,string>).Authorization,`Bearer ${accessToken}`);
+    assert.equal(currentAccessToken(),null);
+  });
+  it('does not retry uncertain writes and clears only the original session', async () => {
+    beginAuthSession(accessToken,user);
+    const fetch = mock.fn<typeof globalThis.fetch>(async () => {beginAuthSession('B'.repeat(43),user);throw Error('network');});
+    await assert.rejects(createMobileAuthClient({baseUrl,fetch}).changePassword('old-synthetic',next),{code:'UNCERTAIN'});
+    assert.equal(fetch.mock.calls.length,1);
+    assert.equal(currentAccessToken(),'B'.repeat(43));
+  });
+  it('keeps the session when the server rejects the current password', async () => {
+    beginAuthSession(accessToken,user);
+    const fetch = mock.fn<typeof globalThis.fetch>(async () => response({},400));
+    await assert.rejects(createMobileAuthClient({baseUrl,fetch}).changePassword('old-synthetic',next),{code:'REJECTED'});
+    assert.equal(currentAccessToken(),accessToken);
+  });
+  it('rejects invalid new passwords without sending a request', async () => {
+    beginAuthSession(accessToken,user);
+    const fetch = mock.fn<typeof globalThis.fetch>();
+    await assert.rejects(createMobileAuthClient({baseUrl,fetch}).changePassword('old','short'),{code:'INVALID_INPUT'});
+    assert.equal(fetch.mock.calls.length,0);
+  });
+});

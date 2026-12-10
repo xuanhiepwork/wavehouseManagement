@@ -4,5 +4,5 @@ import { ProductDetailScreen } from '../../products/ProductScreens';
 
 export default function ProductDetailRoute() {
   const { id } = useLocalSearchParams();
-  return <AuthGate><ProductDetailScreen id={id} /></AuthGate>;
+  return <AuthGate route="/products/[id]"><ProductDetailScreen id={id} /></AuthGate>;
 }

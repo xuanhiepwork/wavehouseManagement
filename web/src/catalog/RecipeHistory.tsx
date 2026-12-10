@@ -177,7 +177,7 @@ function HistoryPage({ client, productId, size, page, onPageChange, onViewRecipe
           && <div className="history-lifecycle-actions"><button type="button" disabled={lifecycleDisabled}
             onClick={event => { void lifecycle.begin('deactivate', active.data!, event.currentTarget) }}>Ngừng kích hoạt phiên bản {active.data.version}</button></div>}</>}
     </section>
-    <section aria-label="Lịch sử phiên bản công thức" aria-busy={history.loading}>
+    <section aria-label="Tất cả phiên bản công thức" aria-busy={history.loading}>
       <h3>Tất cả phiên bản công thức</h3>
       <p className="muted">Phiên bản đang và ngừng hoạt động theo thứ tự máy chủ. Trạng thái được ghi nhận tại mỗi lần tải.</p>
       {history.loading && <p className="feedback" role="status">Đang tải lịch sử công thức…</p>}

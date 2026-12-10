@@ -217,13 +217,13 @@ export function useRecipeLifecycle(client: RecipeLifecycleClient, lock: RecipeMu
     if (!current(token)) return
     // POST confirmation is permanent even if any subsequent GET fails.
     wasConfirmed.current = true; setConfirmed(true); transition('reconciling')
-    setMessage(`Công thức ${attempt.action === 'activate' ? 'activation' : 'deactivation'} đã được xác nhận. Đang tải lại dữ liệu máy chủ…`)
+    setMessage(`Công thức ${attempt.action === 'activate' ? 'kích hoạt' : 'ngừng kích hoạt'} đã được xác nhận. Đang tải lại dữ liệu máy chủ…`)
     onInvalidated()
     try {
       const result = await readSnapshot(client, attempt)
       if (!current(token)) return
       remember(result)
-      setMessage(`Công thức ${attempt.action === 'activate' ? 'activation' : 'deactivation'} đã được xác nhận. Đã tải lại dữ liệu máy chủ.`)
+      setMessage(`Công thức ${attempt.action === 'activate' ? 'kích hoạt' : 'ngừng kích hoạt'} đã được xác nhận. Đã tải lại dữ liệu máy chủ.`)
     } catch (error) {
       if (!current(token)) return
       setMessage(`Thao tác được xác nhận nhưng dữ liệu hiển thị có thể cũ. Chỉ tải lại dữ liệu máy chủ. ${safeMessage(error)}`)

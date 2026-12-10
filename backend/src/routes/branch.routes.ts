@@ -191,7 +191,7 @@ export function createBranchRouter(prisma: PrismaClient) {
                 }
                 return { data: await tx.branch.update({ where: { id }, data, select: branchSelect }) };
             }, { isolationLevel: 'Serializable' });
-            if ('error' in result) return void res.status(result.status).json({ error: result.error });
+            if (result.status !== undefined) return void res.status(result.status).json({ error: result.error });
             res.json({ data: result.data });
         } catch (error) {
             if (prismaErrorCode(error) === 'P2034') return void res.status(409).json({ error: 'Điểm bán vừa thay đổi. Tải lại trước khi thử lại.' });

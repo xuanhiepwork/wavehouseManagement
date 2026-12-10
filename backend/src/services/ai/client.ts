@@ -165,7 +165,7 @@ export async function requestAiForecast(request: AiForecastRequest): Promise<AiF
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(endpoint, {
-      method: 'POST', headers: {
+      method: 'POST', redirect: 'error', headers: {
         'Content-Type': 'application/json',
         'X-WaveHouse-AI-Key': key,
       }, body, signal: controller.signal,

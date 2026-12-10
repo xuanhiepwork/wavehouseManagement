@@ -3,6 +3,7 @@ import type { AuthSession } from '../auth';
 import { apiRequest } from '../api';
 import './SchedulingPage.css';
 import OperationsSchedulePage from './OperationsSchedulePage';
+import ScheduleAudit from './ScheduleAudit';
 
 type Shift = 'MORNING' | 'AFTERNOON' | 'EVENING';
 type Area = { id: string; code: string; name: string; isActive: boolean };
@@ -37,6 +38,8 @@ export default function SchedulingPage({ session }: { session: AuthSession }) {
 function SalesSchedulingPage({ session }: { session: AuthSession }) {
     const manager = session.user.role !== 'STAFF';
     const [week, setWeek] = useState(() => monday(new Date()));
+    const [businessToday, setBusinessToday] = useState(() => new Date(Date.now()+7*3600000).toISOString().slice(0,10));
+    useEffect(() => { const timer = window.setInterval(() => setBusinessToday(new Date(Date.now()+7*3600000).toISOString().slice(0,10)), 30_000); return () => window.clearInterval(timer); }, []);
     const [areas, setAreas] = useState<Area[]>([]);
     const [areaId, setAreaId] = useState('');
     const [branches, setBranches] = useState<Branch[]>([]);
@@ -75,6 +78,8 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
     useEffect(() => {
         if (!areaId) return;
         let active = true;
+        void Promise.resolve().then(() => {
+        if (!active) return;
         setLoading(true); setBranches([]); setEmployees([]); setAvailability([]); setAssignments([]); setPlans([]); setMoveTargets({}); setAmend(null); setReplacement(''); setAmendReason('');
         const from = week, to = offsetDay(week, 6);
         const query = new URLSearchParams({ from, to, areaId }).toString();
@@ -91,14 +96,17 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
             setBranchId(previous => b.items.some(item => item.id === previous && item.isActive && ['COUNTER','STORE'].includes(item.siteKind??'')) ? previous : b.items.find(b=>b.isActive && ['COUNTER','STORE'].includes(b.siteKind??''))?.id ?? '');
             setEmployeeId(previous => u.items.some(item => item.id === previous) ? previous : u.items.find(x => x.role === 'STAFF' && ['SALES','STORE'].includes(x.workKind))?.id ?? '');
         }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Không thể tải lịch.'); }).finally(()=>{if(active)setLoading(false);});
+        });
         return () => { active = false; };
     }, [session, areaId, week, revision, manager]);
 
     useEffect(() => {
         if (manager) return;
         let active = true;
-        setWeeklyLoaded(false);
         void (async () => {
+            await Promise.resolve();
+            if (!active) return;
+            setWeeklyLoaded(false);
             try {
                 const { data } = await apiRequest<{ data: { open: boolean; weekStart: string; weekEnd: string } }>(session, '/scheduling/registration-window');
                 const { items } = await apiRequest<{ items: Availability[] }>(session, `/scheduling/availability?${new URLSearchParams({ from: data.weekStart, to: data.weekEnd })}`);
@@ -160,7 +168,7 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
         catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể công bố.'); }
         finally { setBusy(false); }
     }
-    const future = (item:Assignment) => asDay(item.businessDate) > new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const future = (item:Assignment) => asDay(item.businessDate) > businessToday;
     const amendCandidates = amend ? employees.filter(u => u.id!==amend.userId && u.role==='STAFF' &&
         (branches.find(b=>b.id===amend.branchId)?.siteKind==='COUNTER'?u.workKind==='SALES':u.workKind==='STORE'&&u.branchId===amend.branchId) &&
         availability.some(a=>a.userId===u.id&&a.available&&asDay(a.businessDate)===asDay(amend.businessDate)&&a.shift===amend.shift) &&
@@ -262,7 +270,7 @@ function SalesSchedulingPage({ session }: { session: AuthSession }) {
                 <tbody>{assignments.map(item => <tr key={item.id}>
                     <td>{asDay(item.businessDate)}</td><td>{SHIFT_NAMES[item.shift]}</td><td>{item.user.displayName}</td>
                     <td>{item.branch.name}</td><td>{item.status === 'SCHEDULED' ? 'Chính thức' : item.status==='DRAFT'?'Nháp':'Đã hủy'}</td>
-                    {manager && <td>{item.status==='SCHEDULED'?(future(item)?<button type="button" disabled={busy||loading} onClick={()=>{setAmend(item);setReplacement('');setAmendReason('');}}>Thay nhân viên</button>:'Chỉ đọc'):<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
+                    {manager && <td><ScheduleAudit key={`${item.id}/${item.version}`} session={session} id={item.id}/>{item.status==='SCHEDULED'?(future(item)?<button type="button" disabled={busy||loading} onClick={()=>{setAmend(item);setReplacement('');setAmendReason('');}}>Thay nhân viên</button>:'Chỉ đọc'):<><button type="button" disabled={busy||loading} onClick={() => void changeAssignment(item, item.status === 'DRAFT' ? 'CANCELLED' : 'DRAFT')}>{item.status === 'DRAFT' ? 'Hủy nháp' : 'Khôi phục nháp'}</button>{targetPlans(item).length>0&&<><select aria-label="Điểm bán đích" value={moveTargets[item.id]??''} onChange={e=>setMoveTargets(prev=>({...prev,[item.id]:e.target.value}))}><option value="">Chọn ca đích</option>{targetPlans(item).map(p=><option key={p.id} value={p.branchId}>{p.branch.name}</option>)}</select><button type="button" disabled={busy||loading||!moveTargets[item.id]} onClick={()=>void changeAssignment(item,'DRAFT',moveTargets[item.id])}>Chuyển ca nháp</button></>}</>}</td>}
                 </tr>)}{!assignments.length && <tr><td colSpan={manager ? 6 : 5}>Chưa có phân công cho tuần này.</td></tr>}</tbody>
             </table></div>
         </section>

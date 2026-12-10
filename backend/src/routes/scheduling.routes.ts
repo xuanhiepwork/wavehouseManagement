@@ -3,6 +3,7 @@ import { Router, type Response } from 'express';
 import type { Prisma, PrismaClient, WorkShift } from '../generated/prisma/client';
 import { addDays, registrationWeek, validateWeeklySlots } from '../services/weekly-schedule-policy';
 import { canStaffSite, isFutureSlot, isOperationsStaff, readWeek, siteCapacity, validCoverage } from '../services/schedule-publication-policy';
+import { registerScheduleAudit } from './schedule-audit.routes';
 import { registerScheduleAmendments } from './schedule-amendment.routes';
 import { registerOperationsRoutes } from './operations-schedule.routes';
 import { UUID_RE, onlyKeys, prismaErrorCode, readBody } from '../utils/admin-api';
@@ -45,6 +46,7 @@ export function createSchedulingRouter(prisma: PrismaClient) {
 
     registerOperationsRoutes(router, prisma);
     registerScheduleAmendments(router, prisma);
+    registerScheduleAudit(router, prisma);
 
     // The old single-slot write cannot enforce a four-slot weekly minimum.
     router.post('/availability', (_req, res) => {

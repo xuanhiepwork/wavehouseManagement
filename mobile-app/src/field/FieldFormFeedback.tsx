@@ -51,7 +51,7 @@ export function FieldFormActions({ primaryLabel, onPrimaryPress, secondaryLabel,
 
 /** Displays a step number only; no step or approval is advanced automatically. */
 export function FieldFormProgress({ current, steps }: {
-  current: number; steps: ReadonlyArray<string>;
+  current: number; steps: readonly string[];
 }) {
   if (steps.length === 0) return null;
   return <View style={styles.progress} accessibilityRole="summary"

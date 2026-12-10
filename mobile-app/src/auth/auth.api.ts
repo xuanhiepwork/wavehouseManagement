@@ -1,5 +1,5 @@
 import { getCatalogBaseUrl } from '../config/catalog.ts';
-import { beginAuthSession, clearAuthSession, currentAccessToken } from './session.ts';
+import { beginAuthSession, clearAuthSession, clearAuthSessionIfTokenMatches, currentAccessToken } from './session.ts';
 import type { MobileUser } from './session.ts';
 
 const uuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -39,6 +39,18 @@ function errorForStatus(status: number): MobileAuthError {
 }
 function baseUrl(explicit?: string): string {
   try { return getCatalogBaseUrl(explicit); } catch { throw new MobileAuthError('CONFIGURATION'); }
+}
+export type PasswordChangeFailureCode = 'INVALID_INPUT' | 'REJECTED' | 'SESSION_EXPIRED' | 'RATE_LIMITED' | 'UNCERTAIN';
+const passwordChangeMessages: Record<PasswordChangeFailureCode, string> = {
+  INVALID_INPUT: 'Mật khẩu mới phải khác mật khẩu hiện tại và dài từ 12 đến 128 ký tự.',
+  REJECTED: 'Không thể đổi mật khẩu. Kiểm tra mật khẩu hiện tại và yêu cầu mật khẩu mới.',
+  SESSION_EXPIRED: 'Phiên làm việc không còn hợp lệ. Vui lòng đăng nhập lại.',
+  RATE_LIMITED: 'Quá nhiều lần thử. Vui lòng thử lại sau.',
+  UNCERTAIN: 'Chưa xác nhận được kết quả đổi mật khẩu. Hãy đăng nhập lại để kiểm tra, không tự gửi lại.',
+};
+export class PasswordChangeError extends Error {
+  readonly code: PasswordChangeFailureCode;
+  constructor(code: PasswordChangeFailureCode) { super(passwordChangeMessages[code]); this.name = 'PasswordChangeError'; this.code = code; }
 }
 export interface MobileAuthClientOptions {
   readonly baseUrl?: string;
@@ -83,6 +95,34 @@ export function createMobileAuthClient(options: MobileAuthClientOptions = {}) {
       } catch (error) {
         if (error instanceof MobileAuthError) throw error;
         throw new MobileAuthError(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK');
+      } finally { clearTimeout(timeout); }
+    },
+    /** A single authenticated write; never retry an uncertain mutation. */
+    async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+      if (!currentPassword.length || currentPassword.length > 1024 || newPassword.length < 12 || newPassword.length > 128 || currentPassword === newPassword) {
+        throw new PasswordChangeError('INVALID_INPUT');
+      }
+      const previous = currentAccessToken();
+      if (!previous) throw new PasswordChangeError('SESSION_EXPIRED');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      const url = `${base}/auth/change-password`;
+      try {
+        const response = await fetcher(url, { method: 'POST', redirect: 'error', credentials: 'omit',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${previous}` },
+          body: JSON.stringify({ currentPassword, newPassword }), signal: controller.signal });
+        if (controller.signal.aborted || response.redirected || (response.url && response.url !== url)) throw new PasswordChangeError('UNCERTAIN');
+        if (response.status === 204) { clearAuthSessionIfTokenMatches(previous); return; }
+        if ([401, 403, 409].includes(response.status)) {
+          clearAuthSessionIfTokenMatches(previous); throw new PasswordChangeError('SESSION_EXPIRED');
+        }
+        if (response.status === 400) throw new PasswordChangeError('REJECTED');
+        if (response.status === 429) throw new PasswordChangeError('RATE_LIMITED');
+        throw new PasswordChangeError('UNCERTAIN');
+      } catch (error) {
+        const failure = error instanceof PasswordChangeError ? error : new PasswordChangeError('UNCERTAIN');
+        if (failure.code === 'UNCERTAIN') clearAuthSessionIfTokenMatches(previous);
+        throw failure;
       } finally { clearTimeout(timeout); }
     },
     /** Clear local credentials immediately. Server-side logout is best-effort and never logs errors. */

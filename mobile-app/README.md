@@ -433,9 +433,13 @@ review.
 
 ---
 
-# Tạo địa chỉ domain tạm thời bằng Cloudflared
+# Di chuyển tới thư mục app-mobile
 ```
 cd mobile-app
+```
+
+# Tạo địa chỉ domain tạm thời bằng Cloudflared
+```
 cloudflared tunnel --url http://127.0.0.1:5001
 ```
 ## Lấy địa chỉ trên gắn vào [EXPO_PUBLIC_API_BASE_URL] tại file 'mobile-app/.env.local'
@@ -444,6 +448,12 @@ cloudflared tunnel --url http://127.0.0.1:5001
 # Khởi động dự án
 ```
 npx expo start --clear
+```
+
+# Khởi động máy ảo
+```
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" `
+    -avd WaveHouse_API36
 ```
 
 ---

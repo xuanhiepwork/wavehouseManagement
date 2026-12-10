@@ -3,7 +3,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { createMobileAuthClient } from '../../auth/auth.api.ts';
 import { clearAuthSession, getAuthSnapshot, subscribeAuth } from '../../auth/session.ts';
-import { roleLabel } from '../../navigation/work-items.ts';
+import { roleLabel, scopeLabel } from '../../navigation/work-items.ts';
+import { ChangePasswordPanel } from '../../field/AccountHub.tsx';
 import { BrandBadge } from './BrandBadge';
 import { BrandCard } from './BrandCard';
 import { BrandButton } from './BrandButton';
@@ -64,9 +65,9 @@ export function BrandAccountScreen() {
     <BrandCard style={styles.details}>
       <AccountRow label="Vai trò" value={roleLabel(user)} />
       <View style={styles.divider} />
-      <AccountRow label="Khu vực phụ trách" value={user.areaId ? 'Đã gán khu vực' : 'Chưa gán khu vực'} />
+      <AccountRow label="Phạm vi nghiệp vụ" value={scopeLabel(user)} />
       <View style={styles.divider} />
-      <AccountRow label="Quầy trực thuộc" value={user.branchId ? 'Đã gán quầy' : 'Không gắn quầy cố định'} />
+      <AccountRow label="Điểm bán trực thuộc" value={user.branchId ? 'Đã gán điểm bán' : 'Không gắn điểm bán cố định'} />
       <View style={styles.divider} />
       <AccountRow label="Phiên đăng nhập" value="Đang hoạt động" />
     </BrandCard>
@@ -80,6 +81,7 @@ export function BrandAccountScreen() {
       </Pressable>
     </View>
     <BrandCard variant="subtle"><Text style={styles.security}>Vì an toàn, phiên xác thực chỉ được giữ trong bộ nhớ của ứng dụng. Đăng xuất sẽ kết thúc phiên trên thiết bị này.</Text></BrandCard>
+    <ChangePasswordPanel />
     <BrandButton title="Đăng xuất" variant="outline" disabled={busy} loading={busy} onPress={confirmSignOut} fullWidth />
   </BrandHubLayout>;
 }

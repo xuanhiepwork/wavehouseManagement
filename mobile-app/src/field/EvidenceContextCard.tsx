@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
+import { evidenceKindsFor } from '../navigation/role-policy.ts';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { BrandButton } from '../design/doclap/BrandButton';
@@ -15,9 +17,10 @@ export function EvidenceContextCard({type, id, kind, label}: {
   kind:EvidenceKind;
   label:string;
 }) {
+  const {user}=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
   const snapshot = useSyncExternalStore(subscribeEvidence, getEvidenceSnapshot, getEvidenceSnapshot);
   const target = parseEvidenceTarget(type,id);
-  if (target.type === 'general') return null;
+  if (target.type === 'general' || !evidenceKindsFor(user,target.type).includes(kind)) return null;
   const drafts = evidenceFor(target,snapshot);
   return <BrandCard style={styles.card}>
     <Text style={styles.heading}>Ảnh minh chứng · {label}</Text>

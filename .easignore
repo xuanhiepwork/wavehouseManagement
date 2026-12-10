@@ -1,0 +1,65 @@
+& {
+    $ErrorActionPreference = "Stop"
+
+    Set-Location "D:\code\DoAn\WaveHouseManagement"
+
+    if (Test-Path .\.easignore) {
+        $existing = Get-Content .\.easignore -RawY
+        if (-not [string]::IsNullOrWhiteSpace($existing)) {
+            throw "STOP: EASIGNORE_NOT_EMPTY"
+        }
+    }
+
+    $original = Get-Content .\.gitignore -Raw -Encoding UTF8
+
+    $rules = @'
+
+# WaveHouse Android Build Scope
+/*
+!/mobile-app
+!/.easignore
+
+# Git and development files
+.git/
+**/node_modules/
+**/.expo/
+**/coverage/
+**/.vscode/
+**/dist/
+**/*.log
+
+# Environment and sensitive files
+**/.env
+**/.env.*
+**/.npmrc
+**/credentials.json
+**/secrets.json
+**/*.pem
+**/*.key
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+**/*.sql
+**/*.dump
+**/*.backup
+**/*.zip
+
+# Documentation and test files
+/mobile-app/*.md
+/mobile-app/__tests__/
+
+'@
+
+    $content = $original + "`r`n" + $rules
+
+    [System.IO.File]::WriteAllText(
+        "$((Get-Location).Path)\.easignore",
+        $content,
+        [System.Text.UTF8Encoding]::new($false)
+    )
+
+    Write-Host "EASIGNORE_CREATED=PASS" -ForegroundColor Green
+
+    Get-Content .\.easignore -Encoding UTF8
+}

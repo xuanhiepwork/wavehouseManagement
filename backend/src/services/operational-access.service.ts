@@ -47,7 +47,7 @@ export async function operationalBranchIds(db: Db, actor: OperationalActor,
         const assignments = await db.shiftAssignment.findMany({ where: {
             userId: actor.id, businessDate: date, status: 'SCHEDULED',
             ...(shift ? { shift } : {}),
-            branch: { isActive: true, ...(isStoreStaff(actor) ? { id: actor.branchId! } : { areaId: actor.areaId }) },
+            branch: { is: { isActive: true, ...(isStoreStaff(actor) ? { id: actor.branchId! } : { areaId: actor.areaId! }) } },
         }, select: { branchId: true } });
         return [...new Set(assignments.map(item => item.branchId))];
     }
