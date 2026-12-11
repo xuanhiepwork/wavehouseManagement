@@ -112,3 +112,96 @@ body:has(.wh-root), body:has(.wh-login-screen), body:has(.wh-loading),
 .wh-root .wh-settings-form label { display: grid; gap: 6px; color: var(--brand-text); }
 .wh-root .wh-settings-form input { border: 1px solid var(--brand-border); border-radius: 8px; padding: 10px; width: 100%; }
 .wh-root .wh-settings-error { color: #991b1b; }
+
+/* WAVEHOUSE_WEB_UI_HOTFIX_R1 */
+/* Scoped layout repair. No API, data, access policy or business logic changes. */
+.wh-root .catalog-embedded .filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+  gap: 14px 16px;
+  padding: 20px 24px;
+  margin: 0;
+  background: var(--brand-light, #FBF6EE);
+  border-bottom: 1px solid var(--brand-border, #E8E0D5);
+  min-width: 0;
+}
+.wh-root .catalog-embedded .filters > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--brand-text, #242424);
+  font-size: 13px;
+  font-weight: 600;
+}
+.wh-root .catalog-embedded .filters :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.wh-root .catalog-embedded .filters > .filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.wh-root .catalog-embedded .filter-actions button {
+  font-size: 13px;
+  min-height: 42px;
+}
+.wh-root .catalog-embedded .workspace-heading { gap: 16px; margin-bottom: 24px; }
+.wh-root .catalog-embedded .workspace-heading > div { min-width: 0; }
+.wh-root .catalog-embedded .workspace-heading > button { flex: 0 0 auto; max-width: 100%; }
+.wh-root .catalog-embedded .panel-heading { padding: 18px 24px; }
+.wh-root .catalog-embedded .catalog-layout,
+.wh-root .catalog-embedded .catalog-layout > *,
+.wh-root .catalog-embedded .workspace { min-width: 0; max-width: 100%; }
+.wh-root .catalog-embedded .table-scroll { width: 100%; overflow-x: auto; }
+.wh-root .catalog-embedded .table-scroll > table { min-width: 680px; }
+.wh-root .catalog-embedded .table-scroll :is(th,td) { padding: 14px 16px; }
+.wh-root .catalog-embedded .table-scroll .decimal { font-variant-numeric: tabular-nums; }
+.wh-root .catalog-embedded .workspace main > button[aria-expanded] { margin-bottom: 16px; }
+.wh-root .catalog-embedded .reference { overflow-wrap: anywhere; }
+.wh-root .wh-main, .wh-root .wh-content, .wh-root .wh-workspace-pages { min-width: 0; }
+.wh-root .w3-page .w3-controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.wh-root .w3-page .w3-controls > * { min-width: 0; max-width: 100%; }
+.wh-root .w3-page .w3-controls button { white-space: normal; overflow-wrap: normal; }
+.wh-root .w3-page .w3-heading { flex-wrap: wrap; }
+.wh-root .w3-page .w3-summary, .wh-root .w3-page .w3-bottom {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+@media (min-width: 691px) {
+  .wh-root > .wh-sidebar {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .wh-root > .wh-sidebar > :not(.wh-group-nav) { flex-shrink: 0; }
+  .wh-root > .wh-sidebar .wh-group-nav { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+}
+@media (max-width: 690px) {
+  .wh-root > .wh-sidebar { position: static; height: auto; }
+  .wh-root > .wh-sidebar .wh-group-nav { max-height: 45vh; max-height: 45dvh; overflow-y: auto; }
+  .wh-root .catalog-embedded .filters,
+  .wh-root .catalog-embedded .panel-heading { padding: 14px 16px; }
+  .wh-root .catalog-embedded .filters { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .wh-root .catalog-embedded .workspace-heading { align-items: flex-start; }
+  .wh-root .catalog-embedded .workspace-heading > button { width: 100%; }
+  .wh-root .catalog-embedded .filter-actions > button { flex: 1 1 125px; }
+  .wh-root .catalog-embedded .table-scroll :is(th,td) { padding: 12px; }
+}
+/* END WAVEHOUSE_WEB_UI_HOTFIX_R1 */
