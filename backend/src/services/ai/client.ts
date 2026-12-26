@@ -27,9 +27,9 @@ function validQuantity(value: unknown): value is string {
   return typeof value === 'string' && quantityPattern.test(value);
 }
 
-function readEndpoint(): { endpoint: string; key: string; timeout: number } {
-  const origin = process.env.WAVEHOUSE_AI3_ORIGIN?.trim();
-  const key = process.env.WAVEHOUSE_AI3_SHARED_KEY ?? '';
+function readEndpoint(demo = false): { endpoint: string; key: string; timeout: number } {
+  const origin = demo ? 'http://127.0.0.1:8012' : process.env.WAVEHOUSE_AI3_ORIGIN?.trim();
+  const key = (demo ? process.env.WAVEHOUSE_AI_DEMO_KEY : process.env.WAVEHOUSE_AI3_SHARED_KEY) ?? '';
   if (!origin || !key) throw new AiUnavailableError('NOT_CONFIGURED');
   if (key.length < 32) throw new AiUnavailableError('INVALID_CONFIG');
   let url: URL;
@@ -152,8 +152,8 @@ function validateForecast(value: unknown, request: AiForecastRequest): AiForecas
   };
 }
 
-export async function requestAiForecast(request: AiForecastRequest): Promise<AiForecastResponse> {
-  const { endpoint, key, timeout } = readEndpoint();
+export async function requestAiForecast(request: AiForecastRequest, demo = false): Promise<AiForecastResponse> {
+  const { endpoint, key, timeout } = readEndpoint(demo);
   if (!Array.isArray(request.ingredients) || request.ingredients.length < 1) {
     throw new AiUnavailableError('INVALID_CONFIG');
   }

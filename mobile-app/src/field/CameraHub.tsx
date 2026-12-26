@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getAuthSnapshot, subscribeAuth } from '../auth/session.ts';
+import { CaptureScreen } from './capture/CaptureScreen';
 import { evidenceKindsFor } from '../navigation/role-policy.ts';
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
@@ -43,9 +44,12 @@ export function CameraHub({targetType,targetId,initialKind}: {
   const allowed=evidenceKindsFor(user,target.type);
   if (!allowed.length) return <BrandHubLayout eyebrow="ĐỘC LẬP · CAMERA" title="Không có quyền" description="Tài khoản không được sử dụng minh chứng cho loại phiếu này."><BrandButton title="Về công việc" onPress={()=>router.replace('/work')} /></BrandHubLayout>;
   // Re-mount target-specific state when navigating to a different business document.
-  return <CameraHubContent key={`${generation}:${target.type}:${target.id}`} target={target} initialKind={initialKind} allowed={allowed}/>;
+  return <CameraHubContent key={`${generation}:${target.type}:${target.id}`} target={target} initialKind={initialKind} allowed={allowed} captureStandalone={targetType===undefined && targetId===undefined}/>;
 }
-function CameraHubContent({target,initialKind,allowed}: {target:EvidenceTarget;initialKind?:unknown;allowed:readonly EvidenceKind[]}) {
+function CameraHubContent({target,initialKind,allowed,captureStandalone}: {target:EvidenceTarget;initialKind?:unknown;allowed:readonly EvidenceKind[];captureStandalone:boolean}) {
+  const captureAuth=useSyncExternalStore(subscribeAuth,getAuthSnapshot,getAuthSnapshot);
+  const [captureGeneration,setCaptureGeneration]=useState<number|null>(null);
+  const captureEligible=captureStandalone && target.type==='general' && captureAuth.user?.role==='STAFF' && ['SALES','STORE'].includes(captureAuth.user.workKind??'');
   const snapshot = useSyncExternalStore(subscribeEvidence,getEvidenceSnapshot,getEvidenceSnapshot);
   const drafts = evidenceFor(target,snapshot);
   const [category,setCategory] = useState<EvidenceKind>(() =>
@@ -170,6 +174,8 @@ function CameraHubContent({target,initialKind,allowed}: {target:EvidenceTarget;i
   return <BrandHubLayout eyebrow="ĐỘC LẬP · CAMERA" title="Minh chứng hiện trường"
     description="Chụp, phân loại và ghi chú ảnh theo phiếu nghiệp vụ."
     footer="Ảnh nháp chưa gửi chỉ tồn tại trong phiên đăng nhập. Ảnh được Backend xác nhận mới được tính là minh chứng đã lưu.">
+    {captureEligible && captureGeneration===captureAuth.generation ? <CaptureScreen onBack={()=>setCaptureGeneration(null)}/> : <>
+    {captureEligible ? <BrandCard style={styles.notice}><BrandButton title="Chụp xác thực theo ca làm việc" variant="accent" fullWidth disabled={busy||albumBusy||saveBusy} onPress={()=>setCaptureGeneration(captureAuth.generation)}/></BrandCard> : null}
     <BrandCard variant="subtle" style={styles.notice}>
       <BrandBadge label="ẢNH NHÁP CHƯA GỬI" tone="warning" />
       <Text style={styles.noticeText}>Ảnh chụp mới được đóng dấu ngày/giờ, vị trí GPS và logo trực tiếp lên JPEG. Thông tin lấy từ thiết bị, chưa phải xác minh độc lập. Chỉ ảnh có xác nhận Backend mới là minh chứng đã lưu.</Text>
@@ -265,6 +271,7 @@ function CameraHubContent({target,initialKind,allowed}: {target:EvidenceTarget;i
       })}
     </> : null}
     {drafts.length ? <BrandButton title="Xóa tất cả ảnh nháp của mục này" variant="ghost" onPress={clear} fullWidth/>:null}
+    </>}
   </BrandHubLayout>;
 }
 const styles=StyleSheet.create({

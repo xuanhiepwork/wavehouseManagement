@@ -36,7 +36,7 @@ const validSegment = (value: string): string => {
 };
 
 /** All operations are explicit, once-only requests. Especially NEVER retry a POST/PATCH automatically. */
-async function call<T>(path: string, method: 'GET' | 'POST' | 'PATCH' = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function call<T>(path: string, method: 'GET' | 'POST' | 'PATCH' = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   let base: string;
   try { base = getCatalogBaseUrl(); } catch { throw new FieldApiError('CONFIGURATION'); }
   const token = currentAccessToken();

@@ -1,5 +1,7 @@
 import type { PrismaClient } from './generated/prisma/client';
 import { createAuthRouter } from './routes/auth.routes';
+import { createAiDemoRouter } from './routes/ai-demo.routes';
+import { createAiFeedbackRouter } from './routes/ai-feedback.routes';
 import express from 'express';
 import http from 'node:http';
 import { Server } from 'socket.io';
@@ -37,6 +39,7 @@ import { createStockWriteOffRouter } from './routes/stock-writeoff.routes';
 import { createStockAuditRouter } from './routes/stock-audit.routes';
 import { createOperationalBranchRouter } from './routes/operational-branches.routes';
 import { createEvidenceRouter } from './routes/evidence.routes';
+import { createCaptureSessionsRouter } from './routes/capture-sessions.routes';
 
 // Explicit paths keep documentation working after TypeScript sources are compiled.
 const apiDocs = {
@@ -85,10 +88,15 @@ export function createApp(isDatabaseReady: () => boolean | Promise<boolean> = ()
     // The evidence body is parsed ONLY after requireAuth below.
     const defaultJsonParser = express.json();
     app.use((req, res, next) => {
+        if (/^\/api\/capture-sessions(?:\/|$)/i.test(req.path)) return next();
         if (req.path === '/api/evidence' || req.path.startsWith('/api/evidence/')) return next();
         return defaultJsonParser(req, res, next);
     });
-    app.use(express.urlencoded({ extended: true }));
+    const defaultFormParser = express.urlencoded({ extended: true });
+    app.use((req, res, next) => {
+        if (/^\/api\/capture-sessions(?:\/|$)/i.test(req.path)) return next();
+        return defaultFormParser(req, res, next);
+    });
     app.get('/api-docs.json', (_req, res) => { res.json(docs); });
     app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(docs));
     app.get('/', (_req, res) => {
@@ -108,6 +116,11 @@ export function createApp(isDatabaseReady: () => boolean | Promise<boolean> = ()
         const guards = createAuthGuards(options.authPrisma, sessions);
 
         app.use('/api/auth', createAuthRouter(options.authPrisma, sessions));
+        app.use('/api/ai-demo', guards.requireAuth, guards.requireAdmin, createAiDemoRouter());
+        app.use('/api/ai-feedback', guards.requireAuth, guards.requireAdmin, createAiFeedbackRouter(options.authPrisma));
+        app.use('/api/capture-sessions', guards.requireAuth,
+            express.json({ limit: '800kb', type: 'application/json' }),
+            createCaptureSessionsRouter(options.authPrisma));
         app.use('/api/evidence', guards.requireAuth,
             express.json({ limit: '3mb', type: 'application/json' }),
             createEvidenceRouter(options.authPrisma));

@@ -50,6 +50,8 @@ export function generalManagerRouteAllowed(method: string, url: string): boolean
     if (read && /^\/api\/stock-writeoffs\/(targets|balances|requests)$/.test(path)) return true;
     if (method === 'POST' && /^\/api\/stock-writeoffs\/requests(?:\/[0-9a-f-]+\/review)?$/i.test(path)) return true;
     if (read && path === '/api/stock-audit/snapshot') return true;
+    if (read && /^\/api\/capture-sessions(?:\/[0-9a-f-]+\/image)?$/i.test(path)) return true;
+    if (method === 'POST' && /^\/api\/capture-sessions\/[0-9a-f-]+\/review$/i.test(path)) return true;
     if (method === 'POST' && (path === '/api/auth/change-password' || /^\/api\/scheduling\/(operations\/)?assignments\/[0-9a-f-]+\/amend$/i.test(path))) return true;
     return false;
 }

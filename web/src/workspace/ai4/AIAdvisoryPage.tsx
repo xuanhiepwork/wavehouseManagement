@@ -8,6 +8,10 @@ import {
 } from './ai4.logic';
 import { vietnameseWarning } from './warnings.vi';
 import './AIAdvisoryPage.css';
+import AIDemoPanel from './AIDemoPanel';
+import AdaptivePlanPanel from './AdaptivePlanPanel';
+import { FeedbackHistory, feedbackEnabled } from './FeedbackPanel';
+import EvaluationReportPanel from './EvaluationReportPanel';
 
 type Props = { session: AuthSession };
 const SHIFTS: Shift[] = ['MORNING', 'AFTERNOON', 'EVENING'];
@@ -22,6 +26,11 @@ function viewError(error: unknown): string {
     return error instanceof Error ? error.message : 'Không thể tải dữ liệu dự báo.';
 }
 export default function AIAdvisoryPage({ session }: Props) {
+    const [demo, setDemo] = useState(false);
+    if (!import.meta.env.DEV || import.meta.env.VITE_WAVEHOUSE_AI_DEMO !== '1' || session.user.role !== 'ADMIN') return <OperationalAI session={session} />;
+    return <div><div className="wh-ai4-actions" style={{marginBottom:16}}><button type="button" aria-pressed={!demo} onClick={() => setDemo(false)}>Dự báo thực tế</button><button type="button" aria-pressed={demo} onClick={() => setDemo(true)}>AI Demo</button></div>{demo ? <AIDemoPanel session={session} /> : <OperationalAI session={session} />}</div>;
+}
+function OperationalAI({ session }: Props) {
     const [branches, setBranches] = useState<Branch[]>([]);
     const [branchError, setBranchError] = useState('');
     const [loadingBranches, setLoadingBranches] = useState(true);
@@ -114,7 +123,7 @@ export default function AIAdvisoryPage({ session }: Props) {
             <header className="wh-ai4-heading">
                 <div><p className="wh-ai4-kicker">AI / PHÂN TÍCH NHU CẦU</p><h2>Dự báo nhu cầu nguyên liệu</h2>
                     <p>So sánh nhu cầu dự kiến từ AI2 và B7. Chỉ là thông tin hỗ trợ; lượng giao hàng vẫn do B7 đề xuất.</p></div>
-                <span className="wh-ai4-tag">Chỉ đọc · Quản trị viên</span>
+                <span className="wh-ai4-tag">Tư vấn · Quản trị viên</span>
             </header>
             <form className="wh-ai4-card wh-ai4-form" onSubmit={event => { void load(event); }}>
                 <div className="wh-ai4-fields">
@@ -157,7 +166,10 @@ export default function AIAdvisoryPage({ session }: Props) {
             </form>
             {error && <div className="wh-ai4-alert" role="alert">{error}</div>}
             {!view && !error && !loading && <div className="wh-ai4-card wh-ai4-empty">Chọn ngày, ca, kho nguồn và chi nhánh nhận rồi tải dự báo từ Backend. Không hiển thị dữ liệu minh họa.</div>}
+            <EvaluationReportPanel key={session.user.id} />
+            {feedbackEnabled && session.user.role==='ADMIN' && <FeedbackHistory key={session.user.id} session={session} branches={branches} />}
             {view && <>
+                <AdaptivePlanPanel view={view} session={session} sourceBranchId={source} />
                 <div className="wh-ai4-card wh-ai4-summary">
                     <div><p className="wh-ai4-kicker">TRẠNG THÁI DỰ BÁO</p><h3>{STATES[view.state]}</h3><p className="wh-ai4-muted">{view.businessDate} · {SHIFT_LABEL[view.shift]} · nguồn: {view.sourceBranchCode || view.sourceBranchName}</p></div>
                     <div className="wh-ai4-metrics"><div><strong>{mlCount}</strong><span>Dòng học máy (AI2)</span></div><div><strong>{b7Count}</strong><span>Dòng B7</span></div><div><strong>{view.rows.length}</strong><span>Tổng dòng</span></div></div>

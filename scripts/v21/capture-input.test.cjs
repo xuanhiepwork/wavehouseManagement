@@ -1,0 +1,25 @@
+const { test } = require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const p=require(path.join(process.env.WH21_CAPTURE_OUT || path.resolve(__dirname,'../../backend/dist/services'),'capture-session-input.js'));
+const id='31f52b08-76af-479a-8672-936e1334df7f';
+const token='A'.repeat(43);
+// Marker-only byte fixture: tests transport validation, not JPEG decoder validity.
+const dataBase64=Buffer.from([255,216,1,2,3,4,5,6,7,8,255,217]).toString('base64');
+const valid={token,dataBase64,deviceCapturedAtMs:100000,gpsReadAtMs:99999,latitude:10,longitude:106,accuracyMeters:10,mockSignal:'NOT_REPORTED_MOCKED'};
+test('issue allowed six types',()=>{for(const captureType of ['ARRIVAL','CHECK_IN','STOP_ACCEPTING_CUSTOMERS','END_SHIFT_ICE','CLEANUP','CHECK_OUT']) assert.deepEqual(p.issueInput({assignmentId:id,captureType}),{assignmentId:id,captureType})});
+test('issue rejects authority injection',()=>assert.throws(()=>p.issueInput({assignmentId:id,captureType:'ARRIVAL',userId:id}),/INVALID_BODY/));
+test('issue rejects bad UUID',()=>assert.throws(()=>p.issueInput({assignmentId:'other',captureType:'ARRIVAL'}),/INVALID_ID/));
+test('issue rejects bad event',()=>assert.throws(()=>p.issueInput({assignmentId:id,captureType:'OTHER'}),/INVALID_CAPTURE_TYPE/));
+test('complete parses valid transport',()=>{const x=p.completeInput(valid);assert.equal(x.sha256,p.hash(x.photo));assert.equal(x.mockSignal,'NOT_REPORTED_MOCKED');assert.equal(x.location.latitude,10)});
+test('no supplied authority',()=>assert.throws(()=>p.completeInput({...valid,issuedAtMs:100}),/INVALID_BODY/));
+test('bad token',()=>assert.throws(()=>p.completeInput({...valid,token:'short'}),/INVALID_TOKEN/));
+test('token match',()=>{assert.ok(p.matchesToken(token,p.hash(token)));assert.ok(!p.matchesToken('B'.repeat(43),p.hash(token)));assert.ok(!p.matchesToken(token,'bad'))});
+test('malformed base64',()=>assert.throws(()=>p.completeInput({...valid,dataBase64:'!'.repeat(16)}),/INVALID_IMAGE/));
+test('oversize base64',()=>assert.throws(()=>p.completeInput({...valid,dataBase64:'A'.repeat(700000)}),/INVALID_IMAGE/));
+test('not JPEG',()=>assert.throws(()=>p.completeInput({...valid,dataBase64:Buffer.alloc(12).toString('base64')}),/JPEG_REQUIRED/));
+test('invalid latitude',()=>assert.throws(()=>p.completeInput({...valid,latitude:91}),/INVALID_DEVICE_FACT/));
+test('invalid time',()=>assert.throws(()=>p.completeInput({...valid,gpsReadAtMs:1.5}),/INVALID_DEVICE_FACT/));
+test('unknown mock stays unknown',()=>assert.equal(p.completeInput({...valid,mockSignal:null}).mockSignal,'UNKNOWN'));
+test('missing GPS does not fabricate',()=>assert.equal(p.completeInput({...valid,latitude:null}).location,null));
+test('review reason',()=>{assert.deepEqual(p.reviewInput({decision:'ACCEPTED',reason:' checked '}),{decision:'ACCEPTED',reason:'checked'});assert.throws(()=>p.reviewInput({decision:'ACCEPTED',reason:' '}),/INVALID_REVIEW/)});
