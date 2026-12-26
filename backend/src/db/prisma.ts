@@ -42,7 +42,10 @@ export function createPrismaRuntime(env: Record<string, string | undefined> = pr
         connectionTimeoutMillis: 5000,
         idleTimeoutMillis: 10000,
         statement_timeout: 5000,
-        ...(env.POSTGRES_READ_ONLY === 'true' ? { options: '-c default_transaction_read_only=on' } : {}),
+        // Keep timestamptz transport in UTC; business dates still use Vietnam policy.
+        options: env.POSTGRES_READ_ONLY === 'true'
+            ? '-c timezone=UTC -c default_transaction_read_only=on'
+            : '-c timezone=UTC',
         ...(cloud ? {
             ssl: {
                 ca: ca!,
@@ -56,6 +59,11 @@ export function createPrismaRuntime(env: Record<string, string | undefined> = pr
         async connect() {
             try {
                 await client.$connect();
+                const timezoneRows = await client.$queryRaw<{ timezone: string }[]>`
+                    SELECT current_setting('TimeZone') AS timezone`;
+                if (timezoneRows[0]?.timezone !== 'UTC') {
+                    throw new Error('PostgreSQL runtime timezone must be UTC');
+                }
                 if (cloud) {
                     const rows = await client.$queryRaw<{
                         database: string;
