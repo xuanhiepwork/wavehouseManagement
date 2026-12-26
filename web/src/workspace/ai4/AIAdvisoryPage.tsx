@@ -11,6 +11,7 @@ import './AIAdvisoryPage.css';
 import AIDemoPanel from './AIDemoPanel';
 import AdaptivePlanPanel from './AdaptivePlanPanel';
 import { FeedbackHistory, feedbackEnabled } from './FeedbackPanel';
+import EvaluationReportPanel from './EvaluationReportPanel';
 
 type Props = { session: AuthSession };
 const SHIFTS: Shift[] = ['MORNING', 'AFTERNOON', 'EVENING'];
@@ -165,6 +166,7 @@ function OperationalAI({ session }: Props) {
             </form>
             {error && <div className="wh-ai4-alert" role="alert">{error}</div>}
             {!view && !error && !loading && <div className="wh-ai4-card wh-ai4-empty">Chọn ngày, ca, kho nguồn và chi nhánh nhận rồi tải dự báo từ Backend. Không hiển thị dữ liệu minh họa.</div>}
+            <EvaluationReportPanel key={session.user.id} />
             {feedbackEnabled && session.user.role==='ADMIN' && <FeedbackHistory key={session.user.id} session={session} branches={branches} />}
             {view && <>
                 <AdaptivePlanPanel view={view} session={session} sourceBranchId={source} />
