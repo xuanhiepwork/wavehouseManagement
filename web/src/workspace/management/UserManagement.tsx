@@ -7,6 +7,7 @@ import {
     type BranchRecord, type Page, type UserChanges, type UserFilters, type UserRecord,
 } from './management.api';
 import { Pagination } from './management.shared';
+import { UserAvatarEditor } from './UserAvatarEditor';
 import { errorMessage, mayDiscard, timestamp, useManagementActivity, type ActivityProps } from './management.utils';
 
 type Props = ActivityProps & { session: AuthSession };
@@ -176,7 +177,7 @@ export default function UserManagement({ session, ...activity }: Props) {
                 <form onSubmit={event => void save(event)}>
                     <h3>{selected ? 'Chi tiết tài khoản' : 'Tạo tài khoản'}</h3>
                     {dirty && <p className="wh-management-unsaved">Có thay đổi chưa lưu</p>}
-                    {!editable && <p className="wh-note">Tài khoản quản trị viên chỉ được xem. Không thể chỉnh sửa, vô hiệu hóa hoặc đặt lại mật khẩu tại đây.</p>}
+                    {!editable && <p className="wh-note">Thông tin và quyền quản trị viên chỉ được xem tại đây; quản trị viên vẫn có thể cập nhật ảnh đại diện.</p>}
                     <fieldset disabled={busy || !editable}>
                         <label>Email<input type="email" value={form.email} maxLength={254} required disabled={!!selected} autoComplete="off"
                             onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} /></label>
@@ -197,6 +198,7 @@ export default function UserManagement({ session, ...activity }: Props) {
                         {editable && <button className="wh-management-primary" type="submit" disabled={busy || (!!selected && !formDirty)}>{selected ? 'Lưu thay đổi' : 'Tạo tài khoản'}</button>}
                     </fieldset>
                 </form>
+                {selected && session.user.role === 'ADMIN' && <UserAvatarEditor key={`${session.user.id}:${selected.id}`} session={session} userId={selected.id} name={selected.displayName} disabled={busy} />}
                 {selected && <dl className="wh-management-metadata"><dt>ID</dt><dd>{selected.id}</dd><dt>Tạo lúc</dt><dd>{timestamp(selected.createdAt)}</dd>
                     <dt>Cập nhật</dt><dd>{timestamp(selected.updatedAt)}</dd></dl>}
                 {selected && editable && <form className="wh-management-reset" onSubmit={event => void submitReset(event)}>

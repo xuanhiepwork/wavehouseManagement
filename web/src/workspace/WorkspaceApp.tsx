@@ -28,6 +28,7 @@ import SessionRefresh from './SessionRefresh';
 import { useWorkspaceForms } from './useWorkspaceForms';
 import './WorkspaceApp.css';
 import GroupedSidebar from './GroupedSidebar';
+import { UserAvatar } from './UserAvatar';
 import './BrandV2.css';
 
 type Section =
@@ -275,7 +276,7 @@ export default function WorkspaceApp() {
         <div className="wh-main">
             <header className="wh-topbar">
                 <div><p className="wh-eyebrow">ĐỘC LẬP / VẬN HÀNH</p><h1>{selected.label}</h1></div>
-                <div className="wh-account"><span className="wh-avatar">{(session.user.displayName || session.user.email || 'W').slice(0, 1).toUpperCase()}</span>
+                <div className="wh-account"><UserAvatar key={session.user.id} session={session} />
                     <div><strong>{session.user.displayName || session.user.email}</strong><small>{positionLabel(session.user)}</small></div>
                     <button type="button" disabled={loggingOut || forms.working || settingsBusy} onClick={() => { void logout(); }} className="wh-logout">{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button></div>
             </header>

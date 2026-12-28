@@ -6,6 +6,7 @@ import { clearAuthSession, getAuthSnapshot, subscribeAuth } from '../../auth/ses
 import { roleLabel, scopeLabel } from '../../navigation/work-items.ts';
 import { ChangePasswordPanel } from '../../field/AccountHub.tsx';
 import { BrandBadge } from './BrandBadge';
+import { AccountAvatar } from './AccountAvatar';
 import { BrandCard } from './BrandCard';
 import { BrandButton } from './BrandButton';
 import { BrandHubLayout, BrandSectionTitle } from './BrandHubLayout';
@@ -20,7 +21,7 @@ function AccountRow({ label, value }: { label: string; value: string }) {
 
 /** Uses the current authenticated identity only; no invented profile-edit endpoint. */
 export function BrandAccountScreen() {
-  const { user } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
+  const { user, generation } = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -53,7 +54,7 @@ export function BrandAccountScreen() {
     footer="Thông tin tài khoản được lấy từ phiên đăng nhập hiện tại. Không chia sẻ mật khẩu hoặc mã xác thực.">
     <BrandCard style={styles.profile}>
       <View style={styles.identity}>
-        <View style={styles.avatar}><Text style={styles.avatarLabel}>ĐL</Text></View>
+        <AccountAvatar key={`${user.id}:${generation}`} name={user.displayName} generation={generation} />
         <View style={styles.identityText}>
           <Text allowFontScaling style={styles.name}>{user.displayName}</Text>
           <Text allowFontScaling style={styles.email}>{user.email}</Text>

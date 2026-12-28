@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { Router, type Request } from 'express';
 import type { PrismaClient } from '../generated/prisma/client';
 import { createAuthService } from '../services/auth.service';
+import { ownAvatarHandler } from './avatar.routes';
 
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -107,6 +108,8 @@ export function createAuthRouter(
             });
         }
     });
+
+    router.get('/me/avatar', createAuthGuards(prisma, sessions).requireAuth, ownAvatarHandler(prisma));
 
     // GET /api/auth/me
     router.get('/me', async (req, res) => {

@@ -3,29 +3,30 @@
     "name": "Độc Lập Cà Phê",
     "slug": "wavehouse",
     "scheme": "wavehouse",
-    "version": "2.0.0",
+    "version": "2.1.1",
     "orientation": "portrait",
-    "icon": "./assets/doclap-icon.png",
+    "icon": "./assets/doclap-logo-v21.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#5B070D",
-        "foregroundImage": "./assets/doclap-adaptive-foreground.png",
-        "monochromeImage": "./assets/doclap-adaptive-monochrome.png"
+        "backgroundColor": "#F8EACF",
+        "foregroundImage": "./assets/doclap-logo-v21-adaptive.png",
+        "monochromeImage": "./assets/doclap-logo-v21-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "vn.doclapcoffee.wavehouse",
-      "versionCode": 1
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/doclap-icon.png"
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-status-bar"
     ],
     "extra": {
       "router": {
@@ -37,6 +38,15 @@
         "projectId": "7b6f04c3-a2bd-4e1d-8695-bbbacf7f9839"
       }
     },
-    "owner": "doclapgroup"
+    "owner": "doclapgroup",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7b6f04c3-a2bd-4e1d-8695-bbbacf7f9839",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

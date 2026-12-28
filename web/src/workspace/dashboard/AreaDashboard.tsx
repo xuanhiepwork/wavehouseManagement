@@ -7,6 +7,7 @@ import { DashboardApiError, loadDashboardBranches, loadDashboardSummary, type Da
     type DashboardFilters, type DashboardSummary, type StatusCounts } from './dashboard.api';
 import { dateIsValid, dateRangeError, defaultDateRange, formatMoney, formatQuantity, revenueBars, shiftName, statusName, timestamp } from './dashboard.logic';
 import './AreaDashboard.css';
+import RevenueColumnChart from './RevenueColumnChart';
 
 type NavTarget = 'shift' | 'receiving' | 'sales' | 'reconciliation' | 'planning' | 'inventory';
 type Props = { session: AuthSession; onNavigate: (target: NavTarget) => void };
@@ -185,9 +186,7 @@ function ManagementDashboard({ session, onNavigate }: Props) {
                     {([['Giảm giá',kpis?.discounts], ['Hoàn tiền theo kênh',kpis?.recognizedRefunds], ['Chênh lệch doanh thu',kpis?.salesDifference], ['Chênh lệch tiền mặt',kpis?.cashDifference]] as const).map(([label, value]) => <div key={label}><span>{label}</span><strong>{formatMoney(value)}</strong></div>)}</div>
                     <p className="w6-small">{kpis ? `${kpis.salesDiscrepancyReports} báo cáo có chênh lệch doanh thu; ${kpis.cashDiscrepancyReports} báo cáo có chênh lệch tiền mặt. Tổng có thể bù trừ giữa báo cáo.` : 'Chưa có dữ liệu tài chính đã duyệt.'} Chênh lệch cần đối chiếu chứng từ, không phải kết luận sai phạm.</p></section></div>
             <section className="w6-panel"><h3>Xu hướng doanh thu kỳ vọng theo ngày</h3><p className="w6-small">Mỗi cột chỉ gồm báo cáo đã duyệt của ngày đó. Ngày thiếu dữ liệu không được nối hoặc quy đổi thành doanh thu 0.</p>
-                <div className="w74-trend" role="list" aria-label="Doanh thu kỳ vọng theo ngày">{bars.map(row => <div className={`w74-trend-row ${row.width === null ? 'is-missing' : ''}`} key={row.date} role="listitem">
-                    <span>{row.date}</span><div className="w74-trend-track" aria-hidden="true">{row.width !== null && <span className={row.negative ? 'is-negative' : ''} style={{ width: `${row.width}%` }} />}</div>
-                    <strong>{row.width === null ? 'Chưa có bản duyệt' : formatMoney(row.netExpected)}</strong><small>{row.approvedReports} báo cáo</small></div>)}</div></section>
+                <RevenueColumnChart rows={bars} /></section>
             {isAdmin && <section className="w6-panel"><h3>So sánh chi nhánh trong kỳ</h3><PagedTable items={data.branchSummaries}
                 headers={['Chi nhánh','Đã duyệt / tổng báo cáo','Doanh thu kỳ vọng','Thu ròng','Chênh lệch doanh thu','Chênh lệch tiền mặt','Số ly','Cập nhật báo cáo']}
                 row={r => <tr key={r.branch.id}><td>{r.branch.code} — {r.branch.name}{!r.branch.isActive && ' (ngừng hoạt động)'}</td><td>{r.coverage.APPROVED} / {r.coverage.total}</td><td>{formatMoney(r.kpis?.netExpected)}</td><td>{formatMoney(r.kpis?.netRecorded)}</td><td>{formatMoney(r.kpis?.salesDifference)}</td><td>{formatMoney(r.kpis?.cashDifference)}</td><td>{formatQuantity(r.kpis?.beveragesSold)}</td><td>{timestamp(r.latestSalesUpdate)}</td></tr>} />
