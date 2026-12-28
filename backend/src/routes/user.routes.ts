@@ -245,6 +245,10 @@ export function createUserRouter(
 
     // PATCH /api/users/:id
     router.patch('/:id', async (req, res) => {
+        const actor = res.locals.authUser;
+        if (actor?.role !== 'ADMIN' || typeof actor.id !== 'string' || !UUID_RE.test(actor.id)) {
+            return void res.status(403).json({ error: 'Forbidden' });
+        }
         const id = req.params.id;
         const body = readBody(req.body);
 
@@ -278,7 +282,7 @@ export function createUserRouter(
 
             const name = body.displayName.trim();
 
-            if (!name || name.length > 120) {
+            if (!name || name.length > 120 || /[\u0000-\u001f\u007f-\u009f]/.test(name)) {
                 res.status(400).json({ error: 'Invalid display name' });
                 return;
             }
@@ -338,11 +342,13 @@ export function createUserRouter(
                 }
             }
 
-            // Never update an ADMIN account through staff management.
+            // Other administrators may be renamed, but only in a name-only request.
+            const nameOnly = Object.keys(data).length === 1 && data.displayName !== undefined;
+            const renameOtherAdmin = nameOnly && id.toLowerCase() !== actor.id.toLowerCase();
             const result = await prisma.user.updateMany({
                 where: {
                     id,
-                    role: { in: ['STAFF', 'BRANCH_MANAGER'] },
+                    role: { in: renameOtherAdmin ? ['STAFF', 'BRANCH_MANAGER', 'ADMIN'] : ['STAFF', 'BRANCH_MANAGER'] },
                     ...(data.role !== undefined || data.branchId !== undefined ? { workKind: 'SALES', areaId: null } : {}),
                 },
                 data,

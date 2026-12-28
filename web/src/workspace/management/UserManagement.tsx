@@ -34,6 +34,8 @@ export default function UserManagement({ session, ...activity }: Props) {
     const formDirty = editorOpen && JSON.stringify(form) !== baseline;
     const dirty = formDirty || passwordReset.length > 0;
     const editable = selected?.role !== 'ADMIN';
+    const renameAdmin = session.user.role === 'ADMIN' && selected?.role === 'ADMIN' && selected.id !== session.user.id;
+    const canSave = session.user.role === 'ADMIN' && (editable || renameAdmin);
     useManagementActivity(dirty, busy, activity);
 
     useEffect(() => {
@@ -89,10 +91,10 @@ export default function UserManagement({ session, ...activity }: Props) {
     }
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (lock.current || !editable) return;
+        if (lock.current || !canSave) return;
         const displayName = form.displayName.trim();
         const email = form.email.trim().toLowerCase();
-        if (!displayName || displayName.length > 120 || (!selected && !form.position)) {
+        if (!displayName || displayName.length > 120 || /[\u0000-\u001f\u007f-\u009f]/.test(displayName) || (!selected && !form.position)) {
             setError('Tên hiển thị cần 1–120 ký tự và phải chọn vai trò khi tạo mới.'); return;
         }
         if (!selected && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || form.password.length < 12 || form.password.length > 128)) {
@@ -103,12 +105,12 @@ export default function UserManagement({ session, ...activity }: Props) {
         }
         if (!selected && (form.position === 'COUNTER_STAFF' || form.position === 'AREA_MANAGER') && !areas.some(a => a.id === form.areaId && a.isActive)) { setError('Cần chọn khu vực đang hoạt động.'); return; }
         if (!selected && form.position === 'ADMIN' && !window.confirm('Xác nhận tạo tài khoản có toàn quyền quản trị hệ thống?')) return;
-        if (selected && selected.isActive !== form.isActive && !window.confirm(
+        if (selected && editable && selected.isActive !== form.isActive && !window.confirm(
             `${form.isActive ? 'Kích hoạt' : 'Vô hiệu hóa'} tài khoản ${selected.email}? Các phiên đăng nhập hiện tại của tài khoản sẽ bị thu hồi.`)) return;
         const changes: UserChanges = {};
         if (selected) {
             if (displayName !== selected.displayName) changes.displayName = displayName;
-            if (form.isActive !== selected.isActive) changes.isActive = form.isActive;
+            if (editable && form.isActive !== selected.isActive) changes.isActive = form.isActive;
             if (!Object.keys(changes).length) { setNotice('Không có thay đổi tài khoản cần lưu.'); return; }
         }
         lock.current = true; setBusy(true); setError(''); setNotice('');
@@ -143,7 +145,7 @@ export default function UserManagement({ session, ...activity }: Props) {
     return <section className="wh-management" aria-busy={busy}>
         <div className="wh-heading"><div><p className="wh-eyebrow">QUẢN TRỊ HỆ THỐNG</p><h2>Tài khoản nhân sự</h2></div>
             <button type="button" className="wh-management-primary" disabled={busy} onClick={startNew}>Tạo tài khoản</button></div>
-        <p className="wh-intro">Tạo tài khoản theo sáu vai trò. Chỉ quản trị viên có quyền cấp tài khoản; tài khoản quản trị viên đã tạo được bảo vệ khỏi sửa hoặc vô hiệu hóa tại đây.</p>
+        <p className="wh-intro">Tạo tài khoản theo sáu vai trò. Chỉ quản trị viên có quyền cấp tài khoản; quản trị viên có thể sửa tên hiển thị của tài khoản khác, nhưng quyền và trạng thái tài khoản quản trị viên vẫn được bảo vệ.</p>
         {error && <p className="wh-error" role="alert">{error}</p>}
         {notice && <p className="wh-note" role="status">{notice}</p>}
         <form className="wh-management-filters" onSubmit={event => { event.preventDefault(); void loadPage(1, { ...filters }); }}>
@@ -177,8 +179,8 @@ export default function UserManagement({ session, ...activity }: Props) {
                 <form onSubmit={event => void save(event)}>
                     <h3>{selected ? 'Chi tiết tài khoản' : 'Tạo tài khoản'}</h3>
                     {dirty && <p className="wh-management-unsaved">Có thay đổi chưa lưu</p>}
-                    {!editable && <p className="wh-note">Thông tin và quyền quản trị viên chỉ được xem tại đây; quản trị viên vẫn có thể cập nhật ảnh đại diện.</p>}
-                    <fieldset disabled={busy || !editable}>
+                    {!editable && <p className="wh-note">Chỉ được sửa tên hiển thị của quản trị viên khác và cập nhật ảnh đại diện. Không được đổi email, vai trò, trạng thái hoặc đặt lại mật khẩu của quản trị viên tại đây.</p>}
+                    <fieldset disabled={busy || !canSave}>
                         <label>Email<input type="email" value={form.email} maxLength={254} required disabled={!!selected} autoComplete="off"
                             onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} /></label>
                         <label>Tên hiển thị<input value={form.displayName} maxLength={120} required
@@ -193,9 +195,9 @@ export default function UserManagement({ session, ...activity }: Props) {
                         </>}
                         {!selected && <label>Mật khẩu ban đầu (12–128 ký tự)<input type="password" value={form.password} minLength={12} maxLength={128} required autoComplete="new-password"
                             onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} /></label>}
-                        {selected && <label className="wh-management-checkbox"><input type="checkbox" checked={form.isActive}
+                        {selected && <label className="wh-management-checkbox"><input type="checkbox" disabled={!editable} checked={form.isActive}
                             onChange={event => setForm(previous => ({ ...previous, isActive: event.target.checked }))} />Tài khoản đang hoạt động</label>}
-                        {editable && <button className="wh-management-primary" type="submit" disabled={busy || (!!selected && !formDirty)}>{selected ? 'Lưu thay đổi' : 'Tạo tài khoản'}</button>}
+                        {canSave && <button className="wh-management-primary" type="submit" disabled={busy || (!!selected && !formDirty)}>{selected ? 'Lưu thay đổi' : 'Tạo tài khoản'}</button>}
                     </fieldset>
                 </form>
                 {selected && session.user.role === 'ADMIN' && <UserAvatarEditor key={`${session.user.id}:${selected.id}`} session={session} userId={selected.id} name={selected.displayName} disabled={busy} />}
