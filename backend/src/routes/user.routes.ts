@@ -1,5 +1,6 @@
 import { isPosition, positionScope } from '../services/workforce-policy';
 import { Router } from 'express';
+import { mountAdminAvatarRoutes } from './avatar.routes';
 import type { Prisma, PrismaClient } from '../generated/prisma/client';
 import { hashPassword } from '../services/password.service';
 import {
@@ -40,6 +41,7 @@ export function createUserRouter(
     revokeUserSessions: (userId: string) => void
 ) {
     const router = Router();
+    mountAdminAvatarRoutes(router, prisma);
 
     // GET /api/users?page=1&q=...&role=STAFF&branchId=...&isActive=true
     router.get('/', async (req, res) => {

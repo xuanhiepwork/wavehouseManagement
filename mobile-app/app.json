@@ -3,22 +3,22 @@
     "name": "Độc Lập Cà Phê",
     "slug": "wavehouse",
     "scheme": "wavehouse",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "orientation": "portrait",
-    "icon": "./assets/doclap-icon.png",
+    "icon": "./assets/doclap-logo-v21.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#5B070D",
-        "foregroundImage": "./assets/doclap-adaptive-foreground.png",
-        "monochromeImage": "./assets/doclap-adaptive-monochrome.png"
+        "backgroundColor": "#F8EACF",
+        "foregroundImage": "./assets/doclap-logo-v21-adaptive.png",
+        "monochromeImage": "./assets/doclap-logo-v21-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "vn.doclapcoffee.wavehouse",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/doclap-icon.png"

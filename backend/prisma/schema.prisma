@@ -242,6 +242,9 @@ model User {
   writeOffEvents StockWriteOffEvent[]
   evidenceAttachments EvidenceAttachment[]
 
+  avatar UserAvatar? @relation("AvatarOwner")
+  avatarsUpdated UserAvatar[] @relation("AvatarUpdater")
+
   @@index([branchId, isActive])
   @@index([areaId, role, isActive])
   @@map("users")
@@ -1343,4 +1346,14 @@ model AiPlanFeedback {
   outcomeActor User? @relation("FeedbackOutcome", fields: [outcomeById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   @@unique([branchId, businessDate, shift], map: "ai_plan_feedback_branch_date_shift_key")
   @@map("ai_plan_feedback")
+}
+
+model UserAvatar {
+  userId String @id @map("user_id") @db.Uuid
+  imageBytes Bytes? @map("image_bytes") @db.ByteA
+  updatedById String @map("updated_by_id") @db.Uuid
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user User @relation("AvatarOwner", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy User @relation("AvatarUpdater", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  @@map("user_avatars")
 }

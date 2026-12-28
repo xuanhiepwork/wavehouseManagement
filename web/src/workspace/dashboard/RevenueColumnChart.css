@@ -1,0 +1,27 @@
+/* Scoped exclusively to the daily revenue chart. */
+.wh-revenue-columns{margin-top:16px;min-width:0;color:inherit;font-size:12px}
+.wh-revenue-columns-info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.wh-revenue-columns-info strong{font-weight:600;overflow-wrap:anywhere}
+.wh-revenue-columns-scroll{max-width:100%;overflow-x:auto;padding:15px 4px 8px;box-sizing:border-box}
+.wh-revenue-columns-frame{display:grid;grid-template-columns:86px minmax(0,1fr);padding:8px 10px 34px 0;box-sizing:border-box}
+.wh-revenue-columns-axis,.wh-revenue-columns-plot{height:248px;position:relative}
+.wh-revenue-columns-axis>span{position:absolute;right:10px;transform:translateY(-50%);white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums;opacity:.8}
+.wh-revenue-columns-plot{display:grid;border-left:1px solid rgba(116,100,91,.35);isolation:isolate}
+.wh-revenue-columns-line{position:absolute;left:0;right:0;border-top:1px dashed rgba(116,100,91,.25);pointer-events:none;z-index:0}
+.wh-revenue-columns-line.is-zero{border-top:1px solid rgba(116,100,91,.65)}
+.wh-revenue-columns .wh-revenue-columns-day{position:relative;z-index:1;display:block;min-width:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;cursor:pointer;font:inherit;text-transform:none}
+.wh-revenue-columns .wh-revenue-columns-day:hover,.wh-revenue-columns .wh-revenue-columns-day:focus-visible{background:rgba(100,28,28,.06);outline:2px solid #a56c24;outline-offset:-2px}
+.wh-revenue-columns-bar,.wh-revenue-columns-marker{position:absolute;left:50%;transform:translateX(-50%);width:min(66%,40px);pointer-events:none}
+.wh-revenue-columns-bar.is-positive{background:#641c1c;border-radius:4px 4px 0 0}
+.wh-revenue-columns-bar.is-negative{background:#a56c24;border-radius:0 0 4px 4px}
+.wh-revenue-columns-marker.is-zero{height:3px;background:#641c1c;transform:translate(-50%,-50%);border-radius:2px}
+.wh-revenue-columns-marker.is-missing{transform:translate(-50%,-50%);text-align:center;opacity:.5;font-weight:400;line-height:1}
+.wh-revenue-columns-date{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:400;opacity:.85}
+.wh-revenue-columns-legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:11px}
+.wh-revenue-columns-legend>span{display:inline-flex;align-items:center;gap:6px}
+.wh-revenue-columns-legend i{display:inline-block;width:11px;height:11px;border-radius:2px;background:#641c1c}
+.wh-revenue-columns-legend i.is-negative{background:#a56c24}
+.wh-revenue-columns-legend i.is-zero{height:3px}
+.wh-revenue-columns-details{margin-top:14px}
+.wh-revenue-columns-details summary{cursor:pointer}
+.wh-revenue-columns-details .w6-table-scroll{margin-top:8px;max-height:320px;overflow:auto}

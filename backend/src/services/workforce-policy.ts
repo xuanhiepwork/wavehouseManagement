@@ -31,6 +31,7 @@ export function generalManagerRouteAllowed(method: string, url: string): boolean
     const path = (url.split('?')[0] ?? '').replace(/\/+$/, '');
     const read = method === 'GET' || method === 'HEAD';
     if (read && /^\/api\/(areas|scheduling|sales-reports|shift-stock-counts|operational-branches|ingredients|products|recipes)(?:\/|$)/.test(path)) return true;
+    if (read && path === '/api/auth/me/avatar') return true;
     if (read && (path === '/api/branches' || path === '/api/dashboard/summary' || path === '/api/restock-planning/recommendations' || path === '/api/restock-planning/calendar')) return true;
     if (method === 'POST' && ['/api/scheduling/assignments', '/api/scheduling/plans', '/api/scheduling/publish', '/api/scheduling/operations/assignments', '/api/scheduling/operations/publish'].includes(path)) return true;
     if (method === 'PATCH' && /^\/api\/scheduling\/(?:operations\/)?assignments\/[0-9a-f-]+$/i.test(path)) return true;
