@@ -4,7 +4,7 @@ import { getCatalogBaseUrl } from '../../config/catalog.ts';
 import { currentAccessToken } from '../../auth/session.ts';
 import { palette } from './theme';
 
-export function AccountAvatar({ name, generation }: { name: string; generation: number }) {
+export function AccountAvatar({ name, generation, size = 58 }: { name: string; generation: number; size?: number }) {
     const [avatar, setAvatar] = useState<string | null>(null);
     useEffect(() => {
         const token = currentAccessToken();
@@ -24,8 +24,8 @@ export function AccountAvatar({ name, generation }: { name: string; generation: 
         })();
         return () => { active = false; controller.abort(); clearTimeout(timer); };
     }, [generation]);
-    return <View style={styles.avatar} accessible accessibilityLabel={`Ảnh đại diện ${name}`}>
-        {avatar ? <Image source={{ uri: avatar }} style={styles.image} resizeMode="cover" onError={() => setAvatar(null)} /> : <Text style={styles.label}>{Array.from(name.trim())[0]?.toUpperCase() || 'W'}</Text>}
+    return <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]} accessible accessibilityLabel={`Ảnh đại diện ${name}`}>
+        {avatar ? <Image source={{ uri: avatar }} style={[styles.image, { width: size, height: size, borderRadius: size / 2 }]} resizeMode="cover" onError={() => setAvatar(null)} /> : <Text style={[styles.label, { fontSize: size === 58 ? 20 : 14 }]}>{Array.from(name.trim())[0]?.toUpperCase() || 'W'}</Text>}
     </View>;
 }
 const styles = StyleSheet.create({
