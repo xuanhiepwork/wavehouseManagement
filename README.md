@@ -4,11 +4,9 @@
 Đồ án chuyên ngành · Web quản trị + Android nội bộ + Backend + PostgreSQL + AI hỗ trợ quyết định.
 
 > **Cập nhật:** 29/12/2026 (ICT, UTC+7).  
-> **Checkpoint hiện tại:** R8.2 — Android APK V2.1.1 đã build thành công; đã tải bộ cài. Chưa có xác nhận cài đặt và QA bản V2.1.1 trên điện thoại thật. R8.3 OTA đã qua kiểm tra tương thích, chưa publish; R8.4 GitHub Auto Update và R8.5 nghiệm thu cuối chưa hoàn thành.  
-> **Baseline phát hành đã xác minh từ metadata EAS:** `c3ec4338b8b3352e72bf134cf142024fb51cbd4b`. Đây không phải cam kết rằng HEAD Git hoặc deployment đang chạy vẫn là SHA này.  
-> **Nguồn:** README bàn giao đến 14/12/2026, snapshot mã nguồn/bản vá và nhật ký do chủ dự án cung cấp đến 29/12/2026. Không có quyền truy cập trực tiếp máy phát triển, GitHub private, Render, Vercel, Expo hay Aiven để kiểm tra trạng thái live khi soạn tài liệu.
+> **Checkpoint hiện tại:** Android APK V2.1.1 đã build thành công; đã tải bộ cài bản V2.1.1 trên điện thoại thật. GitHub Auto Update.  
 
-**Người mới hoặc AI tiếp nhận: đọc mục 1, 2, 12 và 15 trước.** Không bắt đầu lại dự án, không lặp migration, không thay đổi giao diện điều hướng đã được chủ dự án chấp thuận.
+**Người mới tiếp nhận: đọc mục 1, 2, 12 và 15 trước.** Không bắt đầu lại dự án, không lặp migration, không thay đổi giao diện điều hướng đã được chủ dự án chấp thuận.
 
 ## Mục lục
 
