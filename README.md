@@ -1,4555 +1,880 @@
-# WaveHouse Management System
+# WaveHouse Management System — V2.1.1
 
-**Đồ án chuyên ngành — Hệ thống quản lý vận hành kho và chuỗi quầy ĐỘC LẬP Cà Phê**
+**Hệ thống quản lý vận hành kho và chuỗi điểm bán ĐỘC LẬP CÀ PHÊ**  
+Đồ án chuyên ngành · Web quản trị + Android nội bộ + Backend + PostgreSQL + AI hỗ trợ quyết định.
 
-> **Cập nhật tài liệu:** 30/11/2026  
-> **Trạng thái:** Đã triển khai phần lớn nền tảng và các luồng Mobile/Camera; đang **kiểm thử tích hợp, phân quyền, Evidence và nghiệm thu nghiệp vụ**.  
-> **Nguồn thông tin:** README trước đây, các bản mã nguồn/bản vá được bàn giao và log QA đến 29/11/2026. **Chưa đối chiếu toàn bộ repository đang chạy trên máy người tiếp nhận.**  
-> **Quan trọng:** Các chức năng có mã nguồn **không đồng nghĩa** đã nghiệm thu hoặc sẵn sàng production.
+> **Cập nhật:** 29/12/2026 (ICT, UTC+7).  
+> **Checkpoint hiện tại:** R8.2 — Android APK V2.1.1 đã build thành công; đã tải bộ cài. Chưa có xác nhận cài đặt và QA bản V2.1.1 trên điện thoại thật. R8.3 OTA đã qua kiểm tra tương thích, chưa publish; R8.4 GitHub Auto Update và R8.5 nghiệm thu cuối chưa hoàn thành.  
+> **Baseline phát hành đã xác minh từ metadata EAS:** `c3ec4338b8b3352e72bf134cf142024fb51cbd4b`. Đây không phải cam kết rằng HEAD Git hoặc deployment đang chạy vẫn là SHA này.  
+> **Nguồn:** README bàn giao đến 14/12/2026, snapshot mã nguồn/bản vá và nhật ký do chủ dự án cung cấp đến 29/12/2026. Không có quyền truy cập trực tiếp máy phát triển, GitHub private, Render, Vercel, Expo hay Aiven để kiểm tra trạng thái live khi soạn tài liệu.
+
+**Người mới hoặc AI tiếp nhận: đọc mục 1, 2, 12 và 15 trước.** Không bắt đầu lại dự án, không lặp migration, không thay đổi giao diện điều hướng đã được chủ dự án chấp thuận.
 
 ## Mục lục
 
-1. [Dự án giải quyết vấn đề gì?](#1-dự-án-giải-quyết-vấn-đề-gì)
-2. [Kiến trúc và công nghệ](#2-kiến-trúc-và-công-nghệ)
-3. [Bắt đầu trên máy phát triển](#3-bắt-đầu-trên-máy-phát-triển)
-4. [Tính năng và trạng thái thực tế](#4-tính-năng-và-trạng-thái-thực-tế)
-5. [Kiểm thử và nghiệm thu](#5-kiểm-thử-và-nghiệm-thu)
-6. [Quy định về dữ liệu và bảo mật](#6-quy-định-về-dữ-liệu-và-bảo-mật)
-7. [Người tiếp nhận nên làm gì trước?](#7-người-tiếp-nhận-nên-làm-gì-trước)
-8. [Tài liệu chi tiết](#8-tài-liệu-chi-tiết)
+1. [Checkpoint và việc cần làm ngay](#1-checkpoint-và-việc-cần-làm-ngay)
+2. [Nguyên tắc phát triển và giới hạn phạm vi](#2-nguyên-tắc-phát-triển-và-giới-hạn-phạm-vi)
+3. [Mục tiêu, nghiệp vụ và phân quyền](#3-mục-tiêu-nghiệp-vụ-và-phân-quyền)
+4. [Kiến trúc và bản đồ mã nguồn](#4-kiến-trúc-và-bản-đồ-mã-nguồn)
+5. [Môi trường phát triển và cấu hình](#5-môi-trường-phát-triển-và-cấu-hình)
+6. [Database, migration và dữ liệu DEMO](#6-database-migration-và-dữ-liệu-demo)
+7. [Secure Capture và Evidence](#7-secure-capture-và-evidence)
+8. [AI Forecasting và Adaptive Learning](#8-ai-forecasting-và-adaptive-learning)
+9. [R7 — Giá vốn và chi phí](#9-r7--giá-vốn-và-chi-phí)
+10. [Giao diện, avatar và quản trị tài khoản](#10-giao-diện-avatar-và-quản-trị-tài-khoản)
+11. [Git, deployment và khắc phục sự cố](#11-git-deployment-và-khắc-phục-sự-cố)
+12. [Android Release và OTA](#12-android-release-và-ota)
+13. [QA, bảo mật và tiêu chí nghiệm thu](#13-qa-bảo-mật-và-tiêu-chí-nghiệm-thu)
+14. [Roadmap, giới hạn và lịch sử phát triển](#14-roadmap-giới-hạn-và-lịch-sử-phát-triển)
+15. [Hướng dẫn tiếp nhận dành cho Developer và AI](#15-hướng-dẫn-tiếp-nhận-dành-cho-developer-và-ai)
 
-## 1. Dự án giải quyết vấn đề gì?
+## 1. Checkpoint và việc cần làm ngay
 
-WaveHouse hỗ trợ vận hành một chuỗi quầy đồ uống với **kho bếp trung tâm** và các quầy/chi nhánh. Các nhu cầu trọng tâm:
+### 1.1. Địa chỉ hệ thống
 
-- Quản lý nguyên liệu, sản phẩm, công thức, nhập kho, tồn kho, kiểm kê và xuất/điều chuyển.
-- Tổ chức khu vực, quầy bán, nhân viên, lịch làm việc và phạm vi được phép thao tác.
-- Chuẩn bị hàng tại kho; giao hàng theo chuyến; xác nhận thực nhận và xử lý thiếu/sai/hỏng.
-- Lập báo cáo bán hàng theo ca, đối soát tiền và xét duyệt báo cáo.
-- Ghi lại **ảnh minh chứng** có ngày giờ, vị trí, logo; quản lý quyền truy cập và kiểm tra toàn vẹn file.
-- Về định hướng: AI hỗ trợ tổng kết cuối ngày, dự báo nhu cầu, đề xuất lượng nguyên liệu và phương án phân phối; **AI không tự phê duyệt nghiệp vụ**.
+| Thành phần | Địa chỉ / thông tin |
+|---|---|
+| GitHub | https://github.com/xuanhiepwork/wavehouseManagement |
+| Web Production | https://wavehouse-web-iota.vercel.app/ |
+| Backend Production | https://wavehousemanagement.onrender.com/ |
+| Mobile API base | https://wavehousemanagement.onrender.com/api |
+| Render Dashboard | https://dashboard.render.com/web/srv-dc76vrsipgvc73fh8m00 |
+| Vercel Dashboard | https://vercel.com/dashboard |
+| Aiven Console | https://console.aiven.io/ |
+| Expo Project | https://expo.dev/accounts/doclapgroup/projects/wavehouse |
+| APK V2.1.1 — trang tải | https://expo.dev/accounts/doclapgroup/projects/wavehouse/builds/35efd19a-4d2a-42ef-9f9a-5dcefff058b9 |
+| Expo Updates | https://expo.dev/accounts/doclapgroup/projects/wavehouse/updates |
+| Repo local (máy phát triển cũ) | `D:\code\DoAn\WaveHouseManagement` |
 
-**Cấp tổ chức:** `ADMIN` → **Quản lý khu vực** → **Nhân viên**. Nhân viên bán hàng được phân công quầy **theo ca**, không mặc định gắn cố định với một quầy. Nhóm kho bếp hiện có thể kiêm giao hàng. Chi tiết: [Nghiệp vụ và quy tắc vận hành](docs/handover/BUSINESS_RULES.md).
+Các URL là cấu hình/checkpoint đã ghi nhận, không bảo đảm uptime. Dashboard quản trị có thể yêu cầu tài khoản được cấp quyền. Không đưa link log có chữ ký tạm thời, secret hoặc tài khoản cá nhân vào tài liệu.
 
-## 2. Kiến trúc và công nghệ
+### 1.2. Trạng thái thực tế của bản phát hành
+
+| Hạng mục | Trạng thái | Bằng chứng / giới hạn |
+|---|---|---|
+| Web/Backend V2.1 | Đã triển khai; login phục hồi | Chủ dự án xác nhận đăng nhập Web và Mobile thành công sau sự cố Aiven; Website QA 9/9 PASS ở checkpoint trước R7 |
+| PostgreSQL | PASS migration | 64 bảng `public`, 24 migrations thành công; avatar ACL `t/t/t/f`; 18 tài khoản, 5 chi nhánh, 450 báo cáo, 447 đã duyệt giữ nguyên tại lần kiểm tra |
+| R1–R4 | IMPLEMENTED | URL, Camera phiên nghiệp vụ, Mobile và Web review; cần nghiệm thu Camera/GPS trên bản APK hiện tại |
+| R5.1–R5.5B1 | IMPLEMENTED / offline QA | Planner, ngân sách, feedback, retrain, report viewer; không đồng nghĩa AI service đang hoạt động production |
+| R5.5B2 | PASS — DEMO training | Hai lần huấn luyện từ schema DEMO Aiven, mỗi lần 60 chuỗi; chưa đủ dữ liệu nghiệp vụ hợp lệ để học thực tế |
+| Biểu đồ cột / avatar | IMPLEMENTED | Logic biểu đồ 4/4 PASS; migration avatar PASS; Website QA đã được chủ dự án báo PASS trước R7 |
+| Admin Rename / R7 | Đã commit và tích hợp release | `282fc79` + commit cấu hình Vitest + merge `c3ec433`; chủ dự án báo local QA xong, chưa có log tổng hợp R7/Production QA riêng để kiểm chứng độc lập |
+| R8.1 | Git release checkpoint | Chủ dự án báo hoàn thành; EAS metadata xác nhận SHA release. Cần đối chiếu Render/Vercel SHA hiện tại |
+| R8.2 | BUILD PASS | EAS `FINISHED`, version 2.1.1, versionCode 3; Expo Doctor 20/20, Mobile 491/491, typecheck PASS tại preflight |
+| R8.2 — thiết bị thật | PENDING | Chủ dự án đã tải APK; chưa báo cài đè/đăng nhập V2.1.1 hoặc QA 10/10 |
+| R8.3 | PREFLIGHT PASS | Channel production Active; runtime fingerprint trùng APK, chưa publish OTA hoặc xác minh thiết bị nhận OTA |
+| R8.4 / R8.5 | PENDING | GitHub Auto Update và Final QA chưa hoàn thành |
+| R6 — Weather API | DEFERRED | Chủ dự án yêu cầu bỏ khỏi scope phát hành; không triển khai lúc này |
+| iOS | DEFERRED | Chỉ Android APK và Web trong scope hiện tại |
+
+**Quy ước:** `IMPLEMENTED` = có mã; `PASS` = đạt kiểm thử cụ thể có bằng chứng; `USER-REPORTED` = chủ dự án xác nhận, chưa có log độc lập; `NOT_RUN` = chưa chạy; `NOT_VERIFIED` = chưa đủ bằng chứng; `BLOCKED` = có điều kiện chặn; `DEFERRED` = hoãn có chủ đích. Không suy diễn PASS của một bước thành nghiệm thu toàn hệ thống.
+
+### 1.3. Thứ tự tiếp tục
+
+- [x] Build APK V2.1.1 và kiểm tra fingerprint tương thích OTA.
+- [x] Tải APK (chủ dự án xác nhận đã tải).
+- [ ] Cài đè APK V2.1.1 trên Android thật; chạy checklist Mobile ở mục 13.
+- [ ] QA Web sau release R7/Admin Rename, xác minh Render/Vercel đang chạy đúng SHA.
+- [ ] Phát hành OTA đầu tiên từ đúng source đã build; kiểm chứng update ID/lượt chạy trên điện thoại.
+- [ ] Cấu hình GitHub Auto Update có guard runtime, quota, quyền và approval (R8.4).
+- [ ] Final QA, bảo mật, backup/restore, phân phối nội bộ và bàn giao (R8.5).
+
+Không build lại APK chỉ để kiểm tra OTA. Không chạy lại các seed/migration đã thành công. Nếu có lỗi mới, xác định đúng lớp gây lỗi trước khi sửa.
+
+## 2. Nguyên tắc phát triển và giới hạn phạm vi
+
+Đây là các quyết định của chủ dự án có hiệu lực cho các lần phát triển tiếp theo:
+
+- **Không thay đổi Sidebar Web/Mobile, Header, Navigation, bố cục, màu sắc, kích thước, icon, tên/thứ tự/nhóm menu hoặc quyền hiển thị hiện tại.** Chỉ sửa khi chủ dự án yêu cầu rõ. Tích hợp chức năng vào trang đang có; xin phê duyệt trước khi thêm menu. Không áp dụng lại đề xuất thiết kế Sidebar cũ trong README lịch sử.
+- Tiếp tục phát triển trên `test`; `main` dành cho Production. Không tự tạo branch phát triển mới, tự commit/push/merge/deploy, publish OTA hoặc migration khi chưa được yêu cầu. Backup branch cục bộ trước release được phép theo quy trình đã duyệt.
+- Ưu tiên patch có guard hash/preflight/backup, PowerShell chạy được trên Windows, QA theo đợt; tái sử dụng code, không rewrite toàn bộ. Không yêu cầu Codex hay connector GitHub để tiếp tục.
+- **Chỉ QA Mobile trên điện thoại Android thật, không Emulator.** Phân phối APK nội bộ, không bắt buộc Expo Go/Metro khi dùng bản release. iOS, Google Play/App Store và PWA thay thế app chưa thuộc scope.
+- Weather API hoãn. Không mua domain, nâng gói hosting hay mua AI API chỉ để hoàn thiện đợt này. Mục tiêu không phát sinh thêm chi phí; kiểm tra quota/điều khoản thật trước mỗi deploy/build/update, không khẳng định dịch vụ miễn phí mãi mãi hoặc phù hợp thương mại.
+- PostgreSQL Native cho QA local, không dựng MongoDB/Docker QA cũ; giữ Docker Backend trên Render. Database Aiven là dữ liệu đang phục vụ hệ thống, không phải sandbox.
+- Không sửa hoặc xóa dữ liệu nghiệp vụ để làm đẹp demo; tách rõ dữ liệu thật, DEMO và số liệu ước tính. AI chỉ tư vấn, người có quyền phê duyệt nghiệp vụ.
+- Không lặp lại kiểm thử cũ chỉ vì README nhắc tới; xác định commit, source diff và phạm vi ảnh hưởng. Không bỏ qua test chặn release, không sửa kết quả kiểm thử thành PASS.
+
+## 3. Mục tiêu, nghiệp vụ và phân quyền
+
+### 3.1. Phạm vi hệ thống
+
+WaveHouse quản lý chuỗi quầy takeaway/cửa hàng và kho bếp trung tâm: nguyên liệu, sản phẩm/size, công thức, nhập/xuất, tồn, kiểm kê; tổ chức, nhân sự, lịch rảnh, phân công và công bố ca; bán hàng theo ca, đối soát, giao nhận, xử lý sai lệch; ảnh minh chứng; AI dự báo, phương án phân phối, ngân sách và báo cáo giá vốn ước tính.
+
+```mermaid
+flowchart LR
+  A[Nhập nguyên liệu] --> B[Kho trung tâm]
+  B --> C[Mẻ sản xuất]
+  B --> D[Kế hoạch phân phối]
+  C --> D
+  D --> E[Chuyến giao và thực nhận]
+  E --> F[Tồn điểm bán]
+  F --> G[Bán hàng theo ca]
+  G --> H[Báo cáo và xét duyệt]
+  F --> I[Kiểm kê và điều chỉnh]
+  H --> J[AI / báo cáo quản trị]
+  I --> J
+```
+
+Sơ đồ mô tả nghiệp vụ, **không ngụ ý bán hàng tự động trừ tồn** hoặc dữ liệu AI là tiêu hao vật lý. Duy trì sổ movement, transaction và trạng thái chứng từ; không trừ tồn hai lần. Chỉ chứng từ được duyệt/ghi sổ đúng trạng thái mới ảnh hưởng nghiệp vụ tương ứng.
+
+### 3.2. Sáu vị trí nghiệp vụ
+
+Mô hình hiện có kết hợp `UserRole`, `WorkKind`, `areaId`, `branchId` thay vì sáu enum `UserRole` mới. Đối chiếu `backend/prisma/schema.prisma` và `backend/src/services/workforce-policy.ts` trước mọi sửa đổi.
+
+| Vị trí | UserRole | WorkKind | Phạm vi chính |
+|---|---|---|---|
+| Nhân viên quầy (`COUNTER_STAFF`) | STAFF | SALES | Khu vực, điểm bán được phân công theo ca |
+| Nhân viên cửa hàng (`STORE_STAFF`) | STAFF | STORE | Cửa hàng được gán |
+| Nhân viên vận hành (`OPERATIONS_STAFF`) | STAFF | KITCHEN_DELIVERY | Kho, bếp, giao hàng theo nhiệm vụ/quyền |
+| Quản lý khu vực (`AREA_MANAGER`) | BRANCH_MANAGER | SALES | Khu vực được gán |
+| Quản lý tổng (`GENERAL_MANAGER`) | BRANCH_MANAGER | GENERAL_MANAGER | Toàn chuỗi; profile hợp lệ không gán khu vực/chi nhánh |
+| Quản trị viên (`ADMIN`) | ADMIN | SALES | Toàn hệ thống, quản trị tài khoản/cấu hình |
+
+Quản lý tổng không đồng nghĩa Admin. Không tự nâng quyền do scope toàn chuỗi. Marketing/Kế toán chưa triển khai. Profile không hợp lệ phải fail closed, không cấp quyền mặc định.
+
+### 3.3. Ma trận nghiệp vụ (tóm tắt, không thay thế policy)
+
+| Nghiệp vụ | Quầy | Cửa hàng | Vận hành | QL khu vực | QL tổng | Admin |
+|---|---|---|---|---|---|---|
+| Lịch rảnh | Bản thân | Bản thân | Bản thân, lịch riêng | — | — | — |
+| Phân ca/công bố | — | — | — | Khu vực bán hàng | Toàn chuỗi | Toàn chuỗi |
+| Báo cáo bán hàng | Theo ca/scope | Cửa hàng | — | Khu vực | Toàn chuỗi | Toàn chuỗi |
+| Kiểm kê | Theo quyền/scope | Cửa hàng | Theo nhiệm vụ kho | Khu vực | Theo quyền | Theo quyền |
+| Kho bếp/giao hàng | Không mặc định | Không mặc định | Theo nhiệm vụ | Theo quyền | Theo quyền | Theo quyền |
+| Phê duyệt/đối soát | — | — | Không mặc định | Theo quyền khu vực | Theo quyền | Theo quyền |
+| Quản trị tài khoản/avatar | — | — | — | — | — | Có |
+| Báo cáo R7 / feedback AI | — | — | — | — | — | Có |
+
+`—` = không cấp mặc định. Quyền xem không đồng nghĩa quyền ghi/phê duyệt. Với G6 (sai lệch giao nhận), G7 (thu hồi/đối soát), G8 (hủy hàng), kiểm tra chính xác actor, scope, trạng thái, người tạo/nhận/duyệt độc lập theo service. Web tạo yêu cầu G7/G8; Mobile xem/duyệt theo quyền hiện có, chưa mở rộng tạo yêu cầu mới. Không dùng client role/ID tự khai để cấp quyền; bảo vệ danh sách, truy cập ID trực tiếp, export, ảnh và thao tác ghi tại Backend.
+
+### 3.4. Lịch làm việc
+
+- Nhân viên đăng ký lịch rảnh tuần sau vào thứ Năm, tối thiểu 4 buổi khác nhau. Lịch rảnh không phải cam kết được phân đủ 4 ca.
+- Tuần và ngày nghiệp vụ theo `Asia/Ho_Chi_Minh`. Xác minh cửa sổ thời gian từ policy hiện hành; không hard-code các hạn giờ từng được đề xuất nhưng chưa duyệt.
+- Quầy đang hoạt động: 1–3 nhân viên/quầy/ca khi công bố; lịch nháp có thể chưa đủ người. Không áp giới hạn này cho cửa hàng nếu policy không quy định.
+- Không trùng thời gian, không ngoài scope, kiểm tra tài khoản hoạt động. Giới hạn đồng thời thực thi ở Backend/transaction, không chỉ dropdown.
+- Tách lịch bán hàng và vận hành (bếp, kho, giao hàng). Lịch đã công bố khác lịch nháp; sửa lịch chính thức cần lý do/audit, hiện scope đã thống nhất chỉ điều chỉnh ngày tương lai. Không tự mở ngoại lệ trong ngày.
+- Ghi UTC cho timestamps, hiển thị giờ Việt Nam; `businessDate` là ngày nghiệp vụ, không đơn giản cắt ngày UTC đối với thời gian địa phương.
+
+## 4. Kiến trúc và bản đồ mã nguồn
 
 ```mermaid
 flowchart TD
-    WEB[Web Admin — React / Vite / TypeScript]
-    MOBILE[Mobile — React Native / Expo / TypeScript]
-    API[Backend — Node.js / Express / TypeScript]
-    DB[(PostgreSQL — Aiven trong cấu hình hiện có)]
-    AI[AI Service — Python / FastAPI / Gemini, RAG]
-    WEB -->|HTTP API / xác thực| API
-    MOBILE -->|HTTP API / xác thực| API
-    API -->|Prisma ORM| DB
-    API -.->|Nghiệp vụ AI khi được cấu hình| AI
+  W[Web React / Vite - Vercel] -->|Same-origin /api rewrite| B[Express API - Render Docker]
+  M[Android Expo APK] -->|HTTPS /api| B
+  B -->|PrismaPg / TLS| D[(Aiven PostgreSQL)]
+  B -.->|Internal AI API khi cấu hình| AI[FastAPI / Ridge]
+  D -.->|Export được cấp quyền / offline| T[Training và evaluation]
+  T -.->|Artifact ứng viên; review trước activation| AI
+  GH[GitHub main] --> W
+  GH --> B
+  GH -.->|Release có kiểm soát| E[EAS Build / Update]
+  E --> M
 ```
 
-| Thư mục | Chức năng | Ghi chú |
-|---|---|---|
-| `backend/` | REST API, Auth, RBAC, nghiệp vụ, Prisma | Local từng dùng **cổng 5001**, cấu hình qua environment |
-| `web/` | Giao diện quản trị | Local từng dùng **cổng 3000** |
-| `mobile-app/` | Expo Router, giao diện tác nghiệp, Camera/Evidence | Metro thường dùng **8081**, kết nối qua Expo Go |
-| `ai-service/` | FastAPI và các chức năng AI | Cần kiểm tra cấu hình/kiểm thử riêng trước khi tuyên bố tích hợp hoàn chỉnh |
-| `backend/prisma/` | Schema, migrations | **PostgreSQL là runtime chính**, không dùng MongoDB cho runtime hiện tại |
-| `backend/docs/` | Tài liệu Backend chuyên sâu | Xem thêm `postgresql-runtime-audit.md` nếu có trong bản repo nhận bàn giao |
+Web và Mobile dùng chung API, tài khoản, phân quyền, DB. Không kết nối PostgreSQL từ client. AI service chưa có bằng chứng deploy online đầy đủ; đường localhost của máy phát triển không truy cập được từ Render.
 
-**Nguồn sự thật về Database:** `backend/prisma/schema.prisma` và các migration **trong repository tại thời điểm chạy**. Các bảng liệt kê trong tài liệu nghiệp vụ chỉ là bản mô tả hoặc snapshot; không được tạo bảng chỉ vì README nhắc tới.
+| Thư mục / file | Trách nhiệm |
+|---|---|
+| `backend/src/server.ts`, `app.ts` | Khởi động, middleware, đăng ký router; kết nối DB trước `listen` |
+| `backend/src/config/postgres.ts`, `db/prisma.ts` | Chọn DB, TLS CA, kiểm tra role/database/UTC/readiness |
+| `backend/prisma/schema.prisma`, `migrations/` | Schema và lịch sử migration thực tế |
+| `backend/src/routes/`, `services/`, `utils/` | API, business rules, auth/RBAC, validation, SQL |
+| `backend/test/`, `backend/scripts/` | Unit/route tests, QA/smoke tools |
+| `web/src/workspace/` | Giao diện quản trị, dashboard, catalog, scheduling, management |
+| `web/src/workspace/ai4/` | AI Advisory/AdaptivePlan/feedback/report/cost reference |
+| `web/vercel.json` | Vercel rewrite API + SPA routing |
+| `mobile-app/src/app/`, `src/navigation/` | Expo Router, điều hướng và role guard |
+| `mobile-app/src/design/doclap/` | UI thương hiệu, AccountAvatar, BrandAccountScreen |
+| `mobile-app/src/field/` | Tác nghiệp, kho, lịch, giao nhận, camera, evidence |
+| `mobile-app/app.json`, `eas.json`, `assets/` | Native identity, icon, version, EAS, OTA config |
+| `ai-service/app/data/`, `app/ml/`, `app/api/` | Chuẩn hóa export, features/model, training/evaluation, API nội bộ |
+| `docs/handover/` | Tài liệu chuyên sâu/historical QA (kiểm tra tồn tại) |
 
-Chi tiết: [Kiến trúc kỹ thuật](docs/handover/ARCHITECTURE.md).
+### 4.1. Công nghệ và hợp đồng API
 
-## 3. Bắt đầu trên máy phát triển
+Node.js 24 (máy cũ v24.12.0), Express 5, TypeScript, Prisma 7.10.1 + `@prisma/adapter-pg`, PostgreSQL; React/Vite, React Native/Expo SDK 58, Expo Router; Python/FastAPI/Pydantic và Ridge Regression. Version thực tế lấy từ lockfile/package.json và môi trường, không nâng đồng loạt theo thông báo CLI.
 
-> Các lệnh dưới đây dành cho **Windows PowerShell**. Chạy riêng từng dịch vụ trong terminal riêng. Đối chiếu `package.json`, `.env.example` (nếu có) và tài liệu chuyên biệt trước khi sửa cấu hình. **Không sử dụng lệnh migration/reset để sửa lỗi khởi động.**
+Các route đã quan sát trong source/patch tham chiếu (tham số chi tiết đọc router và client tương ứng):
 
-### 3.1. Công cụ cần có
+| API | Mục đích |
+|---|---|
+| `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`, `/api/auth/change-password` | Xác thực và phiên |
+| `GET /api/auth/me/avatar` | Ảnh của chính tài khoản có phiên hợp lệ |
+| `GET/PATCH /api/users/:id/avatar` | Admin đọc/cập nhật avatar người khác |
+| `/api/ingredients`, `/api/products`, `/api/recipes` | Danh mục |
+| `/api/users`, `/api/areas`, `/api/operational-branches` | Quản lý tổ chức/nhân sự theo quyền |
+| `/api/scheduling`, `/api/sales-reports`, `/api/dashboard/summary` | Lịch, báo cáo, tổng quan |
+| `/api/inventory`, `/api/kitchen`, `/api/kitchen-planning`, `/api/distribution` | Kho và điều phối |
+| `/api/transfer-receipts`, `/api/delivery-discrepancies`, `/api/delivery-reconciliation`, `/api/stock-writeoffs`, `/api/stock-audit` | Thực nhận, G6/G7/G8, audit |
+| `/api/evidence`, `/api/capture-sessions` | Evidence và Secure Capture (mục 7) |
+| `/api/restock-planning/recommendations`, `/api/restock-planning/ai-evidence`, `/api/restock-planning/ai-training-export` | Dự báo, minh chứng lịch sử và xuất dữ liệu AI |
+| `/api/ai-feedback`, `/api/ai-demo/forecast` | Phản hồi và demo AI có điều kiện |
+| `GET /api/dashboard/cost-overview` | R7 — Admin-only, read-only |
 
-- Node.js + npm: dùng phiên bản phù hợp với `package.json`/Expo SDK thực tế (bản Mobile đã dùng **Expo SDK 58**).
-- Python và môi trường ảo cho `ai-service/` nếu cần AI.
-- PostgreSQL client (`psql`, `pg_dump`) khi cần kiểm tra/backup do người có quyền phê duyệt.
-- Expo Go trên thiết bị thật để thử Mobile; mạng và quyền mạng cục bộ phải phù hợp.
-- Docker **tùy chọn** cho môi trường phát triển biệt lập, **không mặc định** chạy `docker-compose` cũ để dựng MongoDB.
+Swagger `/api-docs` và `/api-docs.json` có trong snapshot. Cần kiểm tra routing/feature flags thực tế trước khi dùng. Không lấy danh sách này làm đặc tả request body hoàn chỉnh; không tự thêm route trùng hoặc giả định mọi API public. Các session auth trong snapshot được quản lý phía Backend bằng map trong bộ nhớ; restart có thể làm mất phiên, cần xác minh nếu triển khai nhiều instance.
 
-### 3.2. Cấu hình môi trường (không đưa bí mật vào repository)
+## 5. Môi trường phát triển và cấu hình
 
-Backend sử dụng PostgreSQL qua Prisma. Người có quyền quản trị cấp URL kết nối/credential theo quy trình nội bộ. Trên máy phát triển, thông số từng dùng gồm:
+### 5.1. Chuẩn bị
 
-```dotenv
-# Ví dụ minh họa, KHÔNG chứa thông tin kết nối thật
-PORT=5001
-HOST=127.0.0.1
-CORS_ORIGIN=http://localhost:3000,http://localhost:8081
-# DATABASE_URL=... (cấp qua kho bí mật, không commit)
-```
-
-Mobile đọc `mobile-app/.env.local`:
-
-```dotenv
-EXPO_PUBLIC_API_BASE_URL=https://<tunnel-hoac-domain-api-hop-le>/api
-```
-
-`EXPO_PUBLIC_*` được đóng vào bundle client: **chỉ chứa địa chỉ API công khai, tuyệt đối không chứa token, mật khẩu hay database URL**. Đừng sao chép nguyên một URL `trycloudflare.com` từ tài liệu cũ — tên miền Quick Tunnel có thể hết hạn.
-
-### 3.3. Backend
+Windows PowerShell, Git, Node/npm, Python runtime hiện có, PostgreSQL Native 18.7 (máy cũ: `D:\tools\postgresql18\pgsql\bin`), EAS CLI đang dùng. Android SDK/ADB tùy chọn để kiểm tra **thiết bị thật**. QA local sử dụng DB độc lập, không dùng Docker QA hoặc Aiven write. Dùng lockfile và môi trường ảo đã có; không tự nâng npm/Expo/EAS/Prisma khi chưa cần.
 
 ```powershell
-Set-Location "D:\code\DoAn\WaveHouseManagement\backend"  # thay bằng đường dẫn máy bạn
+Set-Location "D:\code\DoAn\WaveHouseManagement" # đổi theo máy thực tế
+git branch --show-current
+git rev-parse HEAD
+git status --short
+git diff --stat
+node --version
+npm --version
+```
+
+Kiểm tra `package.json` từng module, `.env.example` nếu có, các README con và script QA trước khi chạy. Không in `Get-Content .env`, DATABASE_URL, token hay secret. Không dùng credential từng xuất hiện trong chat/log làm nguồn cấu hình.
+
+### 5.2. Biến môi trường
+
+| Biến | Vị trí / giá trị hoặc mục đích |
+|---|---|
+| `NODE_ENV` | Render `production`; local/test theo runner |
+| `HOST`, `PORT` | Render `0.0.0.0`, `5000`; local loopback, từng dùng 5001 |
+| `CORS_ORIGIN` | Render `https://wavehouse-web-iota.vercel.app`; local khớp origin Vite thực tế |
+| `DATABASE_URL` | Secret Backend; production `wavehouse_app` tại Aiven, `wavehouse_dev`, `sslmode=require` theo validation code |
+| `AIVEN_CA_PEM` | Secret/config Render chứa CA PEM đúng service; runtime xác minh TLS |
+| `AIVEN_CA_PATH` | Đường dẫn CA khi runtime hỗ trợ; xác minh trước dùng |
+| `CATALOG_POSTGRES_TARGET` | Local/aiven theo `postgres.ts`; không bật Aiven trong QA local |
+| `AIVEN_DB_PASSWORD` | Secret cho cấu hình dev chọn Aiven; không commit |
+| `TEST_DATABASE_URL` | QA local riêng, không trỏ production |
+| `POSTGRES_READ_ONLY` | `true` cho probe chỉ đọc; không bật toàn runtime vận hành nếu cần ghi |
+| `AIVEN_ADMIN_DB_PASSWORD` | Chỉ DBA chạy migration được duyệt; không dùng trong Backend runtime |
+| `WAVEHOUSE_CAPTURE_V21` | `1` bật Secure Capture; mặc định không tự bật nếu chưa phê duyệt |
+| `WAVEHOUSE_AI_FEEDBACK` | `1` bật API feedback; kiểm tra trạng thái deploy |
+| `WAVEHOUSE_AI_DEMO_ENABLED`, `WAVEHOUSE_AI_DEMO_FIXTURE` | Demo local theo guard; không dùng để giả lập production |
+| `WAVEHOUSE_AI3_SHARED_KEY`, `WAVEHOUSE_AI3_MODEL_ARTIFACT` | Secret và đường dẫn artifact AI server; xác minh cấu hình URL phía Backend từ source |
+| `EXPO_PUBLIC_API_BASE_URL` | Mobile/EAS production `https://wavehousemanagement.onrender.com/api` |
+
+Backend có thể đọc `.env.local`, `.env`, `.env.postgres` theo code và thứ tự ưu tiên hiện hành; kiểm tra nguồn override trước debug. Web production dùng `/api` cùng origin qua rewrite, không tự thêm URL Render trực tiếp hoặc lặp `/api`. `EXPO_PUBLIC_*` được đóng vào bundle, tuyệt đối không chứa secrets.
+
+### 5.3. Chạy local (sau khi đã cấu hình DB QA đúng)
+
+Mỗi module một terminal. Các lệnh sau không tạo DB, không migrate Aiven. Local DB phải được khởi tạo bằng runner/schema đã kiểm tra; snapshot QA từng sử dụng `127.0.0.1:5433`, `wavehouse_test`, `wavehouse_dev`, `wavehouse_shadow` trong cluster cô lập. Cùng tên `wavehouse_dev` không có nghĩa là cùng database cloud.
+
+```powershell
+# Backend
+Set-Location "D:\code\DoAn\WaveHouseManagement\backend"
 npm ci
-.\node_modules\.bin\prisma.cmd generate
+npm run prisma:validate
+npm run build
 npm run dev
 ```
 
-- Kiểm tra `backend/package.json` nếu tên script khác.
-- Server trong snapshot có giá trị cổng mặc định từ code là `5000`; phiên cấu hình QA đang dùng **5001** qua `PORT`.
-- Nếu kết nối PostgreSQL không thành công, **dừng để xác minh biến môi trường/quyền mạng**; không `migrate reset`, `db push` hay chuyển sang Aiven write ngoài quy trình.
-- Kiểm tra không có token (khi backend đang chạy):
-
 ```powershell
-curl.exe -i --max-time 10 "http://127.0.0.1:5001/api/auth/me"
-```
-
-`401 Unauthorized` là **đúng kỳ vọng** với API bảo vệ đăng nhập; chỉ chứng minh tuyến xác thực phản hồi, không chứng minh toàn bộ hệ thống hoạt động.
-
-### 3.4. Web Admin
-
-```powershell
+# Web
 Set-Location "D:\code\DoAn\WaveHouseManagement\web"
 npm ci
 npm run dev
 ```
 
-Mở URL do Vite in ra (những phiên đã thử nghiệm dùng `http://localhost:3000`). Cấu hình CORS của Backend phải chứa **origin thực tế**, không suy đoán cổng.
-
-### 3.5. Mobile / Expo Go (iPhone)
+Mở URL Vite in ra (cũ thường `http://localhost:3000`). Dùng `npm ci` khi thiết lập mới/lockfile đổi; không cài lại nếu dependencies còn đúng. Backend `npm run build` gồm Prisma generate offline và `tsc`; không cần DB migration để generate.
 
 ```powershell
+# Mobile development (Android thật; chỉ khi cần sửa source)
 Set-Location "D:\code\DoAn\WaveHouseManagement\mobile-app"
 npm ci
 npm run typecheck
-npm run lint
-.\node_modules\.bin\expo.cmd start --tunnel --clear
+npm test
+npx expo start --lan
 ```
 
-- Dừng Metro cũ bằng `Ctrl+C` trước khi khởi động lại. Nếu cổng `8081` bị chiếm, xác định đúng tiến trình Expo trước khi dừng.
-- **Expo Tunnel** (`exps://...on.expo.app`) giúp điện thoại tải **Metro**. **Cloudflare Tunnel** (`https://...trycloudflare.com`) chỉ chuyển tiếp đến **Backend API**. Đây là **hai kết nối khác nhau**.
-- Nếu cần Cloudflare cho QA, chỉ khởi động khi API và quyền truy cập được cấu hình an toàn; không xem Quick Tunnel là địa chỉ production ổn định.
-- Expo Go và Expo CLI có thể cần đăng nhập cùng tài khoản Expo khi thử trên iPhone. Nếu đổi API URL, khởi động lại Metro để áp dụng cấu hình.
-- Nút Camera trung tâm; thanh điều hướng 5 mục: **Trang chủ — Công việc — Camera — Lịch sử — Tài khoản**.
-
-Các tình huống khắc phục CORS, Metro, GPS, album: [Hướng dẫn phát triển](docs/handover/DEVELOPMENT_GUIDE.md).
-
-## 4. Tính năng và trạng thái thực tế
-
-| Nhóm | Đã triển khai / có bằng chứng | Chưa thể kết luận |
-|---|---|---|
-| PostgreSQL + Prisma | Backend đã kết nối Aiven; có lịch sử migrations và kiểm tra build | Chưa nghiệm thu mọi trường hợp dữ liệu và backup restore |
-| Auth / RBAC | Đăng nhập Web/Backend và bảo vệ route ẩn danh đã được thử | Chưa hoàn tất ma trận phân quyền chéo mọi vai trò |
-| Mobile UI | Safe Area, nền trắng, 5 tab, Công việc/Đề Xuất đã trải qua các bản vá E.4.4–E.4.9 | Chưa nghiệm thu mọi kích thước màn hình và trạng thái lỗi |
-| Camera | Có luồng chụp, timestamp/GPS/logo, mẫu ảnh và lưu JPEG vào album; người triển khai đã xác nhận Camera chạy thực tế | Các ca GPS bị từ chối, timestamp bất biến và metadata chi tiết cần bằng chứng riêng |
-| Evidence | Backend có API list/image/verify, kiểm tra ẩn danh cục bộ trả 401 | Upload theo quyền, hash `MATCH`, tách thời gian máy chủ và thiết bị, bảo mật liên vai trò chưa được xác nhận đầy đủ |
-| Kho, báo cáo, điều phối | Có mô hình/mã nguồn và kết quả thử nghiệm từng phần | Chưa nghiệm thu xuyên suốt mọi luồng nghiệp vụ trên dữ liệu QA cô lập |
-| AI | Có định hướng kiến trúc/service | Không coi toàn bộ đề xuất/dự báo AI đã hoàn thành hoặc nghiệm thu |
-
-**Không tự suy ra “đã code xong toàn bộ” từ việc giao diện hoạt động.** Mỗi chức năng phải qua kiểm thử thực tế phù hợp. Chi tiết bản mã nguồn và phạm vi: [Kiến trúc](docs/handover/ARCHITECTURE.md), [Lộ trình còn lại](docs/handover/ROADMAP.md).
-
-## 5. Kiểm thử và nghiệm thu
-
-**Mốc log đã ghi nhận:**
-
-- **E.1 tự động:** `PASS=31`, `FAIL=0`, `SKIP=2`, `MANUAL=1` (theo log gần nhất đã cung cấp).
-- **E.2 thủ công:** 53 ca; báo cáo cuối được gửi ngày **29/11/2026**: `PASS=5`, `FAIL=0`, `BLOCKED=4`, `NOT_RUN=44`, `P0_NOT_PASS=27`.
-- **Sai lệch cần sửa:** `EVID-02` được ghi PASS với chú thích rằng API cục bộ **và HTTPS** đều trả 401; trên thực tế HTTPS Tunnel báo `NameResolutionFailure`. **Không xem PASS này là bằng chứng nghiệm thu hợp lệ**; cần Reconcile E.4.11 rồi kiểm tra lại.
-- `CAM-01/03/04` đang được ghi `BLOCKED` trong session cuối mặc dù Camera nói chung đã được xác nhận hoạt động trên iPhone. Không tự nâng trạng thái những ca chuyên biệt nếu chưa kiểm tra đúng bước.
-- **E.4.11** (Tunnel & QA Integrity): đã chuẩn bị bộ công cụ; **chưa có log xác nhận hoàn thành**. E.4.12/E.5 chưa nghiệm thu.
-
-Phiên QA thủ công được sử dụng khi bàn giao:
-
-```text
-%USERPROFILE%\Documents\WaveHouse_QA_E2\E2_20261128_000028\
-  progress.json
-  SUMMARY_E2.md
-  E4\... (báo cáo probe)
-```
-
-**Nguồn trạng thái mới nhất phải là các file của phiên QA thực tế, không phải các con số tĩnh trong README.** Những lần sửa `PASS/BLOCKED` chỉ được thực hiện theo bằng chứng, có sao lưu và ghi chú.
-
-Xem [QA và bàn giao](docs/handover/QA_HANDOVER.md) để tiếp tục đúng mốc.
-
-## 6. Quy định về dữ liệu và bảo mật
-
-- **Không commit** file `.env`, `.env.local`, mật khẩu, tài khoản thử nghiệm kèm mật khẩu, Bearer token, private key, ảnh cá nhân hoặc thông tin nhạy cảm.
-- **README cũ từng chứa mật khẩu dạng rõ chữ.** Các giá trị này **đã bị loại khỏi bản tài liệu mới**. Người quản trị phải **đổi thông tin đăng nhập liên quan**; nếu đã đẩy lên Git, xử lý lịch sử repository theo quy trình bảo mật.
-- Aiven đang được dùng cho cơ sở dữ liệu `wavehouse_dev`; **không mặc định đây là sandbox an toàn**. Các lệnh QA phải **chỉ đọc** cho đến khi người phụ trách xác nhận dữ liệu và tài khoản QA riêng.
-- Không thực thi `prisma migrate deploy`, `migrate reset`, `db push`, `DROP`, `TRUNCATE`, seed hay upload/đối soát dữ liệu thử nghiệm trên Aiven khi chưa được phê duyệt và backup xác minh.
-- `401` cho request không có token **không chứng minh** phân quyền đúng cho từng bản ghi; SHA-256 `MATCH` **chỉ chứng minh bytes đang lưu khớp hash**, không chứng nhận độc lập GPS/thời điểm chụp.
-- Khi cần migration: duyệt thay đổi, kiểm tra đích kết nối, sao lưu có thể kiểm tra, kế hoạch rollback rồi mới triển khai theo quy trình riêng.
-
-Chi tiết: [An toàn Database và bảo mật](docs/handover/SECURITY_AND_DATABASE.md).
-
-## 7. Người tiếp nhận nên làm gì trước?
-
-1. Đọc README này, [quy tắc nghiệp vụ](docs/handover/BUSINESS_RULES.md) và [trạng thái QA](docs/handover/QA_HANDOVER.md).
-2. Kiểm tra `backend/prisma/schema.prisma`, các `package.json`, `.env.example` và các migration **hiện có**; không dùng mô hình trong README như lệnh tạo schema.
-3. Nhận quyền truy cập secrets từ người phụ trách qua kênh bảo mật; tuyệt đối không dùng lại mật khẩu từng xuất hiện trong tài liệu cũ.
-4. Khởi động Backend/Web/Mobile riêng biệt, xác minh `/api/auth/me` cục bộ, xác minh đăng nhập bằng tài khoản QA được cấp.
-5. Tiếp tục **E.4.11**: sửa ghi nhận EVID-02, thử lại Cloudflare domain còn sống; không tự đánh PASS khi DNS timeout.
-6. Chuẩn bị môi trường QA cô lập để kiểm thử Evidence upload, SHA-256, phân quyền liên vai trò và các luồng tác nghiệp.
-7. Chỉ chuyển sang **E.5 nghiệm thu cuối** khi các P0 có đủ bằng chứng PASS hoặc có ngoại lệ được phê duyệt.
-
-## 8. Tài liệu chi tiết
-
-| Tài liệu | Dành cho |
-|---|---|
-| [Kiến trúc và dữ liệu](docs/handover/ARCHITECTURE.md) | Developer Backend, Web, Mobile, AI |
-| [Nghiệp vụ, vai trò và quy trình](docs/handover/BUSINESS_RULES.md) | Developer, BA, QA, người quản lý |
-| [Khởi chạy, debug và Git](docs/handover/DEVELOPMENT_GUIDE.md) | Người mới nhận repo, vận hành local |
-| [QA, các phase và bước kế tiếp](docs/handover/QA_HANDOVER.md) | QA lead, người bàn giao |
-| [An toàn Database và secrets](docs/handover/SECURITY_AND_DATABASE.md) | Người có quyền Aiven, DevOps, Backend |
-| [Roadmap và phạm vi chưa nghiệm thu](docs/handover/ROADMAP.md) | Trưởng dự án, người kế nhiệm |
-| [Ghi chú thay đổi README](docs/handover/UPDATE_SUMMARY.md) | Người review tài liệu và lịch sử bàn giao |
-
-> **Quy tắc cập nhật:** Khi thay đổi schema, API, luồng nghiệp vụ hoặc QA, sửa tài liệu tương ứng và ghi **ngày, môi trường, bằng chứng**. Nếu tài liệu mâu thuẫn với code/log đang chạy, xác minh rồi cập nhật — không tự suy đoán.
-
----
-
-## Cập nhật tiến độ phát triển và triển khai — 01/12/2026
-
-### 1. Tổng quan
-
-**WaveHouse Management** là hệ thống quản lý kho và hỗ trợ vận hành cho **ĐỘC LẬP Cà Phê**, với kiến trúc gồm:
-
-| Thành phần | Công nghệ | Trạng thái |
-|---|---|---|
-| Web Frontend | React, TypeScript, Vite | Đã triển khai lên Vercel; kiểm thử tự động PASS |
-| Mobile Application | React Native, Expo SDK 58, TypeScript | Đã phát triển các luồng nghiệp vụ; kiểm thử tự động PASS |
-| Backend API | Node.js, Express, TypeScript | Build thành công; đang xử lý lỗi khởi động trên Render |
-| Database | PostgreSQL trên Aiven | Đang sử dụng database `wavehouse_dev` |
-| ORM | Prisma 7 | Đã tích hợp; cần đối chiếu migrations trước khi triển khai Backend mới |
-| Version Control | Git và GitHub | Đang chuẩn bị đồng bộ nhánh `test` vào `main` |
-
-Dự án đang trong giai đoạn **kiểm thử tích hợp, hoàn thiện phân quyền, triển khai hệ thống và nghiệm thu nghiệp vụ**.
-
-### 2. Web Frontend — Vercel
-
-**Production URL:** https://wavehouse-web-iota.vercel.app
-
-Web Frontend đã được triển khai lên Vercel và liên kết với repository GitHub của dự án.
-
-Các cập nhật gần nhất:
-
-- Hoàn thiện và tích hợp giao diện sidebar dạng Accordion.
-- Cập nhật `WorkspaceApp.tsx`, `GroupedSidebar.tsx` và `GroupedSidebar.css`.
-- Thêm `vercel.json` để hỗ trợ điều hướng ứng dụng.
-- Thêm `.vercelignore` nhằm loại trừ các file không cần thiết hoặc nhạy cảm khỏi quá trình triển khai.
-- Cấu hình xác thực truy cập ở tầng ứng dụng thay vì yêu cầu người dùng đăng nhập Vercel.
-
-**Kết quả kiểm thử:**
-
-| Kiểm tra | Kết quả |
-|---|---|
-| TypeScript và Vite Build | PASS |
-| Vitest Test Files | 5/5 PASS |
-| Vitest Test Cases | 436/436 PASS |
-| Build Output | Thành công |
-| Cảnh báo | JavaScript bundle lớn hơn 500 kB |
-
-Cảnh báo kích thước bundle không làm build thất bại. Việc tối ưu code splitting có thể được thực hiện trong giai đoạn cải thiện hiệu năng.
-
-**Git commit:**
-
-`f698db5` — `feat(web): integrate accordion sidebar and Vercel configuration`
-
-Lưu ý: Commit Web mới đã được tạo trên nhánh `test` cục bộ; chưa xác nhận các thay đổi này đã được triển khai trên Vercel production.
-
-### 3. Mobile Application — Expo SDK 58
-
-Mobile được phát triển theo định hướng giao diện thống nhất cho các vai trò của hệ thống, tối ưu cho thao tác tại hiện trường.
-
-**Thanh điều hướng dưới gồm năm vị trí:**
-
-1. Trang chủ
-2. Công việc
-3. Camera — thao tác chính ở trung tâm
-4. Lịch sử
-5. Tài khoản
-
-Camera là thao tác nổi bật, hỗ trợ định hướng phát triển các chức năng:
-
-- Chụp ảnh minh chứng nghiệp vụ.
-- Chụp ảnh trong quá trình giao nhận.
-- Ghi nhận hình ảnh kiểm kê, sai lệch và hư hỏng.
-- Hỗ trợ luồng xử lý Evidence và hình ảnh có thông tin thời gian.
-- Mở rộng khả năng quét QR/mã trong các giai đoạn tiếp theo.
-
-Các chức năng và lối điều hướng được tổ chức theo vai trò, bao gồm nhân viên bán hàng, nhân viên giao hàng, quản lý chi nhánh và quản trị viên.
-
-**Các cập nhật gần nhất:**
-
-- Hoàn thiện và tinh chỉnh giao diện Dashboard.
-- Cải thiện giao diện dành cho Manager.
-- Điều chỉnh các thành phần giao diện phục vụ nghiệp vụ hiện trường.
-- Cập nhật điều hướng Mobile.
-- Tích hợp các thành phần đăng nhập và giao tiếp Backend API.
-- Phát triển các luồng Camera, Evidence và nghiệp vụ tại hiện trường.
-
-**Kết quả kiểm thử:**
-
-| Kiểm tra | Kết quả |
-|---|---|
-| TypeScript (`tsc --noEmit`) | PASS |
-| Mobile Automated Tests | 454/454 PASS |
-| Test Suites | 18 |
-| ESLint Errors | 0 |
-| ESLint Warnings | 3 |
-
-Ba cảnh báo ESLint liên quan đến cách khai báo kiểu mảng `ReadonlyArray<T>`. Chưa có lỗi lint nghiêm trọng.
-
-**Git commit:**
-
-`b36125a` — `feat(mobile): refine dashboard and manager workflows`
-
-Các kiểm thử trên không thay thế việc kiểm thử thực tế trên thiết bị, đặc biệt đối với Camera, kết nối mạng, đăng nhập, phân quyền và các luồng nghiệp vụ có ghi dữ liệu.
-
-### 4. Backend API và Aiven PostgreSQL
-
-Backend sử dụng Node.js, Express, TypeScript và Prisma để kết nối PostgreSQL trên Aiven.
-
-**Cấu hình triển khai dự kiến:**
-
-| Thuộc tính | Giá trị |
-|---|---|
-| Hosting | Render |
-| Runtime | Docker |
-| Root Directory | `backend` |
-| Docker Build Context | `.` |
-| Dockerfile Path | `./Dockerfile` |
-| Listening Host | `0.0.0.0` |
-| Port | `5000` |
-| Environment | `production` |
-| Database | Aiven PostgreSQL — `wavehouse_dev` |
-| Auto-Deploy | On Commit từ `main` |
-
-**Backend URL:** https://wavehousemanagement.onrender.com
-
-Trong lần triển khai đầu tiên ngày 01/12/2026:
-
-- Render đã lấy mã nguồn từ GitHub thành công.
-- Docker image được build thành công.
-- Prisma Client 7.10.1 được generate thành công.
-- TypeScript compilation hoàn thành.
-- Backend khởi động thất bại với thông báo `Backend startup failed: configuration or database unavailable`.
-- API chưa trả về phản hồi khi kiểm thử bằng `curl`.
-
-**Trạng thái:** Backend chưa được xác nhận hoạt động trên Render. Cần tiếp tục kiểm tra runtime logs, biến môi trường và kết nối PostgreSQL.
-
-Các thay đổi Backend trên nhánh `test` có liên quan đến Prisma Schema, migrations và Evidence API. Trước khi triển khai cần kiểm tra khả năng tương thích với database hiện có.
-
-Không tự động chạy `prisma migrate reset`, `prisma db push` hoặc thao tác thay đổi schema trên `wavehouse_dev` khi chưa hoàn tất quy trình kiểm tra và sao lưu.
-
-### 5. Git Workflow và đồng bộ mã nguồn
-
-Repository:
-
-https://github.com/xuanhiepwork/wavehouseManagement
-
-Quy trình phát triển:
-
-`test → Pull Request → main → Deployment`
-
-Các commit mới được xác nhận trên nhánh `test` cục bộ:
-
-| Commit | Nội dung |
-|---|---|
-| `1ed8696` | Loại các thư mục backup và snapshot môi trường QA khỏi Git tracking |
-| `f698db5` | Cập nhật sidebar Accordion và cấu hình Vercel |
-| `b36125a` | Tinh chỉnh Dashboard và luồng quản lý Mobile |
-
-Các thay đổi đã được tách thành commit riêng để thuận tiện kiểm tra và truy vết.
-
-**Tại thời điểm cập nhật:**
-
-- Nhánh `test` cục bộ chứa các commit mới.
-- Nhánh `main` gần nhất được kiểm tra vẫn ở commit `b2cac86`.
-- Chưa xác nhận push các commit mới lên GitHub.
-- Chưa xác nhận tạo hoặc merge Pull Request mới vào `main`.
-- Vẫn còn một số thay đổi tài liệu cục bộ chưa commit và một file chưa được xác định nguồn gốc.
-
-Không sử dụng `git push --force` hoặc `git reset --hard` trong quy trình đồng bộ thông thường.
-
-### 6. Bảo mật và cấu hình môi trường
-
-Các nguyên tắc triển khai:
-
-- Không commit file `.env` chứa thông tin đăng nhập thực.
-- Không đưa mật khẩu PostgreSQL, token hoặc API key vào tài liệu công khai.
-- Quản lý các biến môi trường Backend bằng Render Environment Variables.
-- Quản lý cấu hình Web/Mobile theo môi trường triển khai.
-- Không đưa file backup nội bộ vào GitHub.
-- Bảo đảm có bản sao lưu PostgreSQL đã được kiểm tra trước khi thao tác có nguy cơ ảnh hưởng dữ liệu.
-- Thay thế các thông tin xác thực từng bị hiển thị hoặc tiết lộ.
-- Không đánh đồng việc build thành công với việc hệ thống đã sẵn sàng vận hành production.
-
-### 7. Công việc tiếp theo
-
-- [x] Hoàn thiện commit dọn dẹp repository.
-- [x] Hoàn thiện commit Web Sidebar và cấu hình Vercel.
-- [x] Kiểm tra Web Build.
-- [x] Hoàn thành 436 bài kiểm thử Web.
-- [x] Kiểm tra Mobile TypeScript.
-- [x] Hoàn thành 454 bài kiểm thử Mobile.
-- [x] Hoàn thiện commit giao diện Mobile.
-- [ ] Kiểm tra Backend Build và các bài kiểm thử phù hợp.
-- [ ] Rà soát migrations và cấu trúc PostgreSQL.
-- [ ] Rà soát file chưa commit và thông tin nhạy cảm.
-- [ ] Push nhánh `test` lên GitHub.
-- [ ] Tạo Pull Request và merge `test` vào `main`.
-- [ ] Xác nhận Render Backend khởi động thành công.
-- [ ] Kiểm tra kết nối Web Vercel với Backend Render.
-- [ ] Cấu hình Mobile sử dụng Backend HTTPS chính thức.
-- [ ] Kiểm thử tích hợp và phân quyền thực tế cho các vai trò.
-- [ ] Kiểm thử nghiệp vụ Camera, Evidence, giao nhận và kiểm kê.
-- [ ] Hoàn thiện nghiệm thu hệ thống.
-
-### 8. Nguyên tắc xác nhận hoàn thành
-
-Một tính năng chỉ được xem là hoàn tất khi đã đáp ứng các điều kiện phù hợp:
-
-- Mã nguồn được kiểm tra và build thành công.
-- Kiểm thử tự động liên quan đạt yêu cầu.
-- Cấu hình triển khai được kiểm tra.
-- API và giao diện hoạt động trên môi trường dự kiến.
-- Phân quyền được xác minh theo từng vai trò.
-- Các thao tác ghi dữ liệu được kiểm thử an toàn.
-- Không phát hiện rủi ro bảo mật hoặc dữ liệu chưa được xử lý.
-
-**Trạng thái tổng thể ngày 01/12/2026:** Web và Mobile đã đạt các kiểm tra tự động được thực hiện; Backend đang trong giai đoạn hoàn thiện triển khai Render; chưa xác nhận hệ thống tích hợp đã sẵn sàng vận hành production.
-
----
-
-## Cập nhật ngày 03/12/2026 — Bàn giao Production và đặc tả WaveHouse V2
-
-> **Trạng thái hiện tại:** Web và Backend đã được triển khai, API HTTPS và Vercel Rewrite đã được xác minh. Web đã hiển thị được giao diện quản trị sau đăng nhập. Chưa nghiệm thu toàn bộ nghiệp vụ, phân quyền, Mobile, Evidence hoặc AI. WaveHouse V2 mới ở giai đoạn đặc tả, chưa triển khai mã nguồn.
->
-> **Cách đọc tài liệu:** Phần cập nhật ngày 03/12/2026 này thay thế các thông tin trạng thái đã lỗi thời trong các mốc 30/11 và 01/12/2026; giữ các mốc cũ làm lịch sử. Yêu cầu nghiệp vụ V2 dưới đây là mục tiêu cần phát triển, không phải mô tả chức năng đã tồn tại. Luôn đối chiếu mã nguồn, Git và log thực tế trước khi thay đổi hệ thống.
-
-### V2.1. Mục tiêu và bối cảnh kinh doanh
-
-WaveHouse Management System là hệ thống quản lý vận hành nội bộ của chuỗi ĐỘC LẬP Cà Phê, phục vụ quầy cà phê mang đi, cửa hàng, kho bếp trung tâm, giao nhận và đội ngũ quản lý.
-
-Mục tiêu của V2 là đồng nhất giao diện theo thương hiệu, Việt hóa toàn bộ nội dung dành cho nhân viên, tổ chức lại nhân sự và phân quyền theo mô hình mở rộng nhiều khu vực, đồng thời hoàn thiện quy trình đăng ký lịch rảnh và phân ca hàng tuần.
-
-Các chức năng hiện hữu cần được bảo toàn: danh mục nguyên liệu/sản phẩm/công thức, kho và kiểm kê, ca làm và báo cáo bán hàng, giao nhận và điều phối, Camera/Evidence, xác thực, dữ liệu nhân sự, AI và cơ chế dự báo dự phòng. Không viết lại toàn bộ hệ thống nếu có thể mở rộng cấu trúc hiện tại.
-
-### V2.2. Kiến trúc và checkpoint triển khai mới nhất
-
-| Thành phần | Công nghệ / môi trường | Checkpoint |
-|---|---|---|
-| Web | React, TypeScript, Vite; `web/`; Vercel | Production Ready; API Rewrite PASS |
-| Backend | Node.js, Express, TypeScript; `backend/`; Render Docker | HTTPS API phản hồi; build PASS |
-| Database | PostgreSQL trên Aiven; Prisma 7.10.1 | Probe local bằng cấu hình production PASS; chưa nghiệm thu toàn bộ dữ liệu và quyền ghi |
-| Mobile | React Native, Expo Router, TypeScript; `mobile-app/` | Có mã nguồn và QA lịch sử; chưa xác nhận tích hợp Production đầy đủ |
-| AI Service | Python/FastAPI; `ai-service/` | Chưa xác nhận triển khai và tích hợp mô hình AI production |
-| Git | GitHub; `test` và `main` | Tiếp tục phát triển trên `test`; `main` phục vụ Production |
-
-Địa chỉ công khai:
-
-- Repository: https://github.com/xuanhiepwork/wavehouseManagement
-- Web: https://wavehouse-web-iota.vercel.app
-- Backend: https://wavehousemanagement.onrender.com
-
-```mermaid
-flowchart TD
-    W[Web - Vercel] -->|Same-origin /api| P[Vercel Rewrite]
-    P -->|HTTPS| B[Backend - Render]
-    M[Mobile - Expo] -.->|HTTPS /api - cần nghiệm thu| B
-    B -->|Prisma / PostgreSQL / TLS| D[(Aiven)]
-    B -.->|Tích hợp cần xác minh| A[AI Service]
-```
-
-#### Lịch sử Git liên quan
-
-| Commit / PR | Nội dung |
-|---|---|
-| `1ed8696` | Dừng theo dõi backup và snapshot môi trường QA |
-| `f698db5` | Sidebar Accordion và cấu hình Vercel |
-| `b36125a` | Tinh chỉnh Dashboard và luồng quản lý Mobile |
-| `af2fa2f` / PR #4 | Mốc Production cũ, Render từng không khởi động được |
-| `daf70e1` | `fix(backend): support verified Aiven production runtime` |
-| `7237511` | `style(backend): remove trailing whitespace` |
-| `bd438ba` / PR #5 | Merge bản sửa Backend từ `test` vào `main` |
-| `72fbe95` | `fix(web): proxy production API requests to Render` |
-| `9715f91` / PR #6 | Merge bản sửa Web vào `main`; Vercel Production Ready, Current trong ảnh xác nhận ngày 03/12 |
-
-Checkpoint Git gần nhất đã thấy: `test`/`origin/test` tại `72fbe95`; Production Web triển khai từ `main` tại `9715f91`. Đây không phải cam kết rằng các SHA vẫn là mới nhất khi người tiếp nhận đọc tài liệu. Render cần đối chiếu SHA đang chạy trên dashboard nếu cần xác nhận chính xác phiên bản runtime.
-
-#### Các lỗi đã xử lý
-
-1. Render từng build Docker thành công nhưng Backend không khởi động (`Backend startup failed: configuration or database unavailable`). Bản sửa production runtime tập trung vào `backend/src/config/postgres.ts` và `backend/src/db/prisma.ts`, hỗ trợ `AIVEN_CA_PEM`, xác minh TLS, database và role. Probe local kết nối `wavehouse_dev` bằng `wavehouse_app`, TLS/identity/role/readiness PASS, `transaction_read_only=on`. Đây là probe chỉ đọc; không suy ra runtime Production đang bật read-only.
-2. Sau PR #5, gọi trực tiếp Render `/api/auth/me` không có token trả `401 Unauthorized` JSON. DNS, TCP 443 và HTTPS đã được kiểm tra. Lỗi timeout cũ không còn xuất hiện trong lần kiểm tra thành công.
-3. Vercel từng trả `404 NOT_FOUND` cho `/api/auth/me` vì thiếu external rewrite tới Render. Đã sửa `web/vercel.json` và merge PR #6. Kiểm tra qua domain Web trả `401` JSON, có `X-Render-Origin-Server: Render` và `X-Powered-By: Express`.
-4. Lỗi Git whitespace/CRLF và thiếu newline cuối file đã được xử lý tại checkpoint trên. Không cần lặp lại các bản sửa cũ nếu Git và cấu hình không đổi.
-
-#### Cấu hình triển khai cần giữ
-
-**Web / Vercel:** Framework Vite; Root Directory `web`; build `npm run build`; output `dist`; Production Branch `main`; tự gán Production Domain đang bật. Tại checkpoint, project không có biến môi trường tùy chỉnh. Không tự thêm `VITE_API_BASE_URL` trỏ Render: client hiện có nhánh `sameOrigin` dùng `/api`, còn base URL rõ ràng được giới hạn cho local theo mã nguồn đã kiểm tra.
-
-Cấu hình `web/vercel.json` đã xác nhận trên `origin/main` (chuẩn hóa cách trình bày):
-
-```json
-{
-  "framework": "vite",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://wavehousemanagement.onrender.com/api/:path*"
-    },
-    {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
-    }
-  ]
-}
-```
-
-**Backend / Render:** Docker, nhánh `main`, cấu hình root `backend` theo tài liệu triển khai. Dockerfile dùng `node:24-alpine`, build qua `npm run build` (generate Prisma offline rồi `tsc`), runtime `node dist/server.js`.
-
-| Biến môi trường | Giá trị / yêu cầu |
-|---|---|
-| `NODE_ENV` | `production` |
-| `HOST` | `0.0.0.0` |
-| `PORT` | `5000` |
-| `CORS_ORIGIN` | `https://wavehouse-web-iota.vercel.app` |
-| `DATABASE_URL` | Cấp qua kho bí mật; kết nối `wavehouse_dev` bằng `wavehouse_app` |
-| `AIVEN_CA_PEM` | Nội dung CA certificate phù hợp với Aiven; không tắt xác minh TLS |
-
-Các giá trị trên là cấu hình mục tiêu/checkpoint, không thay thế việc kiểm tra cấu hình runtime thực tế. Không đưa mật khẩu, URL kết nối đầy đủ, token hoặc nội dung file môi trường vào README.
-
-**Mobile:** Địa chỉ API Production dự kiến là `EXPO_PUBLIC_API_BASE_URL=https://wavehousemanagement.onrender.com/api`. Trước khi sử dụng, đối chiếu cách client chuẩn hóa URL để tránh lặp `/api`. Expo Tunnel dùng để tải Metro, khác với Cloudflare Tunnel chuyển tiếp API local. Không cần Cloudflare Quick Tunnel cho API Production nếu Mobile kết nối HTTPS trực tiếp thành công. Chưa có bằng chứng nghiệm thu Mobile Production sau các thay đổi trên.
-
-#### Smoke test chỉ đọc / không cần token
+Điện thoại và máy dev phải truy cập được API dev được phê duyệt; loopback điện thoại không phải loopback PC. Nếu dùng USB/ADB reverse, cấu hình cổng chính xác và QA cô lập. Expo Go chỉ phù hợp nếu native modules tương thích; dùng bản build độc lập cho acceptance. Không dùng nhiều host flags Expo đồng thời; Metro/tunnel không cần cho APK release. Không mở Emulator.
 
 ```powershell
-curl.exe -i --max-time 120 "https://wavehousemanagement.onrender.com/api/auth/me"
-curl.exe -i --max-time 120 "https://wavehouse-web-iota.vercel.app/api/auth/me"
-curl.exe -i --max-time 120 -H "Origin: https://wavehouse-web-iota.vercel.app" "https://wavehousemanagement.onrender.com/api/auth/me"
-curl.exe -i --max-time 120 -X OPTIONS -H "Origin: https://wavehouse-web-iota.vercel.app" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type,authorization" "https://wavehousemanagement.onrender.com/api/auth/login"
+# AI local (dùng runtime đã cài dependencies đúng với source)
+Set-Location "D:\code\DoAn\WaveHouseManagement\ai-service"
+$python = ".\.venv\runtime\Scripts\python.exe"
+& $python -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
 
-Kỳ vọng: hai request đầu trả `401` và JSON `{"error":"Unauthorized"}`; request CORS trả `401` kèm origin chính xác; OPTIONS trả `204` hoặc `200` với các header CORS phù hợp. Tất cả các kiểm tra này đã PASS tại checkpoint (OPTIONS thực tế `204`). `401` không chứng minh đăng nhập có token, quyền từng bản ghi, hoặc CRUD hoạt động đúng.
+Kiểm tra README/requirements và các biến AI trước khi chạy; cổng 8010 là cấu hình local từng dùng. Dockerfile AI có cổng riêng; không suy ra đã có AI hosting. Không khởi động AI bằng artifact DEMO với nhãn production.
 
-### V2.3. Trạng thái thực tế trước khi bắt đầu V2
+## 6. Database, migration và dữ liệu DEMO
 
-| Hạng mục | Trạng thái / bằng chứng |
+### 6.1. Cấu hình và quyền
+
+- Aiven PostgreSQL, database `wavehouse_dev`, schema nghiệp vụ `public`; host đã xác minh trong log là `do-an-he-thong-quan-ly-kho-do-an-2026.b.aivencloud.com`, port `24631`. Lấy endpoint hiện tại từ Aiven Console khi tiếp nhận, không hard-code IP.
+- `wavehouse_app`: role runtime, không superuser/createdb/createrole/replication/bypassrls. `avnadmin`: DBA/migration chỉ dùng khi được duyệt. Không cấp Admin DB cho ứng dụng.
+- Prisma runtime dùng CA với `rejectUnauthorized: true`, xác minh `current_database`, `current_user`, `session_user`, TLS và role isolation; V2.1 đặt timezone UTC qua startup options.
+- Một số probe `psql` cũ sử dụng `verify-ca` do lỗi `verify-full` với IP SAN; `verify-ca` xác minh CA nhưng không xác minh hostname như `verify-full`. Không áp dụng việc hạ kiểm tra hostname vào Node production; ưu tiên Node pg TLS nghiêm ngặt như runtime. Không sử dụng `sslmode=disable` hay `rejectUnauthorized:false`.
+
+### 6.2. Migration checkpoint
+
+| Mốc | Bảng public | Migrations | Thay đổi |
+|---|---:|---:|---|
+| V2 trước Secure Capture | 58 | 21 | Workforce, lịch, audit và nghiệp vụ cũ |
+| V2.1 Camera + AI feedback | 63 | 23 | 4 bảng capture và 1 bảng feedback |
+| V2.1.1 Avatar | 64 | 24 | `user_avatars` |
+
+Migration V2 đã ghi nhận: `20261203090000_workforce_profiles`, `20261203140000_schedule_publication`, `20261203160000_schedule_amendment_audit`. Ba migration mới nhất:
+
+- `20261214140000_capture_sessions`: `capture_fences`, `capture_windows`, `capture_sessions`, `capture_reviews`.
+- `20261227100000_ai_feedback`: `ai_plan_feedback`.
+- `20261228183000_user_avatars`: `user_avatars` (additive, avatar tùy chọn).
+
+Log ngày 28/12 xác nhận `AVATAR_PRODUCTION_MIGRATION=PASS`, `SCHEMA=64|24`, Prisma `Database schema is up to date!`, counts nghiệp vụ trước/sau `18|5|450|447`. Runtime app được cấp SELECT cho 5 bảng capture/feedback, INSERT/UPDATE sessions + feedback, INSERT reviews theo migration rollout; xác minh ACL thực tế nếu cần cấu hình fence/window hoặc mở rộng chức năng. `user_avatars` cấp SELECT/INSERT/UPDATE, không DELETE (`t|t|t|f`). R7 và Admin Rename không yêu cầu migration mới. Không thay migration đã apply hoặc sửa `_prisma_migrations` bằng tay.
+
+### 6.3. Kiểm tra và backup
+
+Nguồn sự thật: schema + migration trong Git và metadata PostgreSQL tại thời điểm kiểm tra. Dùng user được cấp quyền, chỉ đọc; ví dụ SQL đếm bảng và migration:
+
+```sql
+SELECT current_database(), current_user, current_setting('TimeZone');
+SELECT COUNT(*) FROM information_schema.tables
+WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
+SELECT COUNT(*) FROM public._prisma_migrations
+WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL;
+SELECT migration_name FROM public._prisma_migrations
+WHERE finished_at IS NULL AND rolled_back_at IS NULL;
+```
+
+Số bảng nhìn thấy phụ thuộc quyền role; lịch sử từng có `wavehouse_app` thấy 56 bảng trong khi DBA thấy 58, không suy ra mất bảng. Với admin migration đã duyệt, sử dụng `backend/prisma.config.aiven.ts`, secret nhập riêng và Prisma CLI theo lockfile. Kiểm tra đúng endpoint, pending migration, checksum/drift, ACL, transaction, tương thích client và kế hoạch rollback. Không chạy lệnh deploy trong quá trình đọc README.
+
+Bản sao lưu được ghi nhận (máy cũ, không lưu trong Git):
+
+| Backup | Kiểm tra ghi nhận |
 |---|---|
-| Web public access | HTTP 200 |
-| Web build / Production deployment | PASS; Vercel Ready/Current |
-| Backend build | PASS; Prisma Client 7.10.1 generate thành công |
-| Render HTTPS API | PASS; 401 cho request ẩn danh |
-| CORS và preflight | PASS |
-| Vercel Proxy | PASS; 401 JSON thay cho 404 |
-| Web quản trị | Ảnh thực tế hiển thị phiên Admin, danh sách 2 tài khoản và 5 nguyên liệu theo bộ lọc; chưa có log Network đầy đủ hoặc đối chiếu trực tiếp dữ liệu Aiven |
-| Web AI Forecast | Giao diện hiển thị fallback quy tắc B7; ảnh có 0 dòng AI2–ML và 5 dòng B7; không xác nhận ML chạy thật |
-| Backend local `npm run dev` | Từng báo startup failed; chưa xác nhận khắc phục local; không đồng nghĩa lỗi Render |
-| Mobile Production | NOT VERIFIED |
-| RBAC toàn hệ thống, CRUD, Evidence, nghiệp vụ | NOT VERIFIED đầy đủ |
-| V2 | PLANNED — chưa sửa mã nguồn theo đặc tả mới |
+| `WaveHouse-Demo-Final-20261213-133526/wavehouse_dev.dump` | 641682 bytes, `pg_restore --list` PASS |
+| `WaveHouse-V21-PreMigration-20261228-173816/wavehouse_dev.dump` | SHA-256 khớp tại preflight migration |
+| `WaveHouse-V211-Backup-20261228-191727/wavehouse_dev.dump` | SHA-256 khớp tại preflight avatar; backup trước avatar và trước các schema AI DEMO mới |
 
-Các số liệu QA lịch sử trong README: Web 436/436, Mobile 454/454 (18 suites, 0 lỗi ESLint và 3 cảnh báo), E.1 `PASS=31, FAIL=0, SKIP=2, MANUAL=1`, E.2 `PASS=5, FAIL=0, BLOCKED=4, NOT_RUN=44, P0_NOT_PASS=27` trên 53 ca. Không coi các số liệu cũ này là kết quả test của V2 hoặc của SHA Production mới. EVID-02 từng có bằng chứng HTTPS không hợp lệ do lỗi DNS; cần reconcile E.4.11 và kiểm tra lại đúng API Evidence. CAM-01/03/04 và E.4.12/E.5 vẫn phải đối chiếu log QA thực tế. Cảnh báo bundle JS lớn hơn 500 kB không chặn build; tối ưu sau.
+Đường dẫn gốc dưới Documents của người phát triển. File dump/list/hash PASS không chứng minh restore đầy đủ. Cần tạo backup mới và thử phục hồi trên DB riêng trước lần migration/đợt vận hành quan trọng tiếp theo. Không commit dump, ảnh hoặc dữ liệu cá nhân. Không dùng `migrate reset`, `db push`, `DROP`, `TRUNCATE`, seed lại hay restore đè production để xử lý lỗi.
 
-### V2.4. Mô hình tổ chức và sáu vai trò nghiệp vụ (yêu cầu V2)
+### 6.4. Dữ liệu nghiệp vụ DEMO trong public
 
-Một khu vực có nhiều quầy/cửa hàng. Ví dụ nghiệp vụ: khu vực 2 gồm Quận 3 và Quận 10, có 6 quầy takeaway; đây là ví dụ mô hình, không phải dữ liệu đã tạo trong database. Quản lý khu vực điều phối nhân viên quầy linh hoạt giữa các quầy. Nhân viên cửa hàng làm việc trong cửa hàng được gán. Kho, bếp và giao hàng hiện dùng chung một vai trò vì chưa đủ nhân sự để tách riêng.
+Snapshot đã ghi nhận: 18 tài khoản, 5 điểm bán, 3 khu vực, 1 kho trung tâm, 22 nguyên liệu, 10 sản phẩm, 24 variants, 12 công thức DEMO active/86 dòng định lượng. Không coi đây là số liệu live hiện tại.
 
-| Vai trò hiển thị tiếng Việt | Mã nội bộ đề xuất (chưa chốt schema) | Phạm vi |
+| Chi nhánh | Địa điểm | Mã UUID dùng trong audit AI |
 |---|---|---|
-| Nhân viên quầy | `COUNTER_STAFF` | Một khu vực được phân công; địa điểm làm theo ca |
-| Nhân viên cửa hàng | `STORE_STAFF` | Cửa hàng được phân công |
-| Nhân viên vận hành | `OPERATIONS_STAFF` | Kho, bếp và giao hàng trong phạm vi/nhiệm vụ được cấp |
-| Quản lý khu vực | `AREA_MANAGER` | Các điểm bán và nhân sự thuộc khu vực được phân công |
-| Quản lý tổng | `GENERAL_MANAGER` | Toàn chuỗi, điều phối và phê duyệt nghiệp vụ |
-| Quản trị viên | `ADMIN` | Toàn hệ thống; quản lý tài khoản, quyền và cấu hình |
+| HS-1 | 117/1 Hoàng Sa | `31f52b08-76af-479a-8672-936e1334df7f` |
+| HS-2 | 312/4 Hoàng Sa | `06a870dd-49f5-4ac9-9d09-02ce4cd445f6` |
+| NTHX | Ngã Tư Hàng Xanh | `7eea65fa-fd2d-4d04-833e-3e00fcc2e3b4` |
+| PVT-1 | 134 Phan Văn Trị | `99c2ddde-cc81-4674-b14d-ae39bca60f7c` |
+| PVT-2 | 450 Phan Văn Trị | `976ca7d9-fd5a-4b30-83fb-0c8fb06f8603` |
 
-Marketing và Kế toán là vai trò tương lai, chưa triển khai hoặc hiển thị trong dropdown V2.
+Kho GV1; định danh/loại điểm bán và phân vùng phải đối chiếu API/DB hiện tại, không tự đoán tọa độ hoặc tự gán lại chi nhánh. UUID trên phục vụ duy trì mapping, không phải thông tin xác thực.
 
-Lưu ý kỹ thuật: cấu trúc đã quan sát trước V2 có `UserRole` gồm `ADMIN`, `BRANCH_MANAGER`, `STAFF` và các trường `workKind`, `branchId`, `areaId`. Phải đối chiếu lại schema/API thực tế trong ZIP. Sáu vai trò là yêu cầu nghiệp vụ, **không mặc định phải tạo sáu giá trị enum mới**. Có thể biểu diễn bằng role + loại công việc + scope nếu phù hợp. Không tự suy ra mapping của từng tài khoản cũ; cần mapping xác minh và bảo toàn quyền trước migration.
+Dữ liệu bán hàng DEMO 10/11–09/12/2026: 450 báo cáo (5 × 30 × 3 ca), 447 APPROVED, 1 DRAFT, 1 SUBMITTED, 1 RETURNED; 5.358 dòng đã duyệt, 45.268 ly, doanh thu giả lập 1.124.083.000 VND. 3 báo cáo chưa duyệt được giữ nguyên. Có 5 phiếu kiểm kê DEMO đã duyệt, 139 movements và 71 số dư chi nhánh từng đối chiếu; kho trung tâm có 3 phiếu nhập đã ghi sổ, 9 mẻ sản xuất, 2 chuyến hoàn tất (5 điểm/chuyến), 17 số dư từng đối chiếu. Không có bằng chứng ghi nhận tiêu hao nguyên liệu vật lý theo công thức cho các báo cáo DEMO này. Không tự động trừ thêm tồn, tự phê duyệt report cũ hoặc gán chứng cứ công thức giả.
 
-### V2.5. Ma trận phân quyền và phạm vi dữ liệu
+### 6.5. Hai schema DEMO AI độc lập
 
-| Nghiệp vụ | NV quầy | NV cửa hàng | NV vận hành | QL khu vực | QL tổng | Quản trị viên |
-|---|---|---|---|---|---|---|
-| Xem lịch bán hàng | Khu vực | Cửa hàng | Không mặc định | Khu vực | Toàn chuỗi | Toàn chuỗi |
-| Xem lịch vận hành | Không mặc định | Không mặc định | Lịch vận hành riêng trong phạm vi được cấp | Theo phạm vi được giao | Toàn chuỗi | Toàn chuỗi |
-| Đăng ký lịch rảnh | Bản thân | Bản thân | Bản thân, nhóm vận hành | — | — | — |
-| Phân ca/công bố | — | — | — | Khu vực | Toàn chuỗi | Toàn chuỗi |
-| Xem báo cáo bán hàng | Khu vực | Cửa hàng | — | Khu vực | Toàn chuỗi | Toàn chuỗi |
-| Ghi nhận bán hàng | Điểm được phân công* | Cửa hàng* | — | Khu vực, theo quyền nghiệp vụ | Theo quyền | Theo quyền |
-| Kiểm kê điểm bán | Khu vực* | Cửa hàng | — mặc định | Khu vực | Xem toàn chuỗi | Xem toàn chuỗi |
-| Kho/nhập xuất | — | — | Phạm vi được giao | Khu vực, theo quyền | Toàn chuỗi | Toàn chuỗi |
-| Sản xuất tại bếp | — | — | Phạm vi được giao | Khu vực, theo quyền | Toàn chuỗi | Toàn chuỗi |
-| Giao hàng | — | — | Nhiệm vụ được giao | Khu vực, theo quyền | Toàn chuỗi | Toàn chuỗi |
-| Xác nhận nhận hàng | Phạm vi được giao | Cửa hàng | Phạm vi được giao | Khu vực | Toàn chuỗi | Toàn chuỗi |
-| Phê duyệt nghiệp vụ | — | — | — | Khu vực | Toàn chuỗi | Toàn chuỗi |
-| Dự báo AI | — | — | — | Khu vực | Toàn chuỗi | Toàn chuỗi |
-| Quản lý tài khoản/quyền | — | — | — | — | — | Có quyền quản trị phù hợp |
-| Cài đặt hệ thống | — | — | — | — | — | Có quyền quản trị phù hợp |
+Đã seed và train thành công cả hai đợt ngày 28/12/2026 bằng `avnadmin`. Các bảng không nằm trong `public`, không thuộc 24 migrations, không làm tăng doanh thu/tồn kho chính thức và không cấp truy cập cho `wavehouse_app` theo script seed.
 
-`—` = không cấp mặc định. Phạm vi toàn chuỗi không tự động cho phép mọi thao tác ghi hoặc phê duyệt bỏ qua nghiệp vụ. Quản lý tổng không mặc nhiên được quản trị tài khoản như Admin.
+| Schema | Khoảng ngày | Báo cáo | Dòng bán | Mẫu nhu cầu | Chuỗi ứng viên |
+|---|---|---:|---:|---:|---:|
+| `ai_demo_r55b2_v1.training_lines` | 29/09–27/12/2026 | 1350 | 4050 | 5400 | 60 |
+| `ai_demo_r55b2_20261110.training_lines` | 10/11/2026–07/02/2027 | 1350 | 4050 | 5400 | 60 |
 
-**Quy tắc đã được chủ dự án nêu:** Nhân viên/quản lý khu vực chỉ xem ca làm và báo cáo của khu vực mình, thực hiện kiểm kê trong khu vực; nhân viên cửa hàng chỉ xem và thực hiện trong cửa hàng mình. Admin và quản lý tổng xem lịch toàn chuỗi. Nhân viên kho/bếp/giao hàng có lịch riêng với nhân viên bán hàng.
+Bộ thứ hai là bộ tham chiếu DEMO chính. Mỗi bộ 5 branch giả, 3 ca/ngày, 3 sản phẩm DEMO, 4 nguyên liệu/đơn vị; 12 chuỗi/branch, 90 ngày. Tổng hai lần chạy 120 ứng viên, **không phải 120 mô hình production đang hoạt động**. Dữ liệu mang nhãn `SYNTHETIC_DEMO_ONLY`. Không gộp hai khoảng chồng lấn để train như 180 ngày độc lập. Bộ thứ hai dùng đồng hồ mô phỏng `2027-02-08T01:00:00+07:00`; có ngày tương lai so với thời điểm thực thi. Không coi đây là dự báo đã được kiểm chứng bằng dữ liệu tương lai thật.
 
-**Các điểm diễn giải và cần chốt trước khi phát hành RBAC:**
+Các gói `WaveHouse-R55B2-Aiven-DEMO.zip` và `WaveHouse-R55B2-Aiven-DEMO-20261110.zip` chứa `Seed-WaveHouse-AI-DEMO.sql`, `Train-WaveHouse-AI-DEMO.py`, README và self-test. **Đã chạy seed, không chạy lại.** Nếu cần tái kiểm thử, dùng công cụ train đọc schema sẵn có, tạo thư mục report mới ngoài repo. Không xóa schema khi chưa xác minh backup và được duyệt. Không dùng tài khoản `avnadmin` làm credential AI online.
 
-- Trong yêu cầu báo cáo và kiểm kê, chủ dự án lặp câu Admin/Quản lý tổng xem ca làm toàn bộ. Cách hiểu hiện tại: hai vai trò này cũng xem báo cáo và kết quả kiểm kê toàn chuỗi. Cần xác nhận nếu quyền ghi/phê duyệt khác.
-- `*` Đề xuất an toàn: NV quầy có thể xem toàn khu vực nhưng chỉ ghi báo cáo bán hàng và kiểm kê tại điểm được phân công, để bảo toàn trách nhiệm. Chủ dự án nói kiểm kê tại khu vực; chưa xác định có cho nhân viên kiểm kê quầy khác ngoài ca/phân công hay không. Không âm thầm thu hẹp hoặc mở rộng quyền này.
-- Chưa chốt chính xác scope cho nhân viên vận hành khi giao hàng liên khu vực và quản lý nào phụ trách lịch vận hành; cần mô hình nhiệm vụ/phân công, không cấp quyền truy cập toàn chuỗi mặc định.
-- Quyền xem lịch nhóm không đồng nghĩa với quyền xem email cá nhân, mật khẩu hoặc thông tin nhạy cảm của toàn bộ nhân viên.
+## 7. Secure Capture và Evidence
 
-**Yêu cầu kỹ thuật bắt buộc:** Backend kiểm tra quyền và phạm vi ở mọi endpoint, query và thao tác ghi, kể cả truy cập bằng ID trực tiếp, danh sách, export, Evidence, AI và thao tác hàng loạt. Không tin `role`, `areaId`, `branchId` từ client làm nguồn cấp quyền. Frontend ẩn menu chỉ để hỗ trợ UX, không phải cơ chế bảo mật. Người tạo tài khoản thông thường không được tự nâng quyền; tạo Admin cần luồng đặc quyền riêng. Không tự phê duyệt giao dịch nếu nghiệp vụ yêu cầu phê duyệt độc lập. Giữ khả năng tương thích Web/Mobile/API cũ trong quá trình chuyển đổi.
+### 7.1. R2–R4: workflow phiên chụp
 
-### V2.6. Đăng ký lịch rảnh và điều phối nhân sự
+6 loại phiên nghiệp vụ dùng chung, không phải 6 màn camera độc lập:
 
-#### Quy tắc đã thống nhất
+| Loại | Mục đích |
+|---|---|
+| `ARRIVAL` | Ghi nhận thời gian đến |
+| `CHECK_IN` | Check-in điểm bán |
+| `STOP_ACCEPTING_CUSTOMERS` | Ngưng nhận khách |
+| `END_SHIFT_ICE` | Ảnh thùng đá cuối buổi |
+| `CLEANUP` | Ảnh sau vệ sinh |
+| `CHECK_OUT` | Kết thúc/rời điểm bán |
 
-- Mỗi thứ Năm hàng tuần, nhân viên đăng ký lịch rảnh của tuần tiếp theo.
-- Mỗi nhân viên đăng ký ít nhất **4 buổi/tuần**. Đây là số buổi có thể làm việc, không phải cam kết được phân đúng 4 ca hoặc bắt buộc làm đủ 4 ca.
-- Nhân viên quầy thuộc khu vực, không cố định một quầy. Quản lý khu vực chọn nhân viên dựa trên lịch rảnh và nhu cầu từng quầy.
-- Mỗi quầy takeaway đang hoạt động có thể được phân **1–3 nhân viên trong cùng một ca**; có thể khác nhau giữa các quầy và giữa các ca. Không thiết kế giới hạn chỉ một người/ca.
-- Tách lịch bán hàng (NV quầy, NV cửa hàng) và lịch vận hành (NV bếp/kho/giao hàng dùng chung role). Một nhân viên vận hành có thể được giao nhiều nhiệm vụ phù hợp trong một ca.
-- Quản lý khu vực không điều phối ngoài khu vực mặc định; Quản lý tổng/Admin có phạm vi rộng hơn nhưng vẫn tuân thủ các ràng buộc nghiệp vụ.
+Không áp mọi phiên bắt buộc cho mọi ca/vai trò; dùng cửa sổ capture đã cấu hình và phân công hiện hành. `capture_fences` chứa geofence; `capture_windows` gắn assignment/version/type; `capture_sessions` lưu phiên, token hash, timestamps, device facts, photo bytes/hash; `capture_reviews` lưu quyết định ngoại lệ. Không tự tạo tọa độ từ địa chỉ, không tự cấp quyền ghi fence/window cho runtime nếu chưa có API và quy trình cấu hình phù hợp.
 
-#### Quy trình mục tiêu
+Luồng: auth + scope + assignment → Server phát challenge một lần → GPS foreground mới + camera trực tiếp → gửi ảnh/metadata/challenge qua HTTPS → Backend xác minh và tiêu thụ phiên trong transaction → ghi trạng thái → quản lý review đúng quyền. Phiên hết hạn, lặp ảnh/challenge, sai phân công hoặc không đủ điều kiện không được tự PASS.
+
+### 7.2. Tham số và giới hạn
+
+- Challenge 120 giây; GPS freshness 30 giây; accuracy tối đa 50 m; bán kính tham chiếu 100 m, điều kiện bảo thủ `distance + accuracy <= radius`. Kiểm tra config fence/window và policy hiện tại trước khi đổi.
+- Timestamp Server, device capture time và GPS timestamp lưu phân biệt; UTC transport, nghiệp vụ theo giờ Việt Nam.
+- Chụp trực tiếp, không dùng album cho phiên xác minh; không theo dõi vị trí nền. Tín hiệu mock không có thì `UNKNOWN`, không mặc định an toàn.
+- Trạng thái thực tế cần đối chiếu enum; code R2 dùng `ISSUED`, `PASS_CHECKS`, `PENDING_REVIEW`, `REJECTED` và quyết định review như `ACCEPTED`. Không đổi tên thành VERIFIED tùy ý.
+- SHA-256 chứng minh bytes khớp hash, không chứng minh ảnh nguyên gốc, GPS thật, sạch sẽ hoặc thời điểm shutter tuyệt đối. Không tuyên bố chống gian lận 100%. Play Integrity, liveness/face recognition và tracking nền ngoài scope.
+- Ảnh/GPS chỉ dùng đúng nghiệp vụ, không công khai URL, không log raw token/ảnh, giới hạn truy cập và thời hạn lưu theo chính sách được duyệt.
+
+### 7.3. API và file liên quan
+
+`backend/src/routes/capture-sessions.routes.ts` — `GET/POST /api/capture-sessions`, `POST /api/capture-sessions/:id/complete`, `GET .../:id/image`, `POST .../:id/review`; feature flag `WAVEHOUSE_CAPTURE_V21=1`. Đọc request schema, size limits, authorization và trạng thái từ router. `backend/src/services/evidence.service.ts` và API Evidence cũ vẫn dùng cho nghiệp vụ hiện có.
+
+Mobile `src/field/timestamp/` và luồng Camera/phiên chụp; Web `CaptureReviewPanel` trong `SchedulingPage` (R4), không thêm menu. R2 có migration và QA local, R3 bổ sung Mobile tests, R4 hiển thị device facts/review. Kiểm tra quyền và feature flag live, fence/window thật, đầy đủ ảnh/phiên trước khi công nhận QA trên điện thoại V2.1.1. Không dùng SQL tạo ảnh hoặc phiên giả để đánh PASS.
+
+## 8. AI Forecasting và Adaptive Learning
+
+### 8.1. Mục tiêu và các thành phần
+
+AI hỗ trợ dự báo nhu cầu nguyên liệu theo chi nhánh, ca, ngày, đơn vị; tư vấn lượng giao và chi phí theo tồn kho, mục tiêu/ngân sách. Không tự phê duyệt, ghi movement, thay đổi lịch hoặc tự kích hoạt model. Phân biệt ML thực sự với rule-based fallback, dữ liệu giả lập và phản hồi thủ công.
 
 ```mermaid
 flowchart LR
-    A[Thứ Năm: đăng ký lịch rảnh tuần sau] --> B[Kiểm tra tối thiểu 4 buổi]
-    B --> C[Quản lý tổng hợp và tạo lịch nháp]
-    C --> D[Phân 1-3 nhân viên/quầy/ca]
-    D --> E[Kiểm tra trùng giờ, phạm vi và đủ nhân sự]
-    E --> F[Công bố lịch]
-    F --> G[Nhân viên xem lịch chính thức]
-    G --> H[Thực hiện ca, báo cáo, kiểm kê theo quyền]
+  A[Approved sales revisions + historical recipe evidence] --> B[AI1: export / preparation]
+  B --> C[AI2: features / Ridge registry]
+  C --> D[AI3: authenticated inference]
+  D --> E[Planner: base / reserve / budget]
+  F[B7 rule fallback] --> E
+  E --> G[Admin decision and feedback]
+  G --> H[Offline audit / evaluation]
+  B --> H
+  H --> I[Candidate artifact + review]
+  I -.->|Only after independent validation and approval| D
 ```
 
-#### Mặc định đề xuất (cần xác minh với chủ dự án)
-
-| Thông số | Đề xuất |
+| Thành phần | Mã nguồn / quy tắc |
 |---|---|
-| Múi giờ nghiệp vụ | `Asia/Ho_Chi_Minh` (UTC+7) |
-| Tuần | Thứ Hai–Chủ nhật |
-| Đăng ký | Thứ Năm, hạn 23:59 |
-| Phân ca | Thứ Sáu–Thứ Bảy |
-| Công bố | Trước Chủ nhật 18:00 |
-| Khung giờ/loại ca | Có cấu hình riêng cho bán hàng và vận hành; không hard-code ca sáng/chiều/tối nếu chưa chốt |
-| Lịch nháp | Cho phép quầy tạm thời 0 nhân viên |
-| Lịch công bố | Quầy được lên lịch hoạt động phải đủ 1–3 nhân viên; không áp dụng cho quầy nghỉ |
-| Sau công bố | Thay đổi có kiểm soát và lưu lịch sử |
+| B7 | Baseline nghiệp vụ dự báo/đề xuất dự phòng; giữ khi ML không có dữ liệu hoặc không khả dụng |
+| AI1 | `backend/src/services/ai/export.service.ts`, `ai-service/app/data/preparation.py`: báo cáo approved, revision đầy đủ, minh chứng công thức lịch sử, observed slots |
+| AI2 | `ai-service/app/ml/dataset.py` và model/registry liên quan: chuỗi branch/ingredient/unit/shift, Ridge Regression |
+| AI3 | `ai-service/app/api/internal.py`: internal status/forecast, shared key, model artifact và provenance |
+| R5.1 | Adaptive plan BASE/RESERVE, forecast trừ tồn theo ràng buộc B7; reserve 10% trong bản triển khai; đơn vị piece làm tròn theo policy |
+| R5.2 | Đơn giá VND nhập thủ công, tổng chi phí và so sánh ngân sách; không phải thuật toán tối ưu tuyến giao |
+| R5.3 | Feedback có xác thực, snapshot tư vấn, lựa chọn/kết quả thủ công; không tự coi feedback là nhãn huấn luyện |
+| R5.4 | `app/ml/r54_retrain.py`: tái huấn luyện offline, holdout theo thời gian, candidate registry và metrics |
+| R5.5A | `app/ml/r55_feedback_cycle.py`: liên kết audit phản hồi với dữ liệu độc lập, kiểm tra inference/rollback giả lập |
+| R5.5B1 | `app/ml/r55_readiness.py`, `EvaluationReportPanel.tsx`, `evaluation-report.ts`, `AIAdvisoryPage.tsx`: readiness và đọc report JSON local |
+| R5.5B2 | `Run-WaveHouse-R55B2.py` audit qua API và hai bộ DEMO Aiven độc lập |
+| R7 | Điền đơn giá tham chiếu cho ô còn trống, không thay đổi forecast/model |
 
-Chưa chốt chính sách ngoại lệ khi đăng ký muộn, nghỉ đột xuất, thiếu người, đổi ca, ca qua ngày, phân công ngoài lịch rảnh và yêu cầu số người tối thiểu theo từng ca. Không tự triển khai ngoại lệ làm vô hiệu hóa quyền hoặc giới hạn nhân sự.
+### 8.2. Dữ liệu, features và quy trình mô hình
 
-#### Ràng buộc triển khai
+- Training target là nhu cầu nguyên liệu **lý thuyết** từ số ly đã duyệt × định lượng công thức có bằng chứng lịch sử. Không dùng tồn kho, số lượng giao, feedback tự khai hoặc công thức active hiện tại làm nhãn tiêu hao vật lý lịch sử.
+- `GET /api/restock-planning/ai-training-export?branchId=<uuid>&from=YYYY-MM-DD&to=YYYY-MM-DD` là export Admin có xác thực, response `{data}`, private/no-store. Snapshot giới hạn khoảng ngày chênh tối đa 180 ngày, 700 báo cáo; kiểm tra code nếu cần mở rộng, không lách bằng cách làm mất trạng thái hoặc nguồn dữ liệu.
+- `ai-evidence` và endpoint attest dùng để kiểm chứng tham chiếu lịch sử; chỉ attest khi có chứng cứ thật. Không tự điền reference cho báo cáo cũ, không đổi nhãn synthetic thành operational.
+- Chuỗi `SeriesKey`: branchId + ingredientId + unit + shift. `VERIFIED_HISTORICAL_THEORETICAL`, coverage đầy đủ, revision approved và thông tin `availableAt` đúng cutoff mới đủ điều kiện. Không biến ngày thiếu thành zero; zero phải có căn cứ quan sát.
+- FeatureSettings đã ghi nhận: lag 1/7/14, rolling 7/28, tối thiểu một lịch sử prior, 23 đặc trưng; Ridge alpha 8, chuẩn hóa, `log1p` target / `expm1` và clamp theo implementation. Dùng thời điểm dữ liệu sẵn có, không nhìn trước holdout. Registry `AI2_RIDGE_V1` có modelVersion/hash và trainedAt; mapping UUID thật không thay bằng mã DEMO.
+- AI3 nội bộ `/internal/ai/v1/status`, `/internal/ai/v1/forecast`, `X-WaveHouse-AI-Key` (shared key đủ độ dài theo code), model artifact giới hạn 12 MiB trong implementation đã quan sát. Artifact được cache theo runtime; cần kế hoạch reload/restart khi được duyệt. Không public secret/port nội bộ, không gửi key qua redirect sang host khác.
+- `/api/ai-demo/forecast` chỉ local: guard `WAVEHOUSE_AI_DEMO_ENABLED=1`, `NODE_ENV` khác production và `HOST=127.0.0.1`. Không tháo guard để trình diễn online.
 
-- Tách dữ liệu lịch rảnh khỏi lịch phân công; chỉ lịch đã công bố mới là lịch chính thức.
-- Kiểm tra tối thiểu 4 buổi khi gửi đăng ký, kiểm tra tuần hợp lệ, không đếm buổi trùng; có thể lưu bản nháp chưa đủ.
-- Không phân công trùng khoảng thời gian cho cùng một người, kể cả ca ở hai quầy khác nhau. Kiểm tra trạng thái nhân viên, địa điểm và scope.
-- Giới hạn tối đa 3 nhân viên/quầy/ca phải thực thi nguyên tử tại Backend/Database (transaction/locking hoặc ràng buộc tương đương), tránh race condition khi hai quản lý gửi request đồng thời. Không chỉ giới hạn ở dropdown.
-- Công bố lịch phải kiểm tra toàn bộ lịch mục tiêu; quầy mở cửa chưa đủ người không được công bố theo mặc định đề xuất.
-- Lưu người thực hiện, thời điểm và nội dung thay đổi; cập nhật an toàn, tránh ghi đè lịch của người khác.
+### 8.3. Feedback và đánh giá candidate
 
-#### Mô hình dữ liệu tham khảo, không phải schema đã triển khai
+`ai_plan_feedback`: quyết định BASE/RESERVE theo branch/businessDate/shift, source branch khác destination, snapshot và lý do, người tạo/thời gian, outcome sau ngày nghiệp vụ. R5.3 giữ một quyết định theo unique key, outcome ghi một lần, không sửa tùy ý. Endpoint Admin-only: `GET/POST /api/ai-feedback`, `POST /api/ai-feedback/:id/outcome`, flag `WAVEHOUSE_AI_FEEDBACK=1`.
 
-`Area`, `Branch`, `User`, `UserAssignment`, `ShiftTemplate`, `SchedulingPeriod`, `ShiftAvailability`, `WorkSchedule`, `ShiftAssignment`, `WorkTask`, `ScheduleAuditLog` là các thực thể khái niệm để đối chiếu với schema đang có. Ưu tiên tái sử dụng bảng hiện hữu. Một ca/quầy có nhiều bản ghi phân công, mỗi bản ghi gắn một nhân viên; không thêm ba cột employee cố định nếu mô hình quan hệ hiện hữu phù hợp hơn. Kiểm tra các unique key, thời gian và trạng thái trước khi chọn thiết kế. Không tạo bảng hoặc chạy migration chỉ dựa trên tên trong README.
+Snapshot từ client: `CLIENT_ADVISORY_UNVERIFIED`; outcome thủ công: `MANUAL_UNVERIFIED`; `trainingEligible=false`. Chỉ audit/đối chiếu với nguồn độc lập. Không tự chuyển feedback thành training data vì giá trị trùng nhu cầu lý thuyết.
 
-### V2.7. Đặc tả giao diện và nhận diện thương hiệu
+R5.4 dùng holdout mặc định 8 ngày mẫu cuối; mỗi chuỗi tối thiểu 24 ngày train, 8 ngày test. Kiểm tra model cũ/new trên cùng tập test, cùng mapping và provenance, model cũ train trước holdout. Đánh giá MAE/RMSE/WAPE; WAPE không xác định khi tổng target tuyệt đối bằng 0. Candidate chỉ đề nghị review nếu WAPE giảm, MAE/RMSE không xấu hơn và coverage tương thích. Không có model cũ so sánh phù hợp thì không khuyến nghị thay; không tinh chỉnh lặp trên holdout rồi gọi đó là independent test. `production_ready=false` cho candidate chưa phê duyệt.
 
-#### Design system
+Ví dụ lệnh offline sau khi đã có export hợp lệ và đã cài runtime (đổi đường dẫn, đặt output ngoài repo, không gửi token trong JSON):
 
-| Token | Màu | Ứng dụng |
-|---|---|---|
-| Primary | `#5B070D` | Đỏ đô; nút chính, tiêu đề, icon chủ đạo |
-| Secondary | `#D64027` | Đỏ cam; điểm nhấn, nút phụ phù hợp |
-| Cream | `#F0DCBC` | Kem cà phê; trạng thái menu được chọn |
-| Warm | `#FBF6EE` | Nền sáng ấm; hover và vùng hỗ trợ |
-| Background/Surface | `#FFFFFF` | Nền chính toàn Web, sidebar, thẻ dữ liệu |
-| Text | `#242424` | Chữ nội dung (đề xuất) |
-| Border | `#E8E0D5` | Viền nhẹ (đề xuất) |
-
-Sử dụng bốn màu thương hiệu từ poster/menu ĐỘC LẬP Cà Phê và nền trắng theo yêu cầu. Tập trung token/CSS variables hoặc design system dùng chung, không sửa từng trang bằng màu hard-code. Giữ màu ngữ nghĩa xanh/vàng/đỏ cho thành công/cảnh báo/lỗi, bảo đảm tương phản và focus rõ ràng. Không áp dụng màu trắng cho chữ trên nền sáng. Đồng bộ phong cách Web và Mobile phù hợp với từng nền tảng; không làm mất 5 tab và Camera trung tâm của Mobile.
-
-#### Sidebar Web
-
-Chỉ có một sidebar điều hướng toàn hệ thống; giữ các nhóm hiện hữu và thêm mục **Cài đặt** ở cấp chính. Cấu trúc mục tiêu:
-
-```text
-Tổng quan
-Ca làm & bán hàng
-Kho & nhập xuất
-Giao nhận & điều phối
-AI & phân tích
-Danh mục & tổ chức
-  Danh mục sản phẩm (có thể mở/đóng)
-    Nguyên liệu
-    Sản phẩm
-    Công thức
-  Khu vực
-  Chi nhánh
-  Tài khoản nhân sự
-Cài đặt
+```powershell
+Set-Location "D:\code\DoAn\WaveHouseManagement\ai-service"
+$python = ".\.venv\runtime\Scripts\python.exe"
+& $python -m app.ml.r55_readiness --export "D:\QA\ai1.json" --output "D:\QA\readiness-new.json"
+& $python -m app.ml.r54_retrain --export "D:\QA\ai1.json" --data-kind AUTHORIZED_AI1_EXPORT --output "D:\QA\retrain-new"
 ```
 
-- Khi nhấn dropdown Danh mục sản phẩm, hiện 3 mục con; mục đang chọn được đánh dấu rõ. Không tạo sidebar thứ hai trong Catalog. Bỏ branding/header trùng lặp khi không cần thiết, giữ điều hướng, route, state và auth hiện có.
-- Thêm giao diện Cài đặt. Các mục được đề xuất: thông tin cá nhân, đổi mật khẩu, thông tin doanh nghiệp, cấu hình giao diện, quản lý quyền hạn. Chỉ cho thao tác thật khi có API và quyền tương ứng; nếu chưa có, ghi rõ chưa khả dụng, không báo lưu thành công giả. Thông báo, cấu hình AI, nhật ký quản trị và tích hợp khác có thể mở rộng sau.
+Chỉ dùng `AUTHORIZED_AI1_EXPORT` khi đúng nguồn; tham số operator không chứng minh provenance. DEMO dùng `SYNTHETIC_DEMO_ONLY`. Đọc `--help` và README của module nếu cần `--old-registry`, `--old-kind`, `--holdout-start`, `--feedback`. R5.5B1 Web đọc `cycle-report.json` bằng file picker local, không upload/activate/persist model; không chọn registry JSON thay report.
 
-#### Việt hóa
+### 8.4. Bằng chứng huấn luyện và mức độ sẵn sàng
 
-Toàn bộ nội dung hướng người dùng Web phải là tiếng Việt tự nhiên, bao gồm menu, nhãn vai trò, tiêu đề, bộ lọc, bảng, nút, placeholder, thông báo lỗi, xác nhận, phân trang, trạng thái, loading/empty state và nhãn trợ năng. Ví dụ: Ingredients → Nguyên liệu, Products → Sản phẩm, Recipes → Công thức, New ingredient → Thêm nguyên liệu, Apply filters → Áp dụng bộ lọc, Reset → Đặt lại, Cost price → Giá vốn, Min. stock → Tồn kho tối thiểu, Active → Đang hoạt động. Giữ mã nội bộ, API contract, enum và tên cột ở dạng kỹ thuật; không hiển thị `STAFF`, `BRANCH_MANAGER`, `ADMIN` bên cạnh tên vai trò. Giữ tên riêng/thương hiệu và ký hiệu kỹ thuật thực sự cần thiết; giải thích AI2/B7 bằng tiếng Việt.
+**Thử nghiệm cũ (synthetic 180 ngày):** 6.480 dòng, 72 mô hình, 23 features, 1.872 predictions trên 26 ngày holdout. WAPE g 9,90% vs baseline 19,56%; ml 11,36% vs 19,71%; piece 9,65% vs 19,48%. Đây là so sánh trong fixture synthetic, không phải B7 thực tế hoặc độ chính xác production. Registry chỉ bao phủ branch giả, không dùng để tự thay model thật.
 
-#### Quản lý nhân sự
+**R5.4 synthetic regression:** 80 ngày, một chuỗi, 71 train + 8 holdout (sau tạo lịch sử), candidate MAE 11,0058 g vs model cũ 195,3777 g, WAPE 3,52% vs 62,52%; fixture được xây dựng có thay đổi nhu cầu rõ rệt. Không quảng cáo đây là mức cải thiện kinh doanh thật. R5.5A/B1 đã có offline tests; chưa xác minh active model replacement trên Production.
 
-Form tạo tài khoản và bộ lọc phải hỗ trợ sáu vai trò mục tiêu. Form chọn phạm vi phù hợp: NV quầy/QL khu vực chọn khu vực, NV cửa hàng chọn cửa hàng, NV vận hành chọn phạm vi/đơn vị phù hợp theo thiết kế đã duyệt, QL tổng/Admin không gán cố định vào một quầy nếu không cần. Tạo Admin phải có quyền và luồng riêng. Cập nhật danh sách, chi tiết, chỉnh sửa/khóa tài khoản, điều hướng và kiểm tra quyền tương ứng mà không làm mất người dùng hiện hữu.
+**R5.5B2 audit dữ liệu `public`, 30/10–27/12/2026:** login Admin PASS, API export 5/5, 450 reports, 447 approved, 5.358 lines approved, 0 historical recipe reference/eligible observations/candidate. Tất cả trả `INSUFFICIENT_ELIGIBLE_HISTORY`. Audit hoàn thành đúng thiết kế; không phải lỗi model hay mất dữ liệu. Feedback audit và old model comparison `NOT_RUN`.
 
-#### Dự báo AI
+| Chi nhánh | Reports | Approved | Lines thiếu recipe reference | Eligible |
+|---|---:|---:|---:|---:|
+| HS-1 | 90 | 88 | 1056 | 0 |
+| HS-2 | 90 | 89 | 1068 | 0 |
+| NTHX | 90 | 90 | 1077 | 0 |
+| PVT-1 | 90 | 90 | 1080 | 0 |
+| PVT-2 | 90 | 90 | 1077 | 0 |
+| Tổng | 450 | 447 | 5358 | 0 |
 
-Hiện trang Dự báo AI có overflow ngang toàn trang, heading nhạt khó đọc và theme xanh đen không đồng nhất. V2 phải dùng nền trắng, tiêu đề rõ, nút đỏ đô/đỏ cam, bố cục responsive và co giãn bộ lọc/thẻ số liệu. Sửa nguyên nhân kích thước (`min-width: 0`, grid/flex wrapping, width phù hợp), không chỉ che lỗi bằng `overflow-x: hidden`; bảng rộng được cuộn bên trong vùng bảng. Kiểm tra các kích thước 360, 390, 768, 1024, 1280, 1440, 1920 px.
+**R5.5B2 DEMO Aiven:** hai lần chạy từ schema cô lập ở mục 6.5 đều `DEMO_TRAINING=PASS` / `R55B2_DEMO_TRAINING=PASS`. Bộ 10/11/2026–07/02/2027: 5/5 branch, mỗi branch 270 reports, 1080 eligible observations, 12 candidate series; tổng 60. Holdout start `2027-01-31`. Phân chia mô phỏng: 10/11 khởi tạo lịch sử, 11/11–30/01 train (81 ngày), 31/01–07/02 test (8 ngày). Đây là 90 ngày **mô phỏng**, không phải lịch sử thật đầy đủ. Summary không cung cấp toàn bộ MAE/RMSE/WAPE; đọc report chi tiết mới được báo độ chính xác.
 
-Giữ bộ lọc kho nguồn, ngày, ca và chi nhánh nhận hàng; giữ so sánh AI2/B7 và cơ chế fallback. Hiển thị rõ nguồn dự báo là ML hay quy tắc. AI chỉ hỗ trợ quyết định, không tự phê duyệt hoặc tự thay đổi lượng giao theo nghiệp vụ B7. Không tạo dữ liệu dự báo giả để làm đẹp giao diện. AI Service thật chưa được nghiệm thu.
+Các report directory trên máy cũ (dưới Documents):
 
-### V2.8. Quy trình phát triển đã chốt (không dùng Codex)
+| Tên | Nội dung |
+|---|---|
+| `WaveHouse-R55B2-20261228-212118/summary.json` | Audit public 5 chi nhánh; không đủ history |
+| `WaveHouse-AI-DEMO-20261228-214551/summary.json` | DEMO đợt 1, holdout 20/12/2026 |
+| `WaveHouse-AI-DEMO-20261228-214943/summary.json` | DEMO chính, holdout 31/01/2027 |
 
-- Tiếp tục trực tiếp trên **nhánh `test`**, không tạo nhánh mới trên GitHub. Giữ `main` ổn định cho Production.
-- Trợ lý AI cung cấp code/patch hoặc script PowerShell để người chủ dự án chạy trong VS Code. Không yêu cầu sử dụng Codex hoặc kết nối GitHub với ChatGPT.
-- Ưu tiên hoàn thành tất cả các tính năng liên quan trong một đợt triển khai mã nguồn liền mạch; không bắt buộc người dùng QA thủ công từng module. Vẫn kiểm tra tĩnh, build và ràng buộc bảo mật phù hợp trong quá trình phát triển; QA tích hợp tổng thể trước khi merge/deploy.
-- Không commit/push/deploy tự động ngoài phạm vi đã được người phụ trách cho phép. Không sửa cấu hình Production, không chạy migration/seed/reset trên Aiven trong script cập nhật mã nguồn.
-- Không tạo commit chứa bí mật, file tài khoản, `.env`, backup hoặc thay đổi cục bộ không liên quan. Không dùng `git add .`, `git reset --hard`, `git clean -fd` hoặc force push để xử lý tình trạng working tree.
+Kết quả cuối: `production_ready=false`, `active_model_changed=false`, `physical_consumption_verified=false`, `production_business_writes=NONE`. Chưa liên kết DEMO UUID vào chi nhánh thật, chưa nghiệm thu feedback thực tế, chưa chứng minh AI online production. Giữ B7 fallback nếu ML không khả dụng, không gán sai nguồn dự báo. Khi vận hành, tích lũy report approved + recipe reference có bằng chứng, kiểm tra dữ liệu theo từng chuỗi, thu phản hồi được phép, chạy lại evaluation trên holdout mới, review độc lập rồi mới kích hoạt artifact. Không cần chặn release Android/Web chỉ vì chưa có đủ dữ liệu thật, nhưng phải trình bày giới hạn này rõ ràng.
 
-Tại checkpoint, working tree còn `.gitignore`, `README.md`, `backend/README.md`, `mobile-app/README.md` đã chỉnh sửa cục bộ và hai mục untracked tên bất thường dạng `eManagement...`. Không tự xóa/commit các mục này. Kiểm tra lại trạng thái thực tế trước khi bắt đầu.
+## 9. R7 — Giá vốn và chi phí
+
+R7 triển khai báo cáo quản trị **chỉ đọc**, không thêm schema/migration/dependency. API `GET /api/dashboard/cost-overview` chỉ Admin, dùng bộ lọc dashboard hiện hành và `Cache-Control: private, no-store`. `backend/src/services/cost-overview.service.ts` truy vấn một snapshot bằng PostgreSQL numeric; `CostOverview.tsx` tích hợp trong `AreaDashboard.tsx`; `reference-prices.ts` và `AdaptivePlanPanel.tsx` điền giá AI.
+
+### 9.1. Phương pháp hiện thực
+
+| Chỉ số | Nguồn / phép tính |
+|---|---|
+| Giá tham chiếu nguyên liệu | Weighted mean `Σ(quantity × unit_cost) / Σ(quantity)` từ chứng từ nhập trực tiếp `POSTED`, số lượng và giá dương, tính đến thời điểm truy vấn |
+| Chi phí mẻ | Tổng số lượng input × giá mua trực tiếp đủ điều kiện |
+| Đơn giá output | Chi phí input / số lượng output; chỉ mẻ một output, một cấp, đủ giá |
+| Giá vốn theo size | Công thức active hiện tại: `Σ(recipe ingredient quantity × reference price)` |
+| Doanh thu theo kỳ | Approved sales reports, approved/current/submitted revision khớp và approved timestamp; lấy `net_expected` theo contract |
+| Giá vốn bán hàng ước tính | Số lượng dòng bán đã duyệt × giá công thức active hiện tại |
+| Lợi nhuận gộp dự kiến | Revenue − estimated cost; margin chỉ khi mẫu số hợp lệ |
+| Giá trị tồn ước tính | Recorded current balance × reference price; không phải tồn cuối kỳ lịch sử |
+| AI budget | Điền giá tham chiếu vào ô trống đúng ingredient/unit, không ghi đè giá Admin nhập |
+
+Nguồn chính: `goods_receipts`, `goods_receipt_items`, `warehouse_receipts`, `warehouse_receipt_items`, `production_batches` + inputs/outputs, `product_variants`, `recipe_ingredients`, `sales_reports` + revisions/lines, `inventory_balances`, `warehouse_inventory_balances`. Không coi transfer là purchase; loại trừ nguyên liệu đã sản xuất khỏi direct-price basis dùng định giá input để tránh vòng lặp. Supply tổng hợp purchase + eligible batch output; không phân bổ cost nhiều cấp/multi-output. Nếu thiếu hoặc không hợp lệ, trả `null`/chưa xác định, không mặc định 0. Giá nguyên liệu dùng tham chiếu toàn chuỗi hiện tại, không phải moving average ledger theo từng chi nhánh/ngày.
+
+**R7 không phải hệ thống kế toán COGS/P&L:** không có valuation ledger lịch sử, không xác minh công thức historical cho báo cáo cũ, không phân bổ nhân công/mặt bằng/overhead, không tính lợi nhuận ròng. Filter thời gian áp cho báo cáo bán hàng và các tập dữ liệu tương ứng theo SQL; không suy ra tất cả giá/tồn đều as-of ngày kết thúc. Khi lọc branch, giá trị tồn kho trung tâm không cộng vào branch. Kiểm tra SQL/API trước khi thay đổi cách định giá hoặc hiển thị.
+
+### 9.2. Test và release
+
+- Patch `WaveHouse-V21-R7.zip` từ snapshot `6f8891c`, 11 file; Admin Rename riêng 3 file. Installer có guard/backup, không làm mất thay đổi ngoài scope. Đã commit 13 file R7 + rename tại `282fc79`, file thứ 14 `web/vitest.config.ts` commit bổ sung sau lỗi `REMAINING_UNCOMMITTED_FILES`.
+- Test files: `backend/test/cost-overview.test.cjs`, `cost-overview-routes.test.cjs`, `web/src/workspace/dashboard/r7-reference.logic.test.ts`, `backend/scripts/smoke-cost-overview.cjs`.
+- Kiểm thử patch từng có 3 query-contract + 3 logic scenarios PASS trên bản sao; chủ dự án báo local QA hoàn thành, chưa có raw log toàn bộ R7 và Production QA sau release để xác minh độc lập.
+- Smoke Aiven dùng `R7_DB_PASSWORD` nhập qua secure prompt, chạy Node sau build, strict TLS + read-only; xóa/restore biến môi trường trong finally. Không dùng `avnadmin` cho smoke, không nhập password trong command arguments. Đối chiếu giá purchase/revenue với truy vấn độc lập, unknown propagation và Admin-only qua HTTP.
+- Kiểm thử UI: chọn branch/date, empty/zero/missing price, nguyên liệu multi-output, tồn âm bất thường, VND/decimal chính xác, không hiển thị lợi nhuận khi cost chưa biết; đối chiếu dữ liệu DEMO có nhãn rõ và quyền tài khoản khác không xem R7 API.
+
+## 10. Giao diện, avatar và quản trị tài khoản
+
+### 10.1. UI hiện tại là baseline được bảo vệ
+
+Web giao diện tiếng Việt, Sidebar Accordion một hệ thống theo role; giữ navigation, header, menu Catalog (Nguyên liệu/Sản phẩm/Công thức), tổ chức và cài đặt hiện hữu. Mobile giữ 5 tab **Trang chủ – Công việc – Camera – Lịch sử – Tài khoản**, nội dung theo vai trò; `mobile-app/src/navigation/role-policy.ts` là lớp UI guard, Backend là nguồn quyết định quyền. Không tạo menu giả, không tô số liệu giả khi loading/error. Design system cũ có burgundy `#5B070D`, accent `#D64027`, cream `#F0DCBC`, nền trắng; lấy token thực tế trong source hiện tại thay vì áp lại palette cũ. Chủ dự án hài lòng UI hiện tại; ưu tiên chỉnh riêng nội dung được yêu cầu, giữ responsive/accessibility.
+
+### 10.2. Biểu đồ cột doanh thu
+
+`RevenueColumnChart.tsx`, `RevenueColumnChart.css`, `revenue-column.logic.ts`, `revenue-column.logic.test.ts` trong `web/src/workspace/dashboard/`. 4/4 tests ngày 28/12: phân biệt thiếu ngày với doanh thu 0 đã duyệt, chung thang đo và zero baseline cho dương/âm, giữ biểu diễn tiền vượt Number safe integer, empty/negative-only range. Không đổi lại line chart hoặc tự điền ngày thiếu thành zero. `AreaDashboard.tsx` đã được tích hợp; R7 bổ sung báo cáo giá vốn mà không thay chart cũ.
+
+### 10.3. Avatar do Admin quản lý
+
+- Bảng `user_avatars`: `user_id` PK/FK users, `image_bytes` BYTEA nullable 1–49152 bytes, `updated_by_id`, `updated_at`. Không DELETE; xóa avatar qua null. Không đưa image blob vào JWT/session hay danh sách toàn bộ tài khoản.
+- `backend/src/routes/avatar.routes.ts`, `services/avatar-image.ts`, auth/user routes. Admin GET/PATCH `/api/users/:id/avatar`, self GET `/api/auth/me/avatar`; kiểm tra UUID, role, tài khoản đích, request keys, JPEG 256×256 tối đa 48 KiB, private/no-store. Backend upsert, trả avatar data URL; không truy cập ảnh tùy ý qua URL public. Không tự nới parser/size/RBAC.
+- Web `UserAvatar.tsx`, `management/UserAvatarEditor.tsx`, `UserManagement.tsx`, `WorkspaceApp.tsx`. Mobile `src/design/doclap/AccountAvatar.tsx`, `BrandAccountScreen.tsx` — avatar hình tròn ở Tài khoản. Fallback khi chưa có ảnh hoặc không tải được; không thay Sidebar layout.
+- Avatar không ảnh hưởng login/password/role. Migration đã PASS, chưa cần migration mới. Khi đổi ảnh, kiểm tra self/admin fetch và refresh/login lại, không lộ ảnh giữa tài khoản.
+
+### 10.4. Admin Rename
+
+Yêu cầu mới: Admin sửa `displayName` của tài khoản khác, kể cả Admin khác. Không mở rộng quyền đổi email, role, mật khẩu, trạng thái hoặc scope của Admin khác; không mở thêm quyền self-rename từ patch này. Giữ cơ chế thu hồi phiên hiện hữu và yêu cầu đăng nhập lại khi cần đồng bộ tên. Không đổi user ID, avatar hay lịch sử nghiệp vụ.
+
+File chính: `backend/src/routes/user.routes.ts`, `web/src/workspace/management/UserManagement.tsx`, `backend/test/admin-rename-user.test.cjs`. Patch đã được commit cùng R7. QA cần kiểm tra tên hợp lệ/không hợp lệ, trường cấm, nhân viên không có quyền, Admin khác vẫn được bảo vệ các trường khác, tên hiển thị sau refresh/login trên cả Web/Mobile. Không cần migration hoặc build APK riêng chỉ cho Backend/Web Rename nếu API client tương thích.
+
+## 11. Git, deployment và khắc phục sự cố
+
+### 11.1. Git baseline và phát triển
+
+| Commit | Ý nghĩa |
+|---|---|
+| `9715f91` | Checkpoint cũ Vercel rewrite / PR #6 |
+| `7a36a93` | Production trước merge R55B1; từng unreachable trong sự cố DB |
+| `604a695` | test checkpoint tích hợp các cập nhật R5 |
+| `33d0aa1` | Merge V2.1 qua R55B1; từng fail startup trong sự cố Aiven |
+| `32edbc1ab0ff67afc9abf278fb78f0272e32b728` | OTA config V2.1.0 trên test |
+| `6f8891c` | Avatar, biểu đồ cột, icon cập nhật; source snapshot R7 |
+| `e38a1a6` | Backend baseline được dùng kiểm tra migration avatar |
+| `282fc79` | R7 cost management + Admin Rename (13 files) |
+| `c3ec4338b8b3352e72bf134cf142024fb51cbd4b` | Merge release V2.1.1, SHA EAS build chính thức |
+
+Không mặc định SHA các nhánh hiện hành giống bảng trên. Lấy trạng thái mới, không reset về snapshot cũ:
 
 ```powershell
 Set-Location "D:\code\DoAn\WaveHouseManagement"
 git fetch origin
-git branch --show-current
 git status --short
-git --no-pager log -5 --oneline
-git --no-pager diff --name-status origin/main...origin/test
+git branch --show-current
+git rev-parse HEAD
+git log -5 --oneline
+git log -3 --oneline origin/main
+git diff --name-status origin/main...origin/test
 ```
 
-Đây là các lệnh kiểm tra, không thay đổi source file. Nếu `test` đã tiến thêm commit, phải làm việc dựa trên baseline thực tế, không reset về SHA cũ. Không đẩy thay đổi đang làm dở lên `main`. Vercel Preview của `test` có thể dùng rewrite trỏ Render Production: không thử thao tác ghi ở đó nếu chưa có môi trường QA cô lập.
+Flow: làm việc `test` → review diff/secret scan → tests/build → stage danh sách file cụ thể (bao gồm config test khi có thay đổi) → commit/push test khi được duyệt → merge main có backup và kiểm tra lại → Render/Vercel deploy → smoke + QA. Không `git add .`, `git reset --hard`, `git clean -fd`, force push hay overwrite untracked. Không lấy ZIP cũ thay toàn repo; nếu hash guard fail, đọc file thực tế và merge có kiểm soát. `git archive HEAD` chỉ chứa file đã commit, không bao gồm working-tree changes. Xuất code cần giới hạn file và kiểm tra secrets, không dump/config thật/ảnh riêng tư.
 
-#### Nguồn mã và thứ tự triển khai
+### 11.2. Vercel
 
-Bước tiếp theo hiện tại là nhận `WaveHouse-V2-Source.zip` chứa snapshot mã nguồn đã lọc secrets; chưa nhận ZIP tại mốc bàn giao này. Khi có ZIP, đối chiếu SHA và `test` hiện tại; nếu ZIP được export từ `origin/main` thì không giả định nó bao gồm mọi thay đổi local hoặc `test` mới hơn. Xem `backend/prisma/schema.prisma`, migrations, các `package.json`, API/auth/RBAC/scope, services, Web routes/sidebar/Catalog/AI/styles, Mobile auth/role/workflows và tests trước khi viết patch.
+Checkpoint: Root Directory `web`, Vite, `npm run build`, output `dist`, Production Branch `main`. `web/vercel.json` rewrite `/api/:path*` → `https://wavehousemanagement.onrender.com/api/:path*` trước SPA fallback `/index.html`. Giữ same-origin; không sửa proxy/cors nếu chưa có lỗi tương ứng. Preview có thể dùng Backend production, nên không thử ghi tùy tiện.
 
-Thứ tự triển khai đề xuất trong cùng một đợt: (1) Design System; (2) Sidebar, Catalog, Việt hóa, Cài đặt, AI UI; (3) mô hình role/scope và API nhân sự; (4) đăng ký lịch, phân ca và công bố; (5) đồng bộ báo cáo, kiểm kê, kho/giao nhận và Mobile; (6) migration tương thích và mapping tài khoản, chỉ chuẩn bị ở môi trường phát triển; (7) build và QA tổng thể; (8) triển khai theo quy trình release sau phê duyệt.
+R1 URL cleanup chỉ loại `utm_source=chatgpt.com`, giữ query nghiệp vụ, hash, path và domain; không thay domain, không thêm middleware trùng lặp, không xóa toàn bộ query. UTM do nguồn mở link có thể gắn, không phải một phần tên miền. Dùng URL sạch khi bàn giao.
 
-### V2.9. Kế hoạch QA và tiêu chí nghiệm thu
+### 11.3. Render
 
-Không nâng trạng thái PASS chỉ vì có code hoặc giao diện hiển thị. Đợt QA sau triển khai mã nguồn phải sử dụng môi trường/dữ liệu thử nghiệm được phê duyệt, không ghi vào database Production.
+Checkpoint: Docker Root `backend`, Dockerfile `./Dockerfile`/context phù hợp, nhánh main, Node 24 Alpine, `npm run build` offline Prisma generate + TypeScript, runtime `node dist/server.js`; bind `0.0.0.0:5000`. Auto-deploy từ main theo cấu hình ghi nhận; kiểm tra dashboard SHA, build/runtime logs, environment và readiness sau push. Build success không đồng nghĩa server lắng nghe cổng; không tự chạy migrate trong startup chỉ để sửa lỗi DB.
 
-| Nhóm QA | Tiêu chí chính |
-|---|---|
-| Build | Backend Prisma generate/TypeScript, Web TypeScript/Vite, Mobile typecheck/lint; chạy tests theo scripts hiện có |
-| Web UI | Nền trắng, palette đúng, một sidebar, dropdown Catalog, Cài đặt; không tràn trang; tất cả nội dung người dùng tiếng Việt |
-| Auth/RBAC | 6 vai trò, 401 khi không xác thực, từ chối đúng khi thiếu quyền; kiểm tra chéo khu vực/cửa hàng và truy cập trực tiếp ID, không tự nâng quyền |
-| Đăng ký lịch | Kiểm tra thứ Năm, tuần sau, 0–3 buổi không gửi hợp lệ, 4+ buổi hợp lệ, trùng buổi không được đếm hai lần, lịch nhóm bán hàng/vận hành tách riêng |
-| Phân ca | 1/2/3 người hợp lệ; người thứ 4 bị chặn; trùng giờ, sai khu vực, tài khoản không hợp lệ bị chặn; kiểm tra request đồng thời; công bố/nháp và lịch sử sửa |
-| Báo cáo và kiểm kê | Scope xem và ghi đúng theo ma trận đã duyệt; kiểm tra các trường hợp xuyên khu vực/cửa hàng và trách nhiệm người thực hiện |
-| Hồi quy nghiệp vụ | Catalog, kho, báo cáo bán hàng, giao nhận, Evidence/Camera và các quy tắc cũ tiếp tục hoạt động |
-| Mobile | Đăng nhập, HTTPS API, 6 vai trò, lịch rảnh/lịch chính thức, Camera/Evidence, mạng lỗi và thiết bị thật |
-| AI | UI responsive; giữ B7 fallback và phân biệt ML; kiểm tra tích hợp thật khi AI Service được cấu hình |
-| Migration | Backup có thể phục hồi, mapping tài khoản được duyệt, thử migration trên QA cô lập, kiểm tra dữ liệu trước/sau và kế hoạch rollback |
-| Deployment | PR test → main sau QA/phê duyệt; kiểm tra SHA Render/Vercel, smoke test 401/CORS/proxy và đăng nhập/luồng đọc sau deploy |
+### 11.4. Smoke test và lịch sử phục hồi Backend
 
-Ghi `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN`/`NOT VERIFIED` riêng; lưu ngày, môi trường, commit, lệnh và bằng chứng. Các lỗi P0 chưa xử lý không được đánh dấu hoàn thành. Tiếp tục QA lịch sử E.4.11/E.4.12/E.5 khi phù hợp, không xóa lịch sử chỉ vì đã có Production endpoint mới.
-
-### V2.10. An toàn dữ liệu và các việc còn mở
-
-`wavehouse_dev` tuy có hậu tố dev nhưng đang được Backend Production sử dụng. Không coi đây là sandbox. Không chạy `prisma migrate deploy`, `prisma migrate reset`, `prisma db push`, seed, DROP/TRUNCATE hoặc thao tác QA ghi dữ liệu trên Aiven khi chưa xác minh đích, backup/restore, mapping và phê duyệt. Migration V2 cần triển khai riêng với kế hoạch tương thích giữa DB và Backend/Web/Mobile. Không tắt xác minh TLS.
-
-Một số thông tin xác thực database từng xuất hiện trong ảnh/tài liệu trước; chưa có bằng chứng tất cả đã được thay. Cần đổi các credential đã lộ, cập nhật secret store, xác minh kết nối lại và xử lý lịch sử Git nếu từng commit bí mật. Không lưu giá trị thực vào README hay ZIP. Kiểm tra cả secret hard-code trong source, không chỉ tên file. Giữ quyền tối thiểu cho `wavehouse_app`.
-
-Các quyết định còn cần xác nhận trước phát hành: mapping người dùng cũ sang sáu vai trò, phạm vi ghi kiểm kê ngoài điểm được phân công, quyền ghi/phê duyệt của QL tổng/Admin, scope vận hành liên khu vực, người quản lý lịch vận hành, khung giờ ca thực tế và ngoại lệ đăng ký/phân ca. Không tự đoán quyền rộng hơn nếu chưa được duyệt.
-
-### V2.11. Checklist tiếp nối (snapshot ngày 03/12/2026)
-
-- [x] Sửa lỗi Backend startup production và merge PR #5.
-- [x] Xác minh Aiven qua local production probe chỉ đọc.
-- [x] Xác minh HTTPS Render, CORS và preflight.
-- [x] Sửa Vercel Rewrite, merge PR #6, xác minh Production Ready và proxy 401.
-- [x] Ghi nhận giao diện quản trị Web truy cập được sau đăng nhập.
-- [x] Thống nhất yêu cầu V2: thương hiệu, Việt hóa, sidebar, AI UI, sáu vai trò, scope, đăng ký/phân ca và giới hạn 1–3 người/quầy/ca.
-- [ ] Nhận ZIP, xác minh baseline và rà soát mã nguồn.
-- [ ] Cập nhật UI Web, Sidebar, Catalog, Cài đặt và Dự báo AI.
-- [ ] Thiết kế và triển khai RBAC sáu vai trò, mapping và scope được duyệt.
-- [ ] Triển khai đăng ký lịch rảnh, lịch nháp, phân công và công bố.
-- [ ] Đồng bộ báo cáo bán hàng, kiểm kê, kho, giao nhận theo quyền.
-- [ ] Đồng bộ Mobile, tích hợp HTTPS và kiểm tra trên thiết bị.
-- [ ] Chuẩn bị migration; kiểm thử trên database QA riêng; xác minh bảo mật và backup.
-- [ ] QA tổng thể V2 và hoàn tất các P0/Evidence cũ còn mở.
-- [ ] Xác minh/triển khai AI Service thật nếu thuộc phạm vi release.
-- [ ] Merge `test` vào `main` và release V2 sau phê duyệt.
-
-### V2.12. Hướng dẫn cho developer hoặc AI tiếp nhận dự án
-
-1. Đọc phần cập nhật này trước, rồi đọc README cũ và các tài liệu trong `docs/handover/`: `ARCHITECTURE.md`, `BUSINESS_RULES.md`, `DEVELOPMENT_GUIDE.md`, `QA_HANDOVER.md`, `SECURITY_AND_DATABASE.md`, `ROADMAP.md`, `UPDATE_SUMMARY.md`. Nếu các tài liệu cũ mâu thuẫn với yêu cầu V2, ghi nhận khác biệt, đối chiếu source và cập nhật sau khi triển khai.
-2. Phân biệt bốn loại thông tin: **đã xác minh bằng log**, **yêu cầu chủ dự án đã chốt**, **đề xuất chưa chốt**, **chưa thực hiện/chưa nghiệm thu**. Không biến yêu cầu tương lai thành báo cáo tính năng đã hoàn thành.
-3. Không lặp lại việc sửa Render/Vercel đã PASS nếu không có bằng chứng lỗi mới. Không yêu cầu người dùng gửi lại context đã ghi đầy đủ; chỉ hỏi các quyết định nghiệp vụ thực sự còn mở.
-4. Bắt đầu từ mã nguồn ZIP và Git baseline thực tế trên `test`, rà soát cấu trúc rồi cung cấp code/patch áp dụng trực tiếp; không viết script thay thế file theo tên hoặc schema phỏng đoán. Giữ nguyên chức năng ngoài phạm vi.
-5. Tổ chức công việc theo đợt hoàn thiện liền mạch rồi QA tổng thể. Mọi thay đổi DB/permission cần kiểm tra an toàn; việc phát triển nhanh không loại bỏ các điều kiện nghiệm thu trước Production.
-6. Khi bàn giao tiếp, ghi rõ file đã sửa, commit, API/schema thay đổi, migration/mapping (nếu có), lệnh áp dụng, test đã chạy, kết quả, lỗi còn mở và bước tiếp theo. Không ghi thông tin đăng nhập thật hoặc dữ liệu nhân sự vào tài liệu công khai.
-
-**Điểm tiếp tục ngay sau tài liệu này:** Nhận và kiểm tra `WaveHouse-V2-Source.zip`, xác định chính xác cấu trúc hiện tại, xây dựng bộ code V2 chạy trực tiếp trên nhánh `test`. Chưa có bản triển khai V2 ở thời điểm ghi nhận.
-
-
----
-
-# DEVELOPMENT CHECKPOINT & PROJECT HANDOVER
-## Cập nhật ngày 06/12/2026 — WaveHouse Management System V2
-
-> **CURRENT PHASE:** Part 5B.1 — PostgreSQL Native Migration QA
->
-> **CURRENT TASK:** Giải nén và xác minh PostgreSQL 18.7 Binaries.
->
-> **LAST VERIFIED GATE:** Part 5A — OFFLINE_GATE_PASS (23/23).
->
-> **NEXT ACTION:** PostgreSQL Preflight → Migration QA → API Integration & RBAC QA.
->
-> **TARGET RELEASE:** Android APK — Internal Distribution.
->
-> **WORKING BRANCH:** test.
->
-> **PRODUCTION DEPLOYMENT V2:** NOT RUN.
-
-Phần cập nhật này là checkpoint phát triển mới nhất,
-thay thế những thông tin trạng thái đã lỗi thời trong
-các phần README trước đó.
-
-Giữ lại các phần cũ để phục vụ việc tra cứu lịch sử,
-đặc tả nghiệp vụ và các quyết định kiến trúc.
-
-Không được hiểu việc hoàn thành phát triển mã nguồn
-hoặc Unit Test PASS là toàn bộ hệ thống đã được nghiệm thu.
-
----
-
-## 1. PROJECT OVERVIEW
-
-### 1.1. Thông tin dự án
-
-| Thuộc tính | Thông tin |
-|---|---|
-| Project | WaveHouse Management System |
-| Business Brand | ĐỘC LẬP CÀ PHÊ |
-| Version | V2 Development |
-| Project Type | Internal Business Management System |
-| Target Users | Nhân viên và quản lý chuỗi cà phê |
-| Main Language | Vietnamese |
-| Development Environment | Windows |
-| Working Directory | D:\code\DoAn\WaveHouseManagement |
-| Working Branch | test |
-| Production Branch | main |
-| Mobile Distribution | Android APK |
-| Last Updated | 06/12/2026 |
-
-### 1.2. Mục tiêu dự án
-
-Xây dựng hệ thống quản lý vận hành tập trung cho
-chuỗi ĐỘC LẬP CÀ PHÊ, bao gồm:
-
-- Quản lý nguyên vật liệu.
-- Quản lý sản phẩm.
-- Quản lý công thức pha chế.
-- Quản lý kho và kiểm kê.
-- Quản lý nhân sự.
-- Quản lý khu vực.
-- Quản lý quầy bán hàng và cửa hàng.
-- Đăng ký lịch rảnh.
-- Phân công ca làm việc.
-- Công bố và điều chỉnh lịch làm việc.
-- Quản lý bán hàng.
-- Quản lý kho bếp và giao nhận.
-- Camera và hình ảnh minh chứng.
-- Báo cáo vận hành.
-- AI Forecasting và Inventory Planning.
-- Phân quyền truy cập theo vai trò và phạm vi dữ liệu.
-
----
-
-## 2. TECHNICAL ARCHITECTURE
-
-### 2.1. Technology Stack
-
-| Layer | Technology | Directory |
-|---|---|---|
-| Web Frontend | React + TypeScript + Vite | web/ |
-| Mobile Frontend | React Native + Expo Router | mobile-app/ |
-| Backend | Node.js + Express + TypeScript | backend/ |
-| ORM | Prisma 7.10.1 tại checkpoint QA | backend/ |
-| Production Database | PostgreSQL — Aiven | Cloud |
-| QA Database | PostgreSQL Native 18.7 | Local |
-| AI Service | Python + FastAPI | ai-service/ |
-| Web Hosting | Vercel | Cloud |
-| Backend Hosting | Render | Cloud |
-| Version Control | Git + GitHub | Repository |
-| Mobile Release | Signed Android APK | Internal |
-
-### 2.2. System Architecture
-
-```mermaid
-flowchart TD
-    W[Web Application - React Vite]
-    M[Android Application - React Native Expo]
-
-    W --> V[Vercel Hosting]
-    V --> B[Backend API - Render]
-    M --> B
-
-    B --> P[Prisma ORM]
-    P --> D[(PostgreSQL - Aiven)]
-
-    B -. AI Integration .-> A[AI Service - FastAPI]
-```
-
-Web và Mobile sử dụng chung Backend API,
-hệ thống tài khoản, phân quyền và database.
-
-Mobile không được kết nối trực tiếp đến PostgreSQL.
-
-### 2.3. Public Endpoints
-
-Repository:
-
-https://github.com/xuanhiepwork/wavehouseManagement
-
-Web Production:
-
-https://wavehouse-web-iota.vercel.app
-
-Backend Production:
-
-https://wavehousemanagement.onrender.com
-
-Mobile Production API dự kiến:
-
-https://wavehousemanagement.onrender.com/api
-
-Cần kiểm tra cơ chế chuẩn hóa API Base URL
-trước khi cấu hình Mobile Release để tránh lặp /api.
-
-Các địa chỉ trên là checkpoint triển khai lịch sử.
-Cần xác minh lại runtime, commit và trạng thái hosting
-trước khi phát hành V2.
-
----
-
-## 3. DEVELOPMENT DECISIONS
-
-Các quyết định đã thống nhất với chủ dự án:
-
-### 3.1. Git Workflow
-
-- Tiếp tục phát triển trực tiếp trên branch `test`.
-- Không tự động tạo branch mới.
-- Branch `main` dành cho Production.
-- Không merge vào main trước khi hoàn thành QA.
-- Không tự động commit hoặc push khi chưa được yêu cầu.
-- Không ghi đè hoặc xóa thay đổi đang có trong working tree.
-- Không sử dụng git reset --hard để xử lý lỗi thông thường.
-
-### 3.2. Development Workflow
-
-- Không sử dụng Codex trong quy trình hiện tại.
-- Ưu tiên PowerShell và công cụ QA tự động.
-- Tái sử dụng kiến trúc và mã nguồn hiện có.
-- Không viết lại toàn bộ hệ thống nếu không cần thiết.
-- Không thay đổi nghiệp vụ ngoài phạm vi được yêu cầu.
-- Không báo PASS khi chưa có kết quả kiểm thử thực tế.
-- Mọi thay đổi phải có khả năng kiểm tra và rollback.
-
-### 3.3. Database Strategy
-
-- Không sử dụng Docker cho QA local.
-- Sử dụng PostgreSQL Native.
-- QA sử dụng database thử nghiệm độc lập.
-- Chỉ bind database và API QA vào loopback khi phù hợp.
-- Không sử dụng dữ liệu nhân viên thực tế trong QA.
-- Không chạy migration thử nghiệm trên Aiven Production.
-- Không thay đổi cấu hình Production để xử lý lỗi QA local.
-- Không vô hiệu hóa TLS hoặc xác minh chứng chỉ Aiven.
-
-Quyết định không dùng Docker áp dụng cho quy trình
-phát triển và QA hiện tại; không tự ý thay đổi
-cấu hình Docker đã tồn tại trên Render Production.
-
-### 3.4. Mobile Distribution Strategy
-
-Quyết định cuối cùng:
-
-ANDROID APK — INTERNAL DISTRIBUTION.
-
-Không triển khai PWA thay thế Mobile App.
-
-Không phát hành trên Google Play hoặc App Store
-trong giai đoạn đầu.
-
-Sử dụng React Native + Expo hiện có để phát triển
-ứng dụng Android độc lập.
-
-Mục tiêu:
-
-- Nhân viên tải APK từ nguồn phân phối nội bộ.
-- Cài đặt ứng dụng trên điện thoại Android.
-- Không cần Expo Go để vận hành bản Release.
-- Không phụ thuộc vào Metro Development Server.
-- Không cần bật máy tính của Developer.
-- Kết nối Backend qua HTTPS.
-- Chỉ người có tài khoản hợp lệ mới được đăng nhập.
-
-Lưu ý:
-
-- APK Android không hỗ trợ iPhone.
-- Cần quản lý Android package name và signing key.
-- Cần kiểm tra chính sách Android Developer Verification
-  tại thời điểm phát hành.
-- Không mặc định việc phân phối APK ngoài Google Play
-  luôn miễn phí hoặc không có yêu cầu xác minh.
-
----
-
-## 4. BUSINESS REQUIREMENTS — WAVEHOUSE V2
-
-### 4.1. Six Workforce Roles
-
-| Role | Phạm vi nghiệp vụ |
-|---|---|
-| Nhân viên quầy | Khu vực được phân công, làm việc linh hoạt tại các quầy theo ca |
-| Nhân viên cửa hàng | Cửa hàng được phân công |
-| Nhân viên vận hành | Kho, bếp, giao nhận và nhiệm vụ vận hành |
-| Quản lý khu vực | Nhân sự và điểm bán thuộc khu vực được quản lý |
-| Quản lý tổng | Quản lý nghiệp vụ toàn chuỗi |
-| Quản trị viên | Quản trị tài khoản, quyền và cấu hình hệ thống |
-
-Quản lý tổng không đồng nghĩa với Quản trị viên.
-
-Không cấp quyền Admin cho Quản lý tổng chỉ vì
-vai trò này có phạm vi quản lý toàn chuỗi.
-
-### 4.2. Technical Role Mapping
-
-Sáu vai trò nghiệp vụ được triển khai dựa trên
-sự kết hợp giữa UserRole và WorkKind.
-
-| Business Role | UserRole | WorkKind |
-|---|---|---|
-| Nhân viên quầy | STAFF | SALES |
-| Nhân viên cửa hàng | STAFF | STORE |
-| Nhân viên vận hành | STAFF | KITCHEN_DELIVERY |
-| Quản lý khu vực | BRANCH_MANAGER | SALES |
-| Quản lý tổng | BRANCH_MANAGER | GENERAL_MANAGER |
-| Quản trị viên | ADMIN | SALES |
-
-Phải đối chiếu Prisma Schema và workforce-policy.ts
-trước khi chỉnh sửa mô hình phân quyền.
-
-Không tự ý chuyển sang sáu giá trị UserRole enum
-hoặc thay đổi mapping tài khoản hiện có.
-
-### 4.3. Scheduling Business Rules
-
-- Nhân viên đăng ký lịch rảnh cho tuần tiếp theo.
-- Thời gian đăng ký theo quy định thứ 5,
-  sử dụng múi giờ Việt Nam.
-- Đăng ký tối thiểu 4 buổi theo yêu cầu nghiệp vụ.
-- Nhân viên quầy được điều phối trong khu vực.
-- Nhân viên cửa hàng làm việc theo cửa hàng được gán.
-- Nhân viên vận hành có lịch riêng.
-- Lịch vận hành bao gồm kho, bếp và giao nhận.
-- Mỗi ca đang hoạt động tại quầy có từ 1 đến 3 nhân viên.
-- Không tự áp dụng giới hạn 3 người cho cửa hàng.
-- Không phân công trùng ca.
-- Không phân công ngoài phạm vi được phép.
-- Lịch nháp không hiển thị như lịch đã công bố.
-- Quản lý có thể công bố lịch hợp lệ.
-- Điều chỉnh lịch đã công bố cần kiểm tra điều kiện,
-  lý do thay đổi và lưu lịch sử.
-- Các nghiệp vụ nhạy cảm phải được kiểm tra tại Backend,
-  không chỉ ẩn hoặc hiện nút tại Frontend.
-
-Những quy tắc trên đã có triển khai và các bài test
-ở nhiều mức độ, nhưng vẫn cần HTTP Integration QA,
-Concurrency QA và Business Workflow QA.
-
----
-
-## 5. BRAND & DESIGN SYSTEM
-
-### 5.1. Design Direction
-
-Modern Minimalist Business Application.
-
-Ưu tiên:
-
-- Giao diện chuyên nghiệp.
-- Đơn giản và dễ thao tác.
-- Nhận diện thương hiệu nhất quán.
-- Thông tin nghiệp vụ rõ ràng.
-- Phù hợp với nhân viên làm việc tại quầy.
-- Hạn chế trang trí không cần thiết.
-
-### 5.2. Brand Colors
-
-| Token | HEX | Purpose |
-|---|---|---|
-| Primary | #5B070D | Burgundy — màu thương hiệu |
-| Accent | #D64027 | Điểm nhấn |
-| Secondary | #F0DCBC | Màu kem bổ trợ |
-| Background | #FFFFFF | Nền chính |
-
-Đảm bảo độ tương phản chữ và các trạng thái
-Success, Warning, Error phù hợp.
-
-### 5.3. Web Design
-
-- Việt hóa nội dung dành cho người dùng.
-- Sidebar thống nhất theo vai trò.
-- Catalog sử dụng menu mở rộng.
-- Danh mục bao gồm nguyên liệu, sản phẩm và công thức.
-- Có khu vực Cài đặt phù hợp với quyền truy cập.
-- AI Forecasting sử dụng nền trắng.
-- Không để giao diện tràn ngang không cần thiết.
-
-### 5.4. Mobile Design
-
-Giữ thanh điều hướng chính gồm:
-
-1. Trang chủ.
-2. Công việc.
-3. Camera.
-4. Lịch sử.
-5. Tài khoản.
-
-Nội dung hiển thị phụ thuộc vào vai trò,
-phạm vi dữ liệu và quyền Backend.
-
-Không loại bỏ Camera chỉ để đơn giản hóa giao diện.
-
----
-
-## 6. DEVELOPMENT HISTORY
-
-### 6.1. Implementation Parts
-
-| Part | Scope | Status |
-|---|---|---|
-| Part 1 | Branding, Sidebar, Catalog, Scheduling Foundation | IMPLEMENTED |
-| Part 2 | Workforce Roles, Scope, RBAC | IMPLEMENTED |
-| Part 3 | Scheduling, Operations Roster, Publication | IMPLEMENTED |
-| Part 4 | Schedule Amendment, Audit, Password Management | IMPLEMENTED |
-| Repair R1 | Backend Build, Frontend Lint, Unit Test Repair | APPLIED |
-| Repair R2 | Backend Unit Tests, Web Test Repair | APPLIED |
-| Repair R3 | Remaining Web Test Repair | APPLIED |
-| Repair R4 | QA Runner Stability | COMPLETED VIA QA RECOVERY |
-
-IMPLEMENTED không có nghĩa là đã nghiệm thu
-toàn bộ nghiệp vụ bằng dữ liệu thực tế.
-
-### 6.2. V2 Database Migrations
-
-Các migration V2 đã bổ sung:
-
-- 20261203090000_workforce_profiles
-- 20261203140000_schedule_publication
-- 20261203160000_schedule_amendment_audit
-
-Tổng số migration tại baseline QA: 21.
-
-Chưa áp dụng migration V2 lên Aiven Production
-trong quy trình QA hiện tại.
-
-### 6.3. Last Verified Git Checkpoint
-
-Baseline:
-
-9715f91 + Parts 1-4 + Repair R1 + R2 + R3.
-
-Git HEAD trong báo cáo ngày 05/12/2026:
-
-031ca322a364f158e4835221eb56d7913a7d982a
-
-Branch:
-
-test
-
-Source snapshot:
-
-448 files.
-
-Baseline checked:
-
-110 source files.
-
-Migration baseline:
-
-21 migrations.
-
-Lưu ý:
-
-Các bản cập nhật có thể tồn tại dưới dạng
-uncommitted changes trong working tree.
-
-Git HEAD không đại diện đầy đủ cho tất cả thay đổi
-chưa commit.
-
-Phải kiểm tra git status, git diff và baseline thực tế
-trước khi sửa hoặc tái sử dụng báo cáo QA.
-
----
-
-## 7. LAST VERIFIED QA RESULT
-
-### 7.1. Part 5A — Full Automated QA
-
-Ngày xác nhận: 05/12/2026.
-
-Kết quả:
-
-OFFLINE_GATE_PASS.
-
-23/23 hạng mục bắt buộc PASS.
-
-| Test Group | Passed | Total | Status |
-|---|---:|---:|---|
-| Backend Unit Tests | 105 | 105 | PASS |
-| V2 Policy & RBAC Tests | 64 | 64 | PASS |
-| Web Tests | 436 | 436 | PASS |
-| Mobile Tests | 454 | 454 | PASS |
-| Total Test Executions | 1059 | 1059 | PASS |
-
-Tổng trên là số lượt thực thi test được báo cáo
-theo các nhóm, không phải số nghiệp vụ độc lập.
-
-### 7.2. Build and Static Validation
-
-| Check | Status |
-|---|---|
-| Part 4 Baseline | PASS |
-| Confirmed TypeScript Fix | PASS |
-| Git Diff Check | PASS |
-| Source Snapshot | PASS |
-| Backend npm ci | PASS |
-| Prisma Validate | PASS |
-| Backend Build | PASS |
-| Backend Unit | PASS |
-| Weekly Scheduling Policy | PASS |
-| Workforce Policy | PASS |
-| Schedule Publication Policy | PASS |
-| Schedule Amendment Policy | PASS |
-| Scheduling Publication Routes | PASS |
-| Schedule Amendment Routes | PASS |
-| RBAC Boundary | PASS |
-| Web npm ci | PASS |
-| Web Build | PASS |
-| Web Lint | PASS |
-| Web Tests | PASS |
-| Mobile npm ci | PASS |
-| Mobile TypeScript | PASS |
-| Mobile Lint | PASS |
-| Mobile Tests | PASS |
-
-### 7.3. Web Test Repair History
-
-| Checkpoint | Passed | Failed |
-|---|---:|---:|
-| Initial QA | 227 | 209 |
-| Repair R1 | 332 | 104 |
-| Repair R2 | 435 | 1 |
-| Repair R3 | 436 | 0 |
-| QA Recovery 05/12 | 436 | 0 |
-
-### 7.4. Verified Report
-
-File:
-
-WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip
-
-Important entries:
-
-- full-report/summary.json
-- full-report/BACKEND_UNIT.log
-- full-report/WEB_TEST.log
-- full-report/MOBILE_TEST.log
-- native-report/INITDB.log
-- native-report/summary.json
-- recovery.json
-
-Full QA summary:
-
-- overall: OFFLINE_GATE_PASS
-- completed: true
-- fatal: null
-- missingRequired: []
-
-Tuy nhiên, Recovery tổng thể chưa PASS
-do Part 5B.1 thất bại tại bước initdb.
-
-Không được nhầm lẫn Full QA PASS
-với toàn bộ QA Recovery PASS.
-
----
-
-## 8. CURRENT BLOCKER — POSTGRESQL NATIVE
-
-### 8.1. Previous Failure
-
-Part 5B.1 đã kiểm tra thành công:
-
-- Điều kiện Part 5A.
-- Baseline 110 file.
-- Baseline 21 migration.
-- PostgreSQL executable version 18.7.
-
-Quá trình dừng tại:
-
-STOP: INITDB_FAILED
-
-Error:
-
-initdb: error: file
-"C:/Program Files/PostgreSQL/18/share/postgres.bki"
-does not exist
-
-PostgreSQL cũ tại:
-
-C:\Program Files\PostgreSQL\18
-
-Thiếu các file:
-
-- share/postgres.bki
-- share/postgresql.conf.sample
-- share/pg_hba.conf.sample
-- share/pg_ident.conf.sample
-
-Nguyên nhân đã xác định là PostgreSQL không tìm thấy
-các file hệ thống cần thiết để khởi tạo database.
-
-Đây chưa phải lỗi SQL Migration hoặc Business Logic.
-
-21 migration chưa được thực thi trong lần chạy đó.
-
-### 8.2. Resolution Applied
-
-Đã tải PostgreSQL Binaries ZIP đầy đủ
-từ EnterpriseDB.
-
-Version:
-
-PostgreSQL 18.7-2 Windows x64.
-
-Download:
-
-D:\tools\postgresql18\postgresql18.zip
-
-Downloaded size:
-
-371.47 MiB.
-
-Download Status:
-
-PASS.
-
-Không cần tải lại file ZIP.
-
-### 8.3. Current Execution State
-
-Tại checkpoint ngày 06/12/2026:
-
-- ZIP_FOUND=PASS.
-- ZIP_SIZE_MB=371.47.
-- Expand-Archive đang thực hiện.
-- Chưa có thông báo EXTRACT=PASS.
-- Chưa có POSTGRES_LAYOUT=PASS.
-- Chưa chạy lại Migration QA.
-- Chưa chạy lại API Integration QA.
-
-Đây là vị trí phát triển hiện tại.
-
-Không bắt đầu một tiến trình giải nén thứ hai
-nếu tiến trình hiện tại vẫn đang hoạt động.
-
-Không chạy Migration QA khi chưa xác minh
-cấu trúc PostgreSQL sau giải nén.
-
----
-
-## 9. IMMEDIATE NEXT ACTION
-
-### 9.1. Verify PostgreSQL Extraction
-
-Expected directory:
-
-D:\tools\postgresql18\pgsql
-
-Expected PostgreSQL binaries:
-
-D:\tools\postgresql18\pgsql\bin
-
-Sau khi quá trình giải nén kết thúc,
-chạy PowerShell:
+Dùng API route đã xác minh, **không phụ thuộc `/health`** (chủ dự án yêu cầu dùng địa chỉ khác; source cũ có route nhưng runtime từng trả 502/429). Khi kiểm tra có thể dùng:
 
 ```powershell
-& {
-    $ErrorActionPreference = "Stop"
-
-    $pg = "D:\tools\postgresql18\pgsql"
-
-    $required = @(
-        "bin\postgres.exe",
-        "bin\initdb.exe",
-        "bin\pg_ctl.exe",
-        "bin\psql.exe",
-        "share\postgres.bki",
-        "share\postgresql.conf.sample",
-        "share\pg_hba.conf.sample",
-        "share\pg_ident.conf.sample",
-        "lib"
-    )
-
-    foreach ($file in $required) {
-        $path = Join-Path $pg $file
-
-        if (!(Test-Path -LiteralPath $path)) {
-            throw "STOP: POSTGRESQL_FILE_MISSING $path"
-        }
-
-        Write-Host "FOUND: $file" -ForegroundColor Green
-    }
-
-    & "$pg\bin\postgres.exe" --version
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "STOP: POSTGRES_VERSION_CHECK_FAILED"
-    }
-
-    & "$pg\bin\initdb.exe" --version
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "STOP: INITDB_VERSION_CHECK_FAILED"
-    }
-
-    Write-Host "POSTGRES_LAYOUT=PASS" -ForegroundColor Green
-}
+curl.exe -i --connect-timeout 15 --max-time 90 "https://wavehousemanagement.onrender.com/api/auth/me"
+curl.exe -i --connect-timeout 15 --max-time 90 "https://wavehouse-web-iota.vercel.app/api/auth/me"
 ```
 
-Expected:
+Kỳ vọng với request không có token: HTTP 401 và JSON từ API. Không suy ra RBAC từng bản ghi hoặc login PASS. `curl` exit 0 không nghĩa HTTP thành công (429/502 vẫn có thể exit 0); đọc status/body đã che secrets. 404 route/proxy, 502 upstream, 429 rate limit, 000 timeout/DNS cần điều tra khác nhau. Không spam retry; đối chiếu logs và thử login thật khi API ổn định.
 
-POSTGRES_LAYOUT=PASS
+Sự cố 28/12 đã ghi nhận: Render build thành công nhưng runtime `Backend startup failed: configuration or database unavailable`, Web/Mobile login lỗi; DNS mặc định timeout, Google/Cloudflare public DNS và DoH trả NXDOMAIN cho hostname Aiven dù Console hiển thị cùng endpoint. Sau đó DNS/TCP phục hồi, Node pg strict TLS và Prisma runtime local PASS (UTC/read-only/role isolation), `psql verify-full` từng lỗi `certificate contains IP address with invalid length 16`. Chủ dự án xác nhận login Web/App thành công sau khôi phục. **Không còn coi DNS outage cũ là blocker hiện tại**, cũng không khẳng định đã biết chính xác nguyên nhân nội bộ Aiven/Render. Không tự sửa UTC patch vì cả kết nối Node/Prisma với UTC đã PASS.
 
-Nếu đường dẫn pgsql không đúng, kiểm tra
-cấu trúc thư mục được giải nén thực tế.
-
-Không tải lại ZIP trước khi xác định nguyên nhân.
-
-### 9.2. Resume Part 5B.1 and Part 5B.2
-
-Required packages in Downloads:
-
-1. WaveHouse-V2-QA-Resume-Part5B1-Part5B2.zip
-
-2. WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip
-
-QA Resume được thiết kế để tiếp tục từ
-báo cáo Full QA đã đạt.
-
-Không cần chạy lại Full QA nếu mã nguồn
-ứng dụng không thay đổi kể từ báo cáo đó.
-
-Công cụ kiểm tra HEAD, 110 file baseline
-và 21 migration, nhưng không phải fingerprint
-đầy đủ của toàn bộ working tree.
-
-Nếu có thay đổi mã nguồn nghiệp vụ hoặc test,
-phải đánh giá lại phạm vi QA và chạy lại
-các bước cần thiết trước khi công nhận PASS.
-
-Execution command:
+Nếu tái diễn:
 
 ```powershell
-& {
-    $ErrorActionPreference = "Stop"
-
-    $repo = "D:\code\DoAn\WaveHouseManagement"
-    $downloads = Join-Path $env:USERPROFILE "Downloads"
-    $pgBin = "D:\tools\postgresql18\pgsql\bin"
-
-    Set-Location $repo
-
-    if ((git branch --show-current) -ne "test") {
-        throw "STOP: EXPECTED_TEST_BRANCH"
-    }
-
-    $zip = Join-Path $downloads `
-        "WaveHouse-V2-QA-Resume-Part5B1-Part5B2.zip"
-
-    $previous = Join-Path $downloads `
-        "WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip"
-
-    foreach ($file in @($zip, $previous)) {
-        if (!(Test-Path -LiteralPath $file)) {
-            throw "STOP: FILE_NOT_FOUND $file"
-        }
-    }
-
-    if (!(Test-Path "$pgBin\initdb.exe")) {
-        throw "STOP: POSTGRESQL_NOT_READY"
-    }
-
-    $destination = Join-Path $env:TEMP (
-        "WaveHouse-QA-Resume-" +
-        [guid]::NewGuid().ToString("N")
-    )
-
-    Expand-Archive `
-        -LiteralPath $zip `
-        -DestinationPath $destination
-
-    $runner = Join-Path $destination `
-        "Run-QA-Resume.ps1"
-
-    if (!(Test-Path -LiteralPath $runner)) {
-        throw "STOP: RUNNER_NOT_FOUND"
-    }
-
-    powershell.exe -NoProfile `
-        -ExecutionPolicy RemoteSigned `
-        -File $runner `
-        -Repository $repo `
-        -PostgresBin $pgBin `
-        -PreviousReport $previous
-
-    $qaExit = $LASTEXITCODE
-
-    Write-Host "`nQA_EXIT=$qaExit"
-
-    $report = Get-ChildItem $downloads `
-        -Filter "WaveHouse-V2-QA-Resume-Report-*.zip" |
-        Sort-Object LastWriteTime -Descending |
-        Select-Object -First 1
-
-    if ($report) {
-        Write-Host "REPORT=$($report.FullName)"
-
-        explorer.exe "/select,`"$($report.FullName)`""
-    }
-}
+$dbHost = "do-an-he-thong-quan-ly-kho-do-an-2026.b.aivencloud.com"
+nslookup $dbHost 8.8.8.8
+nslookup $dbHost 1.1.1.1
+Resolve-DnsName $dbHost -Type A
+Test-NetConnection $dbHost -Port 24631
 ```
 
-### 9.3. Expected QA Gates
+So sánh host với Console; nếu public NXDOMAIN, xác minh phía nhà cung cấp, không hard-code IP, đổi mật khẩu hoặc sửa app để chữa DNS. Nếu DNS/TCP PASS, thử Node pg cùng CA/role bằng probe chỉ đọc, sau đó Prisma runtime; phân biệt auth, TLS, UTC, identity, config và migration. Nếu local PASS nhưng Render fail, kiểm tra logs/runtime config/deploy SHA trên Render; lỗi generic được sanitize, nếu cần bổ sung log chỉ stage + error code an toàn, không dump URL/stack chứa secret. Nếu login đã phục hồi, không tái chạy tất cả bước recovery.
 
-Part 5A:
+## 12. Android Release và OTA
 
-OFFLINE_GATE_PASS
+### 12.1. APK mới nhất đã build
 
-Part 5B.1:
-
-SQL_MIGRATION_SMOKE_PASS
-
-Part 5B.2:
-
-HTTP_INTEGRATION_SMOKE_PASS
-
-QA Resume tổng thể:
-
-QA_RECOVERY=PASS
-
-Process:
-
-QA_EXIT=0
-
-Đây là kết quả mong đợi, chưa phải kết quả thực tế
-tại checkpoint ngày 06/12/2026.
-
-### 9.4. Report Output
-
-Expected ZIP:
-
-WaveHouse-V2-QA-Resume-Report-*.zip
-
-Expected Raw Report Directory:
-
-Downloads/WaveHouse-V2-QA-Resume-*
-
-Important report files:
-
-- recovery.json
-- full-report/summary.json
-- native-report/summary.json
-- api-report/summary.json
-- PART5B1.console.log
-- PART5B2.console.log
-
-Chỉ gửi báo cáo sau khi kiểm tra
-không chứa credentials hoặc dữ liệu nhạy cảm.
-
-Nếu Part 5B.1 FAIL, không chạy Part 5B.2.
-
-Nếu Part 5B.2 FAIL, không chuyển sang nghiệm thu V2.
-
-Không sửa summary.json để biến FAIL thành PASS.
-
----
-
-## 10. MOBILE DEVELOPMENT CHECKPOINT
-
-### 10.1. Current Environment
-
-| Component | Status |
+| Thuộc tính | Giá trị |
 |---|---|
-| Git Branch | test |
-| Node.js | v24.12.0 |
-| Expo package | FOUND |
-| Expo CLI | FOUND |
-| Mobile node_modules | PRESENT |
-| Android ADB | AVAILABLE |
-| Android Device | NOT CONNECTED |
-| Metro Server | NOT RUNNING tại lần kiểm tra |
-| Android APK | NOT BUILT |
-| Mobile UI/UX Review | PENDING |
+| App name | Độc Lập Cà Phê |
+| App version | `2.1.1` |
+| Android versionCode | `3` |
+| Android package | `vn.doclapcoffee.wavehouse` |
+| Expo owner / slug | `doclapgroup` / `wavehouse` |
+| EAS project ID | `7b6f04c3-a2bd-4e1d-8695-bbbacf7f9839` |
+| Expo SDK | `58.0.0` |
+| Build profile | `internal`, Android APK, INTERNAL distribution |
+| Build ID | `35efd19a-4d2a-42ef-9f9a-5dcefff058b9` |
+| Build status | `FINISHED` theo log |
+| Git commit | `c3ec4338b8b3352e72bf134cf142024fb51cbd4b` |
+| Channel / branch | `production` / `production` |
+| Runtime fingerprint | `9e03ee14c78e7dd0b0fec7da997fbe0ff4bc8395` |
+| Signing | Keystore hiện có được tái sử dụng; chưa xác minh backup/cert fingerprint độc lập |
+| Artifact expiry (metadata) | `2027-01-11T15:45:52.857Z` (11/01/2027 22:45 ICT); link có thể hết hạn/đổi |
 
-### 10.2. Current Mobile Issues
+**Trang tải Expo:** https://expo.dev/accounts/doclapgroup/projects/wavehouse/builds/35efd19a-4d2a-42ef-9f9a-5dcefff058b9  
+**APK trực tiếp (theo log FINISHED):** https://expo.dev/artifacts/eas/2M4tNWgYFHyf5dTrqG2EP9TefUW9dkO7L1n7NWfifIQ.apk
 
-Issue 1:
+APK khoảng 110 MB theo ảnh tải; chỉ Android, không cài iOS. Tải từ nguồn chính thức, cài đè nếu package/chữ ký tương thích và versionCode hợp lệ. Không gỡ bản cũ trước nếu cài lỗi; kiểm tra nguyên nhân, dữ liệu cache/phiên và quyền cài đặt. Tắt quyền cài ứng dụng ngoài nguồn khi không cần. Không bật Metro/Expo Go/máy dev để vận hành APK. Lưu APK và SHA-256 ở nơi phân phối nội bộ được duyệt trước hạn artifact, không commit APK/keystore; xác minh quy định phân phối Android hiện hành nếu mở rộng. Chưa có hash APK/cert được cung cấp, không tự ghi giả.
 
-CommandError: Specify at most one of:
---offline, --host, --tunnel, --lan, --localhost
+Lịch sử: V2.0.0 versionCode 1, build `f79cdecf-beb9-447a-99ee-c7205a94cb7e`; V2.1.0 versionCode 2, build `d4c37a73-21d8-465b-a140-5a41e9bea2d9`, fingerprint `534b354f771db8c4a1b83e695c6f0075ea2cba79`, cài đè và mở trên điện thoại thật PASS. Không dùng QA bản cũ chứng nhận V2.1.1.
 
-Cause:
+### 12.2. Cấu hình hiện tại
 
-Câu lệnh trước đó sử dụng đồng thời
---offline và --localhost.
+`app.json`: `version: 2.1.1`, `android.versionCode: 3`, icon `./assets/doclap-logo-v21.png`, adaptive foreground `doclap-logo-v21-adaptive.png`, monochrome `doclap-logo-v21-monochrome.png`, background `#F8EACF`. Giữ tên tiếng Việt, package, signing key. `expo-updates` đã cài trong bước OTA trước; SDK/package versions lấy từ lockfile. `runtimeVersion.policy: fingerprint`, `updates.enabled: true`, `updates.url: https://u.expo.dev/7b6f04c3-a2bd-4e1d-8695-bbbacf7f9839`, `checkAutomatically: ON_LOAD`, `fallbackToCacheTimeout: 0`. `eas.json` profile `internal` channel `production`, environment `production`, Android buildType `apk`; EAS production env có `EXPO_PUBLIC_API_BASE_URL` đúng API HTTPS.
 
-Issue 2:
+Channel ID `01a2b414-e890-72ef-a8bf-a8c7525ca432`, Active, trỏ branch production; lần kiểm tra chưa có update group. `eas fingerprint:generate --platform android --environment production --non-interactive` đã cho hash trùng build. Không dùng `npx expo fingerprint:generate --platform` (từng không được CLI hỗ trợ). Không nâng global EAS CLI chỉ vì có cảnh báo phiên bản.
 
-adb.exe: no devices/emulators found
+### 12.3. Xem build và preflight OTA
 
-Cause:
-
-ADB chưa phát hiện thiết bị hoặc Android Emulator
-đang hoạt động.
-
-Issue 3:
-
-ERR_CONNECTION_REFUSED (-102)
-
-URL:
-
-http://localhost:8081/
-
-Cause:
-
-Tại thời điểm kiểm tra, Metro Server
-chưa phục vụ request tại địa chỉ này.
-
-Lỗi localhost:8081 trong VS Code không phải
-lỗi PostgreSQL hoặc Migration.
-
-Metro hoạt động cũng không đồng nghĩa
-toàn bộ ứng dụng Web hoặc Mobile đã PASS.
-
-### 10.3. Start Android Emulator
-
-Kiểm tra AVD hiện có:
-
-```powershell
-emulator -list-avds
-```
-
-Tên AVD đã sử dụng trước đây:
-
-WaveHouse_Pixel4a_API36
-
-Nếu AVD này còn tồn tại:
-
-```powershell
-emulator -avd WaveHouse_Pixel4a_API36
-```
-
-Sử dụng đúng tên AVD thực tế
-nếu danh sách đã thay đổi.
-
-Kiểm tra thiết bị:
-
-```powershell
-adb devices
-```
-
-Expected:
-
-emulator-5554    device
-
-Device ID có thể khác.
-
-### 10.4. Start Expo Development Server
+Không chạy build mới vì build hiện tại đã FINISHED. Khi cần đối chiếu, chạy:
 
 ```powershell
 Set-Location "D:\code\DoAn\WaveHouseManagement\mobile-app"
-
-$env:EXPO_OFFLINE = "1"
-$env:EXPO_NO_TELEMETRY = "1"
-
-& ".\node_modules\.bin\expo.cmd" start --localhost --port 8081
+eas build:view 35efd19a-4d2a-42ef-9f9a-5dcefff058b9 --json
+eas channel:view production
+eas fingerprint:generate --platform android --environment production --non-interactive
 ```
 
-Không sử dụng đồng thời nhiều host-mode flags.
+Không chia sẻ `logFiles` signed URL hoặc output chứa secret. Kiểm tra status FINISHED, build commit, app version, runtime, channel và artifact. Kiểm tra quota EAS Build/Update trước thao tác tốn tài nguyên; không tạo build trùng.
 
-Nếu CLI hiện tại vẫn báo xung đột,
-kiểm tra expo start --help và chỉ chọn
-một chế độ phù hợp.
+### 12.4. R8.3 — Phát hành OTA đầu tiên (chưa chạy)
 
-Không sử dụng Expo Tunnel khi muốn phát triển
-offline hoặc tiết kiệm dữ liệu mạng.
-
-### 10.5. Open Mobile UI Preview
-
-Sau khi Metro và Emulator hoạt động:
-
-```powershell
-adb reverse tcp:8081 tcp:8081
-
-adb shell am start -a android.intent.action.VIEW -d "exp://127.0.0.1:8081/--/doclap-preview"
-```
-
-Preview route:
-
-/doclap-preview
-
-Source location tại source snapshot:
-
-mobile-app/src/app/doclap-preview.tsx
-
-Preview phục vụ phát triển giao diện.
-Không sử dụng preview làm bằng chứng
-nghiệm thu nghiệp vụ Production.
-
-Cần kiểm tra và bảo vệ hoặc loại trừ
-các development-only route trước khi build Release.
-
-### 10.6. Resource Management
-
-- Không cần mở Emulator khi đang chạy Database QA.
-- Ưu tiên chạy tuần tự để tiết kiệm RAM.
-- Không cài lại dependencies nếu chưa cần thiết.
-- Tận dụng npm cache hiện có.
-- Tránh tải thư viện khi sử dụng mạng di động.
-- Không tự ý tắt toàn bộ tiến trình node.exe
-  hoặc postgres.exe trên Windows.
-
----
-
-## 11. MASTER DEVELOPMENT ROADMAP
-
-Status definitions:
-
-- IMPLEMENTED: Mã nguồn đã được triển khai.
-- PASS: Có báo cáo hoặc bằng chứng kiểm thử đạt.
-- IN PROGRESS: Đang thực hiện.
-- BLOCKED: Chưa đủ điều kiện thực hiện.
-- PENDING: Chưa thực hiện.
-- NOT VERIFIED: Chưa có đủ bằng chứng xác nhận.
-
-| Phase | Work Item | Status |
-|---|---|---|
-| Part 1 | Branding & UI Foundation | IMPLEMENTED |
-| Part 2 | Workforce & RBAC | IMPLEMENTED |
-| Part 3 | Scheduling & Publication | IMPLEMENTED |
-| Part 4 | Business Enhancement & Audit | IMPLEMENTED |
-| Repair R1-R3 | Source and Test Repair | PASS |
-| Repair R4 | QA Runner Recovery | PASS |
-| Part 5A | Full Automated QA | PASS |
-| Part 5B.1 | Native PostgreSQL Migration QA | IN PROGRESS |
-| Part 5B.2 | API Integration & RBAC QA | BLOCKED |
-| Part 5B.3 | Business Workflow QA | PENDING |
-| Part 5C | V2 Acceptance | PENDING |
-| Part 6 | Mobile UI/UX Development | PENDING / Preliminary Review |
-| Part 7 | Android Device QA | PENDING |
-| Part 8 | Production Deployment | PENDING |
-| Part 9 | Android APK Release | PENDING |
-
-### Development Flow
-
-```mermaid
-flowchart TD
-    A[Parts 1-4: V2 Development]
-    B[Repair R1-R4]
-    C[Part 5A: Full QA PASS]
-    D[PostgreSQL Extraction and Preflight]
-    E[Part 5B.1: Migration QA]
-    F[Part 5B.2: API and RBAC QA]
-    G[Part 5B.3: Business Workflow QA]
-    H[Part 5C: V2 Acceptance]
-    I[Part 6: Mobile UI UX]
-    J[Part 7: Android Device QA]
-    K[Part 8: Production Deployment]
-    L[Part 9: APK Release]
-
-    A --> B --> C --> D --> E --> F --> G --> H
-    H --> I --> J --> K --> L
-
-    classDef done fill:#dcfce7,color:#14532d
-    classDef current fill:#fef3c7,color:#92400e
-    classDef pending fill:#f3f4f6,color:#374151
-
-    class A,B,C done
-    class D,E current
-    class F,G,H,I,J,K,L pending
-```
-
-Mobile UI/UX có thể được chuẩn bị song song
-nếu không ảnh hưởng đến QA đang thực hiện.
-
-Khi thay đổi mã nguồn sau checkpoint QA,
-phải chạy lại các bài test bị ảnh hưởng.
-
----
-
-## 12. PART 5B.1 — MIGRATION QA
-
-### Objective
-
-Xác minh migration V2 trên PostgreSQL Native
-trước khi áp dụng lên Production.
-
-### Scope
-
-- Khởi tạo PostgreSQL cluster thử nghiệm.
-- Kiểm tra database identity.
-- Áp dụng 21 SQL migrations.
-- Bảo toàn dữ liệu mẫu legacy.
-- Kiểm tra workforce profiles.
-- Kiểm tra scheduling tables.
-- Kiểm tra schedule publication.
-- Kiểm tra amendment audit.
-- Kiểm tra database constraints.
-- Kiểm tra database grants trong phạm vi QA.
-- Dọn dẹp cluster thử nghiệm.
-
-### Acceptance Criteria
-
-- Không có migration SQL thất bại.
-- Dữ liệu mẫu được bảo toàn.
-- Các ràng buộc bắt buộc hoạt động.
-- Không kết nối Aiven Production.
-- Cleanup thành công.
-- Report overall = SQL_MIGRATION_SMOKE_PASS.
-
-Lưu ý:
-
-SQL Migration Smoke PASS không thay thế việc
-xác minh Prisma migration history, migration status,
-schema drift và quyền database Production.
-
----
-
-## 13. PART 5B.2 — API INTEGRATION & RBAC QA
-
-### Objective
-
-Kiểm thử Backend qua HTTP thật,
-kết hợp Express, Prisma và PostgreSQL.
-
-### Planned Verification
-
-Authentication:
-
-- Đăng nhập đủ sáu vai trò.
-- Từ chối thông tin đăng nhập không hợp lệ.
-- Kiểm tra token và phiên xác thực.
-- Kiểm tra đổi mật khẩu.
-- Kiểm tra thu hồi phiên trong phạm vi hỗ trợ.
-
-Authorization:
-
-- Chặn truy cập ngoài khu vực.
-- Chặn truy cập ngoài cửa hàng.
-- Chặn truy cập trái phép bằng ID trực tiếp.
-- Kiểm tra quyền Quản lý tổng.
-- Kiểm tra ranh giới quyền Admin.
-- Kiểm tra phạm vi báo cáo và kiểm kê.
-
-Scheduling:
-
-- Kiểm tra đăng ký lịch rảnh.
-- Kiểm tra thời hạn đăng ký.
-- Kiểm tra giới hạn 1-3 nhân viên tại quầy.
-- Kiểm tra phân công đồng thời.
-- Kiểm tra trùng ca.
-- Kiểm tra lưu lịch nháp.
-- Kiểm tra công bố lịch.
-- Kiểm tra điều chỉnh lịch.
-- Kiểm tra audit history.
-- Kiểm tra lịch vận hành riêng.
-
-### Acceptance Criteria
-
-Report overall:
-
-HTTP_INTEGRATION_SMOKE_PASS
-
-Concurrency QA:
-
-PASS
-
-Cleanup:
-
-PASS
-
-Lưu ý:
-
-Bộ API Smoke hiện tại không thay thế
-toàn bộ Business Workflow QA hoặc việc xác minh
-luồng khởi động Backend Production.
-
-Một số quyền thử nghiệm có thể khác quyền
-của database role trên Aiven.
-
----
-
-## 14. PART 5B.3 — BUSINESS WORKFLOW QA
-
-Thực hiện sau khi Part 5B.1 và Part 5B.2 PASS.
-
-### Test Scenarios
-
-| ID | Workflow |
-|---|---|
-| WF-01 | Tạo và phân quyền tài khoản |
-| WF-02 | Quản lý khu vực, quầy và cửa hàng |
-| WF-03 | Đăng ký lịch rảnh |
-| WF-04 | Quản lý phân công nhân sự |
-| WF-05 | Công bố lịch và nhân viên xem lịch |
-| WF-06 | Điều chỉnh lịch đã công bố |
-| WF-07 | Quản lý nguyên vật liệu |
-| WF-08 | Quản lý sản phẩm và công thức |
-| WF-09 | Nhập kho và xuất kho |
-| WF-10 | Kiểm kê và đối chiếu tồn kho |
-| WF-11 | Quản lý bán hàng theo ca |
-| WF-12 | Kho bếp và giao nhận |
-| WF-13 | Camera và Evidence |
-| WF-14 | Báo cáo và phạm vi dữ liệu |
-| WF-15 | AI Forecasting và fallback |
-| WF-16 | Đồng bộ dữ liệu Web và Mobile |
-| WF-17 | Loading, Empty, Error và Retry |
-| WF-18 | Bảo mật tài khoản và dữ liệu |
-
-Đây là phạm vi kiểm thử dự kiến.
-
-Cần đối chiếu các chức năng đã triển khai,
-API contract và quy trình nghiệp vụ thực tế
-để xây dựng test case đầy đủ.
-
-Không tạo chức năng mới ngoài yêu cầu
-chỉ để phù hợp với test plan.
-
----
-
-## 15. PART 5C — V2 ACCEPTANCE
-
-Điều kiện nghiệm thu:
-
-- Part 5A PASS hoặc có báo cáo cập nhật tương đương.
-- Part 5B.1 PASS.
-- Part 5B.2 PASS.
-- Part 5B.3 đạt tiêu chí nghiệp vụ.
-- Không còn lỗi P0 hoặc P1 chặn phát hành.
-- Kiểm tra đủ sáu vai trò.
-- Kiểm tra phạm vi dữ liệu tại Backend.
-- Kiểm tra dữ liệu Web và Mobile nhất quán.
-- Có danh sách known issues và deferred work.
-- Có báo cáo QA và bằng chứng tương ứng.
-
-Không công nhận hệ thống đã hoàn thiện
-chỉ dựa trên tỷ lệ Unit Test PASS.
-
----
-
-## 16. PART 6 — MOBILE UI/UX DEVELOPMENT
-
-### Objective
-
-Hoàn thiện ứng dụng Android dành cho nhân viên,
-tận dụng React Native + Expo hiện có.
-
-### Roadmap
-
-| ID | Task | Status |
-|---|---|---|
-| 6.1 | Audit giao diện hiện tại | PRELIMINARY |
-| 6.2 | Chuẩn hóa Design System | PENDING |
-| 6.3 | Hoàn thiện Login Screen | PENDING |
-| 6.4 | Dashboard theo sáu vai trò | PENDING |
-| 6.5 | Bottom Navigation | PENDING |
-| 6.6 | Scheduling và Work Screens | PENDING |
-| 6.7 | Inventory và Sales Screens | PENDING |
-| 6.8 | Camera và Evidence | PENDING |
-| 6.9 | History và Account | PENDING |
-| 6.10 | Loading, Empty, Error States | PENDING |
-| 6.11 | Responsive và Accessibility | PENDING |
-| 6.12 | Mobile Regression Testing | PENDING |
-
-Trước khi thiết kế lại:
-
-- Đọc Mobile README và source code hiện tại.
-- Kiểm tra Design System hiện có.
-- Kiểm tra các reusable components.
-- Chụp giao diện thực tế trên Emulator.
-- Xác định vấn đề UI/UX cụ thể.
-- Không viết lại toàn bộ ứng dụng.
-
----
-
-## 17. PART 7 — ANDROID DEVICE QA
-
-### Scope
-
-- Android Emulator.
-- Điện thoại Android thực tế.
-- Nhiều kích thước màn hình.
-- Navigation.
-- Authentication.
-- Camera permission.
-- Location permission nếu nghiệp vụ yêu cầu.
-- Evidence upload.
-- Network timeout.
-- Loading và retry.
-- Session expiration.
-- API error handling.
-- Background và foreground behavior.
-- Bộ nhớ và hiệu năng.
-- Giao diện tiếng Việt.
-- Accessibility và kích thước vùng chạm.
-
-Không coi Expo Go chạy thành công
-là bản Android Release đã được nghiệm thu.
-
----
-
-## 18. PART 8 — PRODUCTION DEPLOYMENT
-
-Chỉ triển khai sau khi đạt các QA Gate bắt buộc.
-
-### Deployment Checklist
-
-- [ ] Xác minh working tree và Git diff.
-- [ ] Review toàn bộ thay đổi V2.
-- [ ] Hoàn thành QA Regression cuối cùng.
-- [ ] Xác minh commit Production hiện tại.
-- [ ] Backup database Aiven.
-- [ ] Xác minh khả năng restore.
-- [ ] Kiểm tra Prisma migration history.
-- [ ] Kiểm tra schema drift.
-- [ ] Kiểm tra database role và quyền migration.
-- [ ] Xác minh tương thích phiên bản PostgreSQL.
-- [ ] Chuẩn bị kế hoạch migration Production.
-- [ ] Chuẩn bị rollback plan.
-- [ ] Nhận phê duyệt trước khi thay đổi Production.
-- [ ] Commit và push branch test theo quy trình.
-- [ ] Merge test vào main khi được phê duyệt.
-- [ ] Triển khai migration theo thứ tự đã xác minh.
-- [ ] Xác minh Backend Render.
-- [ ] Xác minh Web Vercel.
-- [ ] Kiểm tra API HTTPS.
-- [ ] Kiểm tra CORS và Vercel Rewrite.
-- [ ] Kiểm tra phân quyền Production.
-- [ ] Thực hiện Post-deployment Smoke Test.
-
-Không sử dụng Prisma migrate reset hoặc db push
-để sửa Production một cách tùy tiện.
-
-Không thực hiện migration nếu chưa có backup,
-quyền thích hợp và kế hoạch khôi phục.
-
----
-
-## 19. PART 9 — ANDROID APK RELEASE
-
-### Distribution Model
-
-Internal Android APK Distribution.
-
-### Roadmap
-
-| ID | Work Item | Status |
-|---|---|---|
-| 9.1 | Application Name | PENDING |
-| 9.2 | App Icon | PENDING |
-| 9.3 | Splash Screen | PENDING |
-| 9.4 | Android Package Name | PENDING |
-| 9.5 | Version Name and Version Code | PENDING |
-| 9.6 | Android Signing Configuration | PENDING |
-| 9.7 | Production API Configuration | PENDING |
-| 9.8 | Android Release Build | PENDING |
-| 9.9 | Signed APK Export | PENDING |
-| 9.10 | APK Installation Testing | PENDING |
-| 9.11 | Security and Permission Review | PENDING |
-| 9.12 | Internal Download Page | PENDING |
-| 9.13 | Download QR Code | PENDING |
-| 9.14 | Employee Distribution | PENDING |
-| 9.15 | Update and Version Management | PENDING |
-
-### Expected Artifact
-
-DocLapCoffee-v2.0.0.apk
-
-Tên và phiên bản trên là dự kiến,
-chưa phải artifact đã được build.
-
-### Release Requirements
-
-- APK có chữ ký hợp lệ.
-- Package name ổn định qua các phiên bản.
-- Version code tăng theo phiên bản.
-- Không sử dụng Debug Build để phát hành chính thức.
-- Không chứa credentials hoặc database connection URL.
-- Không phụ thuộc Metro.
-- Không yêu cầu Expo Go.
-- Kết nối Backend Production qua HTTPS.
-- Development-only routes được kiểm soát.
-- Có cơ chế cập nhật và quản lý phiên bản.
-- Signing key được lưu giữ an toàn.
-- Tuân thủ yêu cầu phân phối Android hiện hành.
-
----
-
-## 20. SECURITY & DATA PROTECTION
-
-### Mandatory Rules
-
-- Không commit file .env.
-- Không commit mật khẩu database.
-- Không commit JWT Secret.
-- Không commit API token.
-- Không commit Android signing key.
-- Không commit dữ liệu nhân sự thực tế.
-- Không commit thông tin đăng nhập tài khoản.
-- Không hiển thị secret trong Terminal logs.
-- Không đưa secret vào README.
-- Không upload secret trong QA reports.
-- Không cấp quyền database vượt mức cần thiết.
-- Không bỏ qua xác minh TLS.
-- Không bỏ qua Backend authorization checks.
-- Không vô hiệu hóa test chỉ để đạt PASS.
-- Không sửa báo cáo kiểm thử để tạo kết quả giả.
-
-Biến EXPO_PUBLIC_* có thể xuất hiện trong
-bundle ứng dụng, vì vậy không được chứa bí mật.
-
-Chỉ sử dụng EXPO_PUBLIC_API_BASE_URL
-cho địa chỉ API được phép công khai.
-
----
-
-## 21. KNOWN ISSUES & OPEN ITEMS
-
-| ID | Issue | Status |
-|---|---|---|
-| KI-01 | PostgreSQL cũ thiếu share files | IDENTIFIED |
-| KI-02 | PostgreSQL ZIP mới đang giải nén | IN PROGRESS |
-| KI-03 | Migration SQL chưa thực hiện thành công | BLOCKED |
-| KI-04 | API Integration chưa được nghiệm thu | BLOCKED |
-| KI-05 | Business Workflow QA chưa chạy | PENDING |
-| KI-06 | Metro localhost:8081 chưa hoạt động | OPEN |
-| KI-07 | ADB chưa có thiết bị | OPEN |
-| KI-08 | Mobile UI/UX chưa đánh giá trực quan đầy đủ | PENDING |
-| KI-09 | App Name, Icon, Splash cần hoàn thiện | PENDING |
-| KI-10 | Android APK chưa được build | PENDING |
-| KI-11 | Production V2 Migration chưa chạy | PENDING |
-| KI-12 | Web JS bundle lớn hơn 500 kB | NON-BLOCKING |
-| KI-13 | AI Production Integration chưa xác minh đầy đủ | NOT VERIFIED |
-| KI-14 | Camera và Evidence End-to-End QA | NOT VERIFIED |
-| KI-15 | Prisma Migration History và Production Drift | NOT VERIFIED |
-
-Các nội dung chưa hoàn thiện cần tiếp tục đối chiếu:
-
-- Mobile Change Password UI.
-- Phạm vi quyền của các API nghiệp vụ cũ.
-- Tính nhất quán của Việt hóa.
-- Lịch sử điều chỉnh ca và giao diện audit.
-- Giới hạn điều chỉnh lịch trong ngày.
-- Luồng khởi động Backend Production.
-- Quyền database runtime so với quyền QA.
-- AI Forecasting và fallback B7.
-- Camera và Evidence trên thiết bị thật.
-
-Không coi các nội dung trên là lỗi đã xác nhận
-nếu chưa có kết quả kiểm thử tương ứng.
-
----
-
-## 22. HANDOVER INSTRUCTIONS FOR DEVELOPERS AND AI
-
-Khi tiếp nhận repository này:
-
-### Step 1 — Read Documentation
-
-Đọc theo thứ tự:
-
-1. Root README.md.
-2. Development Checkpoint mới nhất.
-3. backend/README.md.
-4. web/README.md.
-5. mobile-app/README.md.
-6. ai-service/README.md.
-7. Prisma Schema và Migration History.
-8. QA reports mới nhất.
-9. Các tài liệu nghiệp vụ liên quan.
-
-### Step 2 — Verify Current Environment
-
-```powershell
-Set-Location "D:\code\DoAn\WaveHouseManagement"
-
-git branch --show-current
-
-git rev-parse HEAD
-
-git status --short
-
-git diff --stat
-
-git diff --check
-
-node --version
-
-npm --version
-```
-
-Không in nội dung file môi trường hoặc secret.
-
-### Step 3 — Determine Current Phase
-
-Đọc checkpoint mới nhất và đối chiếu
-báo cáo QA thực tế.
-
-Không mặc định rằng mọi công việc ghi
-trong roadmap đã được thực hiện.
-
-Nếu checkpoint này chưa được cập nhật:
-
-CURRENT_PHASE = PART5B1
-
-CURRENT_TASK = POSTGRESQL_NATIVE_PREFLIGHT
-
-LAST_VERIFIED_GATE = OFFLINE_GATE_PASS
-
-NEXT_GATE = SQL_MIGRATION_SMOKE_PASS
-
-NEXT_AFTER_GATE = HTTP_INTEGRATION_SMOKE_PASS
-
-### Step 4 — Continue From Existing State
-
-- Không bắt đầu lại dự án từ đầu.
-- Không áp dụng lại Parts 1-4 nếu đã tồn tại.
-- Không áp dụng lại Repair R1-R3 một cách tùy tiện.
-- Không chạy lại Full QA nếu báo cáo còn phù hợp
-  và mã nguồn không thay đổi.
-- Không bỏ qua QA Gate bắt buộc.
-- Không tạo Migration mới nếu chưa có yêu cầu.
-- Không thay đổi kiến trúc APK sang PWA.
-- Không sử dụng Docker cho Native QA.
-- Không tự động triển khai Production.
-- Không giả định có quyền truy cập máy tính của người dùng.
-
-### Step 5 — Implementation Discipline
-
-Mỗi đợt triển khai cần thực hiện:
-
-1. Xác định mục tiêu.
-2. Kiểm tra mã nguồn và trạng thái hiện tại.
-3. Xác định file cần thay đổi.
-4. Xác định phạm vi ảnh hưởng.
-5. Thực hiện thay đổi có kiểm soát.
-6. Kiểm tra build và lint.
-7. Chạy test phù hợp.
-8. Xuất báo cáo thực tế.
-9. Cập nhật README checkpoint.
-10. Xác định bước tiếp theo.
-
-Nếu môi trường không hỗ trợ việc chạy test,
-phải ghi rõ NOT RUN hoặc NOT VERIFIED.
-
-Không tuyên bố đã sửa file, đã chạy build
-hoặc đã kiểm thử nếu thực tế chưa thực hiện.
-
----
-
-## 23. CHECKPOINT UPDATE TEMPLATE
-
-Sử dụng mẫu sau để cập nhật README
-sau mỗi giai đoạn triển khai.
-
-### Development Checkpoint — YYYY-MM-DD
-
-**Current Phase:**
-
-**Current Task:**
-
-**Git Branch:**
-
-**Git HEAD:**
-
-**Working Tree State:**
-
-**Completed Work:**
-
-- 
-
-**Modified Files:**
-
-- 
-
-**Verified Test Results:**
-
-| Test | Result | Evidence |
-|---|---|---|
-| | | |
-
-**Remaining Issues:**
-
-- 
-
-**Blockers:**
-
-- 
-
-**Latest Report:**
-
-**Next Action:**
-
-**Next QA Gate:**
-
-**Production Impact:**
-
-**Decisions Requiring Approval:**
-
----
-
-## 24. CURRENT RESUME CHECKLIST
-
-- [x] Implement Parts 1-4.
-- [x] Apply Repair R1.
-- [x] Apply Repair R2.
-- [x] Apply Repair R3.
-- [x] Complete QA Recovery.
-- [x] Part 5A — 23/23 PASS.
-- [x] Identify PostgreSQL missing share files.
-- [x] Download PostgreSQL 18.7 Binaries ZIP.
-- [ ] Complete PostgreSQL ZIP extraction.
-- [ ] Confirm POSTGRES_LAYOUT=PASS.
-- [ ] Execute QA Resume.
-- [ ] Part 5B.1 — SQL_MIGRATION_SMOKE_PASS.
-- [ ] Part 5B.2 — HTTP_INTEGRATION_SMOKE_PASS.
-- [ ] Part 5B.3 — Business Workflow QA.
-- [ ] Part 5C — V2 Acceptance.
-- [ ] Part 6 — Mobile UI/UX Development.
-- [ ] Part 7 — Android Device QA.
-- [ ] Part 8 — Production Deployment.
-- [ ] Part 9 — Signed APK Build.
-- [ ] Internal APK Distribution.
-
----
-
-## 25. FINAL PROJECT STATUS
-
-Last Updated:
-
-06/12/2026
-
-Current Phase:
-
-PART 5B.1 — POSTGRESQL NATIVE MIGRATION QA
-
-Current Position:
-
-PostgreSQL 18.7 Binaries ZIP đã tải hoàn tất.
-Đang giải nén vào D:\tools\postgresql18.
-
-Next Action:
-
-Verify PostgreSQL layout.
-
-Next Execution:
-
-Run-QA-Resume.ps1.
-
-Last Verified QA:
-
-Part 5A — OFFLINE_GATE_PASS.
-
-Final Target:
-
-Production-ready WaveHouse V2,
-Web Administration và Android APK nội bộ
-dành cho nhân viên ĐỘC LẬP CÀ PHÊ.
-
-PROJECT STATUS: IN DEVELOPMENT / QA.
-
-PRODUCTION RELEASE V2: NOT APPROVED.
-
----
-
-## Development Checkpoint — 06/12/2026, 15:11 ICT
-
-### Completed
-
-- PostgreSQL 18.7 ZIP extraction: PASS.
-- PostgreSQL layout verification: PASS.
-- PostgreSQL INITDB: PASS.
-- Temporary QA cluster cleanup: PASS.
-- Part 5A: OFFLINE_GATE_PASS (reused).
-- Expo Metro Server: RUNNING.
-- Mobile Login UI via Expo Web: rendered.
-
-### Current Blockers
-
-- Native PostgreSQL startup: ETIMEDOUT.
-- Part 5B.1: FAIL before SQL migration.
-- Part 5B.2: BLOCKED.
-- Mobile backend connection: NOT VERIFIED.
-- Android emulator executable: not found in PATH.
-
-### Current PostgreSQL Binary Directory
-
-D:\tools\postgresql18\pgsql\bin
-
-### Latest QA Report
-
-WaveHouse-V2-QA-Resume-Report-20261206_150605-57a8ffc3.zip
-
-### Next Action
-
-1. Inspect postgres-native.log.
-2. Apply QA tooling workaround:
-   WaveHouse-V2-QA-Resume-PGCTL-Fix.zip.
-3. Resume Part 5B.1 and Part 5B.2.
-4. Locate Android Emulator executable.
-5. Review /doclap-preview.
-6. Continue Mobile UI/UX development.
-
-### Constraints
-
-- No application source changes in PGCTL Fix.
-- Windows runtime verification still pending.
-- No Docker.
-- No PWA.
-- Android APK internal distribution.
-- Continue on branch test.
-- Do not access Aiven Production.
-
-
-## Development Checkpoint — 06/12/2026, 16:54 ICT
-
-### Completed
-
-- Part 5A: OFFLINE_GATE_PASS (23/23, reused).
-- PostgreSQL Native 18.7 setup: PASS.
-- PGCTL startup fix: PASS.
-- Part 5B.1: SQL_MIGRATION_SMOKE_PASS.
-- All 21 SQL migrations: PASS.
-- Legacy fixture preservation: PASS.
-- Database constraints and migration grants: PASS.
-- Backend build: PASS.
-- Temporary database and snapshot cleanup: PASS.
-- Mobile Expo Web preview: rendered.
-
-### Current Phase
-
-PART 5B.2 — API Integration & RBAC QA.
-
-### Current Blocker
-
-STOP: HTTP_QA_FAILED
-
-Detailed failure requires inspection of:
-
-- api-report/HTTP_QA.log
-- api-report/http-results.json
-- api-report/summary.json
-
-### Latest QA Report
-
-WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip
-
-### Android Environment
-
-SDK:
-C:\Users\ADMIN\AppData\Local\Android\Sdk
-
-AVD storage:
-D:\Android\avd
-
-Existing system images:
-
-- API 35 Google Play Store x86_64.
-- API 36 Google APIs PS16K x86_64.
-
-Existing WaveHouse_API36 AVD references
-a missing Google Play Store API 36 image.
-
-Next action:
-Create WaveHouse_QA_API35 using the installed image.
-
-### Next Development Actions
-
-1. Diagnose and repair Part 5B.2 HTTP QA.
-2. Re-run affected tests.
-3. Complete Part 5B.3 Business Workflow QA.
-4. Complete Part 5C V2 Acceptance.
-5. Restore Android Emulator environment.
-6. Continue Mobile UI/UX.
-7. Complete Android Device QA.
-8. Deploy Production after approval.
-9. Build and distribute signed Android APK.
-
-### Constraints
-
-- Continue on branch test.
-- No Docker.
-- No PWA.
-- No Codex.
-- No Production database changes during QA.
-- Preserve verified QA evidence.
-- Revalidate affected tests after source changes.
-- Do not fabricate PASS results.
-
-PRODUCTION RELEASE V2: NOT APPROVED.
-
----
-
-<!-- WAVEHOUSE-CHECKPOINT-20261206-COMPLETION-B -->
-
-## Development Checkpoint — 06/12/2026, 18:52 ICT — Completion B
-
-> **Workflow:** CODE FIRST — CONSOLIDATED QA AFTER FEATURE FREEZE.  
-> **Branch:** `test` (không tự tạo branch, commit, push hoặc merge).  
-> **Next phase after Batch B:** Completion C — rà soát và hoàn thiện tích hợp còn thiếu, sau đó Feature Freeze.  
-> **Release target:** Android APK ký hợp lệ, phân phối nội bộ; không PWA, không Docker, không Codex.  
-> **Production V2:** NOT APPROVED / NOT DEPLOYED.
-
-Checkpoint này cập nhật trạng thái mới hơn so với các mục trước. Phân biệt mã đã viết, mã đã áp dụng và kết quả kiểm thử thực tế. Chỉ coi Batch B đã áp dụng khi installer trả `COMPLETION_B_APPLY=PASS` hoặc `ALREADY_APPLIED`; nội dung tài liệu không tự chứng minh kết quả QA.
-
-### 1. Mốc đã xác nhận trước các đợt Completion
-
-| Hạng mục | Kết quả lịch sử |
-|---|---|
-| Part 1–4 và R1–R3 | Đã triển khai |
-| Full QA 05/12/2026 | `OFFLINE_GATE_PASS`, 23/23; Backend 105/105; V2 policy/RBAC 64/64; Web 436/436; Mobile 454/454 (1.059 lượt test) |
-| PostgreSQL Native 18.7 | Đã giải nén, xác minh, khởi động thành công tại `D:\tools\postgresql18\pgsql\bin` |
-| Part 5B.1 06/12/2026 | `SQL_MIGRATION_SMOKE_PASS`, 21/21 migrations; legacy fixture, constraints, grants và cleanup PASS |
-| Part 5B.2 06/12/2026 | 17 nhóm HTTP PASS; `SALES_READ_SCOPE_AND_DIRECT_ID` FAIL `P2003`; nhóm đổi mật khẩu chưa chạy tới |
-| Đăng ký lịch hợp lệ thứ Năm | Chưa chạy case positive vì ngày kiểm thử không phải thứ Năm |
-| Production startup, ACL thực tế, Prisma migration history, browser/device QA | NOT VERIFIED |
-
-Bằng chứng: `WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip` (full-report, native-report, api-report). Báo cáo Full QA gốc: `WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip`. HEAD trong báo cáo lịch sử: `031ca322a364f158e4835221eb56d7913a7d982a`. HEAD không bao gồm working-tree changes. Không tái sử dụng báo cáo lịch sử để chứng nhận bản Completion.
-
-### 2. Completion A — người dùng báo đã áp dụng
-
-- Dashboard Mobile gọn hơn, giữ năm tab và Camera; Preview mở rộng từ ba lên sáu vai trò.
-- Thêm đổi mật khẩu Mobile qua API hiện hữu, lập/điều chỉnh lịch vận hành và thay người ca bán hàng; thêm test chưa chạy.
-- Sửa fixture QA báo cáo bán hàng: tạo report và revision trong một transaction; không nới lỏng constraint. Chưa xác nhận HTTP QA lại.
-- Dự thảo app name, icon, `vn.doclapcoffee.wavehouse`, version 2.0.0, EAS internal APK; chưa tạo signing key, chưa build APK.
-- Package: `WaveHouse-V2-Completion-Batch-A.zip`. Người dùng báo hoàn tất áp dụng; cần đối chiếu hash khi tiếp nhận source. Build/lint/tests của A chưa chạy.
-
-### 3. Completion B — kho bếp Mobile và tổng quan quản lý
-
-Package: `WaveHouse-V2-Completion-Batch-B.zip`.
-
-- Thêm `/field/kitchen`: danh sách kho hoạt động được máy chủ cấp quyền, tồn kho, biến động, phiếu nhập và mẻ pha chế.
-- Tạo phiếu nhập nháp với nguyên liệu, số lượng, đơn giá, nhà cung cấp; tạo mẻ pha chế nháp với đầu vào/đầu ra. Dùng API `/api/kitchen/...` hiện có, không thêm endpoint hoặc migration.
-- Ghi sổ có bước xác nhận riêng; không tự động retry thao tác ghi. Nếu lỗi, khóa thao tác trong màn hình và yêu cầu đối chiếu dữ liệu trước khi mở khóa. Backend vẫn xác minh quyền, trạng thái, số lượng và transaction.
-- Kiểm tra số lượng dương, giới hạn chữ số thập phân, đơn giá không âm, nguyên liệu tính theo cái, trùng SKU và đầu vào/đầu ra. Không chuyển số tiền thành số float để gửi API.
-- Link Kho bếp xuất hiện trong Trang chủ/Công việc/Lịch sử cho nhân viên vận hành, Quản lý tổng hợp lệ và Admin; không cấp quyền kho qua UI cho vai trò bán hàng hoặc quản lý khu vực. Quyền kho cụ thể do Backend xác nhận.
-- Dashboard quản lý đọc tổng hợp ngày từ API `kitchen-planning/operations`: điểm bán, điểm chờ nhận, sai lệch, báo cáo bán và kiểm kê. Không tự điền số 0 khi chưa tải thành công.
-- Thêm 3 test model kho bếp, cập nhật test navigation; chưa chạy.
-- Không sửa Backend, Web, AI, SQL migration hoặc dependency versions trong B. Không tự động tải thư viện, chạy QA hay deploy.
-
-File thay đổi: `mobile-app/src/field/{KitchenScreen.tsx,kitchen-model.ts,field.api.ts,field.status.ts,FieldHome.tsx,ManagerScreen.tsx,home-model.ts}`, `mobile-app/src/app/{_layout.tsx,field/kitchen.tsx}`, `mobile-app/src/navigation/work-items.ts`, `mobile-app/__tests__/{kitchen-model.test.ts,brand-work-navigation.test.ts,doclap-live-home.test.ts}`.
-
-**Trạng thái B:** CODE PREPARED; installer có hash guard/backup, chỉ ghi khi file khớp preimage hoặc bản đã áp dụng. `README.md` được nối checkpoint này khi áp dụng, không thay thế lịch sử. Build, typecheck, lint, unit, HTTP và Android QA đều NOT RUN. Không khẳng định chức năng đã vận hành thành công.
-
-### 4. Lộ trình tăng tốc — phần phát triển tiếp theo
-
-| Giai đoạn | Trạng thái / điều kiện |
-|---|---|
-| Completion A | USER-REPORTED APPLIED; chưa QA |
-| Completion B | CODE PREPARED; áp dụng và xác minh hash |
-| Completion C | Rà soát Web/Mobile/Backend/AI theo đặc tả, hoàn thiện các khoảng trống thực tế: giao nhận, sai lệch và đối soát, duyệt hủy hàng, ảnh minh chứng, báo cáo, giao diện và bảo mật release. Giữ các module B7/AI2 hiện có, không tự đổi nghiệp vụ. |
-| Feature Freeze | Review source thực tế, khóa scope, xác minh các màn hình/endpoint; cập nhật baseline QA cho source cuối |
-| Consolidated QA | Full regression → Migration Native → HTTP/RBAC → Business Workflow → Android real device → nghiệm thu V2 |
-| Production | Sao lưu/restore plan, kiểm tra version/ACL/Prisma history và migration; phê duyệt trước khi merge/deploy |
-| APK Release | Chốt icon/splash/package/signing, xác minh HTTPS API, build APK ký, kiểm tra cài đặt/cập nhật, trang tải + QR và chính sách phân phối Android hiện hành |
-
-Không bỏ qua lỗi QA lịch sử; sửa fixture Sales vẫn cần kiểm tra lại. Không phát hành khi còn lỗi chặn, thiếu bảo mật hoặc chưa nghiệm thu. Không coi một smoke test là nghiệm thu toàn bộ nghiệp vụ. Các test, build và lỗi tích hợp được gom vào đợt QA sau khi code hoàn tất, theo quyết định chủ dự án. Kiểm tra tính toàn vẹn bộ cài không phải QA ứng dụng.
-
-### 5. Hạ tầng phát triển hiện tại
-
-- Repo: `D:\code\DoAn\WaveHouseManagement`; nhánh `test`.
-- Node v24.12.0; Expo SDK 58 theo package.json trong snapshot; kiểm tra lại local trước build. `mobile-app/node_modules` đã có tại lần kiểm tra trước.
-- PostgreSQL Native: `D:\tools\postgresql18\pgsql\bin` (18.7). Không kết nối Aiven khi QA; không chạy migration Production.
-- Metro: đã chạy tại `http://localhost:8081`; Chrome `/doclap-preview` đã render ba nhóm demo trước A. Chưa xem trực quan sáu nhóm mới.
-- Android SDK: `C:\Users\ADMIN\AppData\Local\Android\Sdk`; AVD ở `D:\Android\avd`. `WaveHouse_API36` tham chiếu system image API36 Play Store không tồn tại; máy có API35 Play Store và API36 PS16K. Tạo `WaveHouse_QA_API35` thất bại do `AVDMANAGER_NOT_FOUND`; ADB chưa có thiết bị. Tạm dừng Emulator đến Android QA, không tải lại system image khi chưa cần. Có thể dùng Device Manager với image đã cài hoặc thiết bị Android phù hợp.
-- API Production lịch sử: `https://wavehousemanagement.onrender.com/api`; Web: `https://wavehouse-web-iota.vercel.app`. Kiểm tra lại trạng thái trước khi release. Mobile chỉ kết nối HTTPS API, không kết nối PostgreSQL trực tiếp. Không đưa secret vào EXPO_PUBLIC_* hay README.
-
-### 6. Hướng dẫn người tiếp nhận / AI
-
-1. Đọc checkpoint này và tài liệu nghiệp vụ trước đó. Kiểm tra `git branch --show-current`, `git rev-parse HEAD`, `git status --short`, `git diff --stat`; không reset hoặc ghi đè thay đổi người dùng.
-2. Xác minh Batch A và B bằng manifest/hashes. Nếu installer báo xung đột, đọc source thật, merge có kiểm soát; không bỏ guard. Không khôi phục snapshot cũ vào repo.
-3. Tiếp tục Completion C: ưu tiên rà soát source thực tế và các tính năng còn thiếu, chỉ triển khai theo đặc tả. Không tạo thêm vòng QA toàn bộ giữa các batch trừ khi chủ dự án đổi yêu cầu.
-4. Khi Feature Freeze, dùng bộ `qa/Run-QA-Recovery.ps1` trong package cuối có baseline đúng với source cuối; không chạy bộ baseline A/B cũ sau khi đã sửa C. Runner hiện chỉ thực hiện Full QA, SQL smoke và HTTP smoke. Cần bổ sung Business/Android/Production startup/Prisma history QA riêng.
-5. Báo cáo rõ các file thay đổi, trạng thái NOT RUN/FAIL/PASS, lỗi và bước tiếp theo. Không đánh dấu PASS nếu chưa có bằng chứng. Không in hoặc gửi thông tin xác thực.
-
-**NEXT ACTION:** sau khi áp dụng Batch B, tiếp tục Completion C.  
-**NEXT QA GATE:** Feature Freeze → Full Regression.  
-**PRODUCTION RELEASE V2:** NOT APPROVED.
-
-<!-- END WAVEHOUSE-CHECKPOINT-20261206-COMPLETION-B -->
-
-
----
-
-<!-- WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->
-
-## Development Checkpoint — 07/12/2026 — Completion C
-
-> **Workflow:** CODE FIRST — CONSOLIDATED QA AFTER FEATURE FREEZE.  
-> **Branch:** `test`. Không Docker, không PWA, không Codex, không tự commit/push/merge.  
-> **Release:** Android APK nội bộ, chưa build/chưa ký/chưa phân phối.  
-> **Production:** NOT APPROVED / NOT DEPLOYED V2.
-
-### Trạng thái
-
-- Parts 1–4, Repair R1–R4: đã triển khai trước đây. Part 5A lịch sử `OFFLINE_GATE_PASS` 23/23 (105 Backend, 64 V2 policy, 436 Web, 454 Mobile); Part 5B.1 lịch sử `SQL_MIGRATION_SMOKE_PASS`, 21/21 migrations. Không dùng báo cáo cũ làm bằng chứng cho mã nguồn A/B/C.
-- Part 5B.2 lịch sử: 17 nhóm HTTP PASS, `SALES_READ_SCOPE_AND_DIRECT_ID` FAIL P2003, case đổi mật khẩu chưa chạy. Batch A đã sửa fixture report + revision trong cùng transaction, chưa xác minh lại. Báo cáo: `WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip`. HEAD lịch sử `031ca322a364f158e4835221eb56d7913a7d982a`, không đại diện toàn bộ working tree.
-- Completion A/B: người dùng báo đã áp dụng; installer C kiểm tra hashes. A bổ sung Mobile dashboard, sáu nhóm preview, đổi mật khẩu, lịch vận hành và APK config; B bổ sung kho bếp và dashboard quản lý. Không có build/test mới đã xác nhận.
-- Completion C: code prepared từ snapshot + Parts 1–4 + R1–R3 + A/B. Chỉ coi đã áp dụng khi `COMPLETION_C_APPLY=PASS` hoặc `ALREADY_APPLIED`.
-
-### Nội dung C
-
-- `/field/reconciliation`: xem hồ sơ G6 theo ngày, hàng giao/nhận/hỏng, kết luận phân loại và giải trình, xem ảnh theo stop và audit; đọc G7 đối soát hàng thiếu, hàng đã thu hồi và còn thiếu; duyệt/từ chối chứng từ G7 hiện có.
-- `/field/writeoffs`: danh sách G8, nguyên liệu, số lượng, nguyên nhân, giải trình, lịch sử và duyệt/từ chối. UI không cho tự duyệt; G7 chặn người nhận tự duyệt; quản lý khu vực chỉ được kết luận G6 trong phạm vi; Backend quyết định quyền thực tế. Nhân viên vận hành thấy danh sách G8 theo kho được cấp quyền, không duyệt. Nhân viên quầy/cửa hàng không có link G6–G8.
-- Lập yêu cầu G7/G8 giữ trên Web hiện có; chưa bổ sung tạo mới trên Mobile. Đây là phân chia giao diện được đề xuất, cần xác nhận trước freeze nếu yêu cầu Mobile đầy đủ.
-- Camera: Việt hóa lỗi, khóa gửi lại khi kết quả chưa xác định, thêm tải lại ảnh đã lưu, kiểm tra generation khi import/upload; không sửa cơ chế xác minh SHA-256 và không chứng thực GPS độc lập.
-- Release: `getCatalogBaseUrl` chỉ cho HTTP loopback khi chạy dev/test (không cho trong release bundle); giữ HTTPS và APK config A. `doclap-preview` đã có guard __DEV__; cần xác minh bản Release. Không tạo key hoặc tăng version tại C.
-- 4 test model/policy mới; cập nhật các kỳ vọng navigation; chưa chạy. Không đổi backend, schema, migration, dependency hoặc AI B7/AI2. Đã rà soát API hiện hữu cho chức năng trên, chưa audit đầy đủ toàn bộ source.
-- Kế hoạch chi tiết: `docs/handover/V2_COMPLETION_QA_PLAN.md`.
-
-### Tiếp theo
-
-1. Đối chiếu source thực tế, đọc danh sách file còn thiếu, chốt scope Web/Mobile (bao gồm tạo yêu cầu G7/G8 nếu cần), quyền cũ, audit/lịch trong ngày, AI, UI, APK. Hoàn thiện các khoảng trống còn lại trước Feature Freeze. Không báo hoàn thành toàn dự án chỉ dựa trên Batch C.
-2. Feature Freeze: kiểm tra working tree, source fingerprint, không dùng baseline cũ; chốt QA runner và bổ sung ca nghiệp vụ. Chưa chạy build/lint/unit/migration/HTTP/device QA cho mã mới.
-3. Consolidated QA: Full Regression → SQL Migration Native → HTTP/RBAC → Business Workflow → Android Device → Acceptance. `qa/Run-QA-Recovery.ps1` trong C hỗ trợ ba gate đầu, không phải toàn bộ nghiệm thu.
-4. Production: backup/restore, Prisma history/ACL/schema drift, approval, merge/deploy theo quy trình, kiểm thử sau deploy. APK: package/icon/signing/HTTPS, release build, kiểm thử bản cài độc lập, cập nhật, trang tải/QR, chính sách Android hiện hành.
-
-### Môi trường / blocker còn lại
-
-- Windows repo `D:\code\DoAn\WaveHouseManagement`, Node v24.12.0, Expo SDK 58 theo snapshot. Native PostgreSQL 18.7 `D:\tools\postgresql18\pgsql\bin`, PGCTL Fix lịch sử đã khắc phục timeout. QA local, không Aiven Production.
-- Metro /doclap-preview từng render trên Chrome; không phải Android QA. SDK `C:\Users\ADMIN\AppData\Local\Android\Sdk`; AVD ở `D:\Android\avd`. AVD API36 Play Store thiếu system image tương ứng, `avdmanager` chưa tìm thấy, ADB chưa có thiết bị. Có API35 Play Store và API36 PS16K. Xử lý khi Android QA, không tải thêm nếu có thể dùng image hiện hữu.
-- Không gửi secrets hoặc thông tin tài khoản thật. Không chạy reset/db push Production. Giữ báo cáo gốc; không sửa summary.json thành PASS. Các file source không có trong snapshot hoặc đã đổi bên ngoài phải được đọc từ source thật trước khi sửa.
-
-**NEXT ACTION:** xác nhận installer C, rà soát scope/source cuối và hoàn thiện phần còn thiếu; sau đó Feature Freeze.  
-**NEXT QA GATE:** Full Regression trên source cuối; không chạy giữa các batch.  
-**PRODUCTION RELEASE V2:** NOT APPROVED.
-
-<!-- END WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->
-
-- Completion C: code prepared từ snapshot + Parts 1–4 + R1–R3 + A/B. Chỉ coi đã áp dụng khi `COMPLETION_C_APPLY=PASS` hoặc `ALREADY_APPLIED`.
-
-### Nội dung C
-
-- `/field/reconciliation`: xem hồ sơ G6 theo ngày, hàng giao/nhận/hỏng, kết luận phân loại và giải trình, xem ảnh theo stop và audit; đọc G7 đối soát hàng thiếu, hàng đã thu hồi và còn thiếu; duyệt/từ chối chứng từ G7 hiện có.
-- `/field/writeoffs`: danh sách G8, nguyên liệu, số lượng, nguyên nhân, giải trình, lịch sử và duyệt/từ chối. UI không cho tự duyệt; G7 chặn người nhận tự duyệt; quản lý khu vực chỉ được kết luận G6 trong phạm vi; Backend quyết định quyền thực tế. Nhân viên vận hành thấy danh sách G8 theo kho được cấp quyền, không duyệt. Nhân viên quầy/cửa hàng không có link G6–G8.
-- Lập yêu cầu G7/G8 giữ trên Web hiện có; chưa bổ sung tạo mới trên Mobile. Đây là phân chia giao diện được đề xuất, cần xác nhận trước freeze nếu yêu cầu Mobile đầy đủ.
-- Camera: Việt hóa lỗi, khóa gửi lại khi kết quả chưa xác định, thêm tải lại ảnh đã lưu, kiểm tra generation khi import/upload; không sửa cơ chế xác minh SHA-256 và không chứng thực GPS độc lập.
-- Release: `getCatalogBaseUrl` chỉ cho HTTP loopback khi chạy dev/test (không cho trong release bundle); giữ HTTPS và APK config A. `doclap-preview` đã có guard __DEV__; cần xác minh bản Release. Không tạo key hoặc tăng version tại C.
-- 4 test model/policy mới; cập nhật các kỳ vọng navigation; chưa chạy. Không đổi backend, schema, migration, dependency hoặc AI B7/AI2. Đã rà soát API hiện hữu cho chức năng trên, chưa audit đầy đủ toàn bộ source.
-- Kế hoạch chi tiết: `docs/handover/V2_COMPLETION_QA_PLAN.md`.
-
-### Tiếp theo
-
-1. Đối chiếu source thực tế, đọc danh sách file còn thiếu, chốt scope Web/Mobile (bao gồm tạo yêu cầu G7/G8 nếu cần), quyền cũ, audit/lịch trong ngày, AI, UI, APK. Hoàn thiện các khoảng trống còn lại trước Feature Freeze. Không báo hoàn thành toàn dự án chỉ dựa trên Batch C.
-2. Feature Freeze: kiểm tra working tree, source fingerprint, không dùng baseline cũ; chốt QA runner và bổ sung ca nghiệp vụ. Chưa chạy build/lint/unit/migration/HTTP/device QA cho mã mới.
-3. Consolidated QA: Full Regression → SQL Migration Native → HTTP/RBAC → Business Workflow → Android Device → Acceptance. `qa/Run-QA-Recovery.ps1` trong C hỗ trợ ba gate đầu, không phải toàn bộ nghiệm thu.
-4. Production: backup/restore, Prisma history/ACL/schema drift, approval, merge/deploy theo quy trình, kiểm thử sau deploy. APK: package/icon/signing/HTTPS, release build, kiểm thử bản cài độc lập, cập nhật, trang tải/QR, chính sách Android hiện hành.
-
-### Môi trường / blocker còn lại
-
-- Windows repo `D:\code\DoAn\WaveHouseManagement`, Node v24.12.0, Expo SDK 58 theo snapshot. Native PostgreSQL 18.7 `D:\tools\postgresql18\pgsql\bin`, PGCTL Fix lịch sử đã khắc phục timeout. QA local, không Aiven Production.
-- Metro /doclap-preview từng render trên Chrome; không phải Android QA. SDK `C:\Users\ADMIN\AppData\Local\Android\Sdk`; AVD ở `D:\Android\avd`. AVD API36 Play Store thiếu system image tương ứng, `avdmanager` chưa tìm thấy, ADB chưa có thiết bị. Có API35 Play Store và API36 PS16K. Xử lý khi Android QA, không tải thêm nếu có thể dùng image hiện hữu.
-- Không gửi secrets hoặc thông tin tài khoản thật. Không chạy reset/db push Production. Giữ báo cáo gốc; không sửa summary.json thành PASS. Các file source không có trong snapshot hoặc đã đổi bên ngoài phải được đọc từ source thật trước khi sửa.
-
-**NEXT ACTION:** xác nhận installer C, rà soát scope/source cuối và hoàn thiện phần còn thiếu; sau đó Feature Freeze.
-**NEXT QA GATE:** Full Regression trên source cuối; không chạy giữa các batch.
-**PRODUCTION RELEASE V2:** NOT APPROVED.
-
-<!-- END WAVEHOUSE-CHECKPOINT-20261207-COMPLETION-C -->
-
----
-
-<!-- WAVEHOUSE-CHECKPOINT-20261207-FINAL-COMPLETION -->
-## Development Checkpoint — 07/12/2026 — Final Completion / candidate freeze
-
-### Trạng thái xác nhận
-
-- Branch làm việc: `test`. Batch A 15 file, B 13 file và C 15 file: installer báo PASS trong terminal do chủ dự án cung cấp. Không có bằng chứng build/test trên source A/B/C. HEAD hiện tại cần lấy lại từ Git, không sử dụng HEAD tháng trước như giá trị hiện hành.
-- Lịch sử: Part 5A 23/23 PASS ngày 05/12; Part 5B.1 SQL smoke 21/21 PASS ngày 06/12; Part 5B.2 17 ca HTTP PASS, dừng tại Sales P2003, fixture đã sửa trong A nhưng chưa chạy lại. Báo cáo lịch sử không chứng nhận source sau A/B/C/D.
-- PostgreSQL Native 18.7 tại `D:\tools\postgresql18\pgsql\bin` đã hoạt động. Không Docker; không PWA; APK Android nội bộ. Không commit/push/deploy tự động, không Aiven Production trong QA.
-
-### Final Completion (Batch D)
-
-- Thêm GET lịch sử phân công bán hàng/vận hành, giới hạn 100 sự kiện gần nhất, chỉ đọc. Quản lý khu vực chỉ được đọc phân công thuộc khu vực đang quản lý; quản lý tổng/Admin có quyền toàn chuỗi, lịch vận hành chỉ quản lý tổng/Admin. Nhân viên bị từ chối. Không thay đổi SQL hay quyền ghi lịch. Web/Mobile hiển thị lý do, người thao tác, thời gian Việt Nam và amendmentId.
-- Vô hiệu hóa namespace Socket.IO và bỏ relay `update_inventory` chưa xác thực. Web/Mobile source đã rà soát không sử dụng relay này; REST giữ nguyên. Nếu có client ngoài repo, cần nghiệm thu hợp đồng realtime thay thế trước release.
-- AI client chặn HTTP redirect (không gửi header key sang host khác), giữ AI B7/AI2/AI4/AI5 và hợp đồng fallback. Chưa kiểm thử AI tích hợp.
-- Bổ sung test audit, socket, AI và ca HTTP audit; chưa chạy. Không cài dependency, không thêm migration. Chỉ kiểm tra installer/cú pháp JS công cụ; chưa build/lint/unit/device QA.
-- Bộ công cụ QA cuối thêm fingerprint cho source tracked/untracked theo bộ lọc, kiểm lại trước/sau mỗi gate. Baseline known files vẫn được kiểm tra; không thay thế full source bằng snapshot cũ. Source ZIP cũ thiếu `backend/src/services/password.service.ts`, runner sẽ yêu cầu file thật trên máy; không tạo bản thay thế giả.
-
-### Scope V2 đã được chủ dự án đồng ý ngày 07/12/2026
-
-- Web quản trị/catalog/lập kế hoạch và tạo yêu cầu G7/G8; Mobile xem và duyệt G6–G8 theo quyền, cùng nghiệp vụ nhân viên, kho bếp, lịch, ảnh minh chứng. Chưa tạo yêu cầu G7/G8 mới trên Mobile. Điều chỉnh ca chính thức chỉ cho ngày tương lai; không mở điều chỉnh trong ngày khi chưa có giờ bắt đầu/kết thúc và quy tắc chứng từ. Đây là các giới hạn phạm vi đã được chủ dự án đồng ý; không tuyên bố chức năng ngoài phạm vi đã triển khai.
-- APK package dự thảo `vn.doclapcoffee.wavehouse`, version 2.0.0, icon monogram. Chưa ký/build; cần chốt package name và quy định phân phối, xác minh thiết bị thật.
-- Android AVD lỗi thiếu system image tương ứng; API35 Play Store và API36 PS16K có trên máy; `avdmanager` chưa tìm thấy. Tạm dừng cho đến Device QA. Chrome preview chỉ là UI, không nghiệm thu Android.
-
-### Next action
-
-1. Xác nhận installer D báo `FINAL_COMPLETION_APPLY=PASS` (hoặc ALREADY_APPLIED). Kiểm tra README bằng `Get-Content .\README.md -Encoding UTF8 -Tail 30`; không sửa encoding theo output mojibake của Windows PowerShell 5.1 nếu file vẫn đúng UTF-8.
-2. Phạm vi Web/Mobile và điều chỉnh ca tương lai đã được chủ dự án đồng ý; review Git status/diff và lưu fingerprint bằng `node qa/freeze-source.cjs record REPOSITORY REPORT_JSON_OUTSIDE_REPO` (đường dẫn `qa` thuộc ZIP giải nén, không phải repo). Đây là freeze candidate, không phải nghiệm thu. Không chỉnh mã nguồn trong đợt QA.
-3. Chạy `qa/Run-QA-Recovery.ps1 -Repository <repo> -PostgresBin D:\tools\postgresql18\pgsql\bin` từ package cuối sau khi chốt source. Công cụ tạo fingerprint mới của chính lần chạy, Full QA → SQL smoke → HTTP smoke, dừng khi gate lỗi. Không dùng báo cáo trước A/B/C/D. Sau khi sửa lỗi, review baseline mới và chạy regression phù hợp.
-4. Thực hiện Business QA WF01–WF16 trong `docs/handover/V2_COMPLETION_QA_PLAN.md`, Android thiết bị thật, kiểm thử khởi động server, Prisma history/ACL/schema drift và backup/restore. QA smoke không thay thế các kiểm thử này. Kiểm tra đăng ký thành công vào thứ Năm; ca positive chưa chạy ngày khác.
-5. Nghiệm thu V2; chỉ sau đó chuẩn bị Production, migration backup/restore, approval, deploy Render/Vercel/Aiven, build APK ký, nghiệm thu APK độc lập và phân phối nội bộ có quản lý phiên bản.
-
-### Khôi phục installer D (R1)
-
-- Installer cũ dừng `SOURCE_CHANGED_NO_WRITES` do `backend/README.md` khác hash; R1 giữ nội dung local, chỉ cập nhật đoạn Socket.IO khớp hoặc nối ghi chú thay thế rõ ràng. Hash tài liệu được đồng bộ vào 3 baseline QA trong package chuẩn bị riêng; các hash mã nguồn và 21 migration khác giữ nguyên. Chỉ sử dụng package được báo `PREPARED_PACKAGE` và có `PREPARED-OK.json`.
-- Không chạy QA trong installer. Không dùng báo cáo trước A/B/C/D để chứng nhận source mới.
-
-**NEXT PHASE:** Feature Freeze candidate → Consolidated QA.
-**APPLICATION QA:** NOT RUN trên source cuối.
-**PRODUCTION RELEASE V2:** NOT APPROVED.
-
-<!-- END WAVEHOUSE-CHECKPOINT-20261207-FINAL-COMPLETION -->
-
----
-
-# Lộ trình còn lại
-GIAI ĐOẠN 1 — DEVELOPMENTPart 1–4
-Phát triển nghiệp vụ cốt lõi
-Đã triển khai
-
-Repair R1–R4
-Sửa lỗi và ổn định công cụ QA
-Đã triển khai
-
-Completion A
-Mobile UI, Account, Roster
-Đã triển khai
-
-Completion B
-Kho bếp và vận hành
-Đã triển khai
-
-Completion C
-Đối soát và phê duyệt
-Đã triển khai
-
-Completion D — R1
-Audit, bảo mật và hoàn thiện mã nguồn
-Hiện tại
-
-Feature Freeze
-Chốt mã nguồn
-Chờ
-
-
-GIAI ĐOẠN 2 — CONSOLIDATED QAQA-01
-Full Regression — Backend, Web, Mobile
-Chờ
-QA-02
-PostgreSQL Native Migration
-Chờ
-QA-03
-HTTP Integration & RBAC
-Chờ
-QA-04
-16 nhóm nghiệp vụ
-Chờ
-QA-05
-Android Device QA
-Chờ
-QA-06
-Security & Production Readiness
-Chờ
-QA-07
-Sửa lỗi tổng hợp
-Chờ
-QA-08
-Nghiệm thu V2
-Chờ
-
-GIAI ĐOẠN 3 — PRODUCTIONProduction Preparation
-Backup, Restore, Migration
-Chờ
-Production Deployment
-Render, Vercel, Aiven
-Chờ
-Production Verification
-Kiểm tra sau triển khai
-Chờ
-
-GIAI ĐOẠN 4 — APK RELEASERelease Build
-Build APK có chữ ký
-Chờ
-APK Acceptance
-Kiểm thử bản cài độc lập
-Chờ
-Internal Distribution
-Phát hành cho nhân viên
-Chờ
-Version Management
-Quản lý các bản cập nhật
----
-
----
-
-<!-- BEGIN WAVEHOUSE-CHECKPOINT-20261210-MOBILE-ROLE-UI-R1 -->
-
-# CẬP NHẬT NGÀY 10/12/2026 — CONSOLIDATED QA & MOBILE ROLE UI COMPLETION
-
-## 1. Trạng thái tổng thể dự án
-
-- **Project:** WaveHouse Management System V2.
-- **Business:** ĐỘC LẬP CÀ PHÊ.
-- **Current Phase:** Giai đoạn 2 — Consolidated QA.
-- **Current Task:** QA-05.4 — Mobile Role Acceptance.
-- **Working Branch:** `test`.
-- **Production Branch:** `main`.
-- **HEAD tại lần cài đặt bản vá gần nhất:** `c0928299cfe438f0446981016448e35af620de55`.
-- **Repository:** `https://github.com/xuanhiepwork/wavehouseManagement`.
-- **Local Repository:** `D:\code\DoAn\WaveHouseManagement`.
-- **Production V2:** NOT DEPLOYED.
-- **Production V2 Approval:** NOT APPROVED.
-- **Android APK Release:** NOT BUILT.
-- **Feature Freeze:** REMOVED BY PROJECT OWNER.
-
-Phần cập nhật này thay thế các thông tin trạng thái và công việc tiếp theo đã lỗi thời trong các checkpoint trước. Các đặc tả nghiệp vụ, yêu cầu kỹ thuật và quyết định thiết kế trước đó vẫn có hiệu lực nếu không được thay thế rõ ràng.
-
-Không được đánh đồng việc hoàn thành mã nguồn, kiểm thử tự động, HTTP Smoke, Android Device QA và nghiệm thu Production.
-
----
-
-## 2. Kiến trúc hệ thống
-
-| Thành phần | Công nghệ | Môi trường |
-|---|---|---|
-| Web Management | React, TypeScript, Vite | Vercel |
-| Backend API | Node.js, Express, TypeScript | Render Docker |
-| Database | PostgreSQL, Prisma | Aiven |
-| Mobile Application | React Native, Expo Router | Android |
-| AI Service | Python, FastAPI | Theo cấu hình triển khai được phê duyệt |
-| Source Control | Git, GitHub | `test` và `main` |
-| Mobile Distribution | Signed Android APK | Phân phối nội bộ |
-
-### Production hiện hữu
-
-- Web: `https://wavehouse-web-iota.vercel.app`.
-- Backend: `https://wavehousemanagement.onrender.com`.
-- Production Database: Aiven PostgreSQL.
-- Database có tên `wavehouse_dev` trên Aiven là database Production, không phải database QA.
-- Web sử dụng API cùng origin thông qua Vercel Rewrite.
-- Mobile sử dụng Backend API qua HTTPS trong bản Release.
-- Web và Mobile không truy cập trực tiếp Database.
-
-Production hiện hữu đã được triển khai ở checkpoint trước, nhưng không đồng nghĩa WaveHouse V2 đã được triển khai hoặc nghiệm thu.
-
----
-
-## 3. Nguyên tắc triển khai đã thống nhất
-
-1. Tiếp tục phát triển và kiểm thử trên nhánh `test`.
-2. Chỉ cập nhật `main` sau khi có phê duyệt triển khai.
-3. Không tạo thêm nhánh nếu không có yêu cầu.
-4. Không sử dụng Codex trong quy trình triển khai hiện tại.
-5. Không sử dụng Docker cho PostgreSQL Local QA; tiếp tục sử dụng PostgreSQL Native.
-6. Giữ nguyên Docker runtime của Backend trên Render.
-7. Không thực hiện Feature Freeze theo quyết định của chủ dự án.
-8. Cho phép sửa lỗi và hoàn thiện chức năng trong quá trình QA.
-9. Sau mỗi thay đổi, phải xác định phạm vi ảnh hưởng và chạy regression phù hợp.
-10. Không thực hiện `git reset --hard`, `git clean -fd`, force push hoặc tự động ghi đè thay đổi local.
-11. Không tự động commit, push, merge hoặc deploy.
-12. Không thực hiện migration, reset, seed hoặc thử nghiệm dữ liệu trên Production khi chưa được phê duyệt.
-13. Không đưa credentials, JWT secrets, database passwords hoặc signing keys vào repository, README, báo cáo hoặc ZIP mã nguồn.
-14. Không vô hiệu hóa xác minh TLS để xử lý lỗi kết nối.
-15. Chỉ chạy một tác vụ QA nặng tại một thời điểm.
-16. Tận dụng các công cụ, dependency và cache hiện có.
-17. Chỉ nghiệm thu dựa trên mã nguồn và kết quả kiểm thử thực tế.
-18. Không phát hành APK khi chưa hoàn tất nghiệm thu V2 và kiểm thử Release.
-
----
-
-# 4. MASTER PLAN — WAVEHOUSE V2
-
-Dự án tiếp tục sử dụng bốn giai đoạn chính:
-
-**DEVELOPMENT → CONSOLIDATED QA → PRODUCTION → APK RELEASE**
-
-Quy ước trạng thái:
-
-- `PASS`: Đã thực hiện và đạt tiêu chí kiểm thử.
-- `IMPLEMENTED`: Đã triển khai mã nguồn, chưa đồng nghĩa nghiệm thu.
-- `IN_PROGRESS`: Đang thực hiện.
-- `PENDING`: Chưa thực hiện hoặc chưa xác nhận.
-- `NOT_RUN`: Chưa chạy.
-- `FAIL`: Không đạt.
-- `BLOCKED`: Có vấn đề ngăn cản tiếp tục.
-- `REMOVED`: Đã loại bỏ khỏi kế hoạch theo quyết định chủ dự án.
-
-## GIAI ĐOẠN 1 — DEVELOPMENT
-
-| Hạng mục | Nội dung | Trạng thái |
-|---|---|---|
-| Part 1–4 | Phát triển nghiệp vụ cốt lõi V2 | IMPLEMENTED |
-| Repair R1–R4 | Sửa lỗi và ổn định công cụ | IMPLEMENTED |
-| Completion A | Mobile UI, Account, Roster | IMPLEMENTED |
-| Completion B | Kho bếp và vận hành | IMPLEMENTED |
-| Completion C | Đối soát và phê duyệt | IMPLEMENTED |
-| Completion D — R1 | Audit, bảo mật và hoàn thiện mã nguồn | IMPLEMENTED |
-| Feature Freeze | Đóng băng mã nguồn | REMOVED |
-| Mobile Role UI Completion R1 | Hoàn thiện giao diện sáu vai trò | IMPLEMENTED — AUTOMATED TESTS PASS |
-
-## GIAI ĐOẠN 2 — CONSOLIDATED QA
-
-| Mã | Nội dung | Trạng thái |
-|---|---|---|
-| QA-01 | Full Regression — Backend, Web, Mobile | PASS ON PREVIOUS SOURCE |
-| QA-02 | PostgreSQL Native Migration | PASS |
-| QA-03 | HTTP Integration & RBAC | PASS WITH 1 PENDING CASE |
-| QA-04A | Catalog, kho bếp, G8 | SMOKE PASS |
-| QA-04B | Phân phối, giao nhận, G6/G7 | SMOKE PASS |
-| QA-04C | Sales, Stock Count, Evidence, AI | SMOKE PASS |
-| QA-05 | Android Device QA | IN_PROGRESS |
-| QA-06 | Security & Production Readiness | PENDING |
-| QA-07 | Sửa lỗi và Regression tổng hợp | PENDING |
-| QA-08 | Nghiệm thu WaveHouse V2 | PENDING |
-
-## GIAI ĐOẠN 3 — PRODUCTION
-
-| Hạng mục | Nội dung | Trạng thái |
-|---|---|---|
-| Production Preparation | Git review, Backup, Restore, Migration Plan | PENDING |
-| Production Approval | Phê duyệt triển khai | PENDING |
-| Production Migration | Migration PostgreSQL Production | PENDING |
-| Production Deployment | Render, Vercel, Aiven | PENDING |
-| Production Verification | Kiểm tra sau triển khai | PENDING |
-
-## GIAI ĐOẠN 4 — APK RELEASE
-
-| Hạng mục | Nội dung | Trạng thái |
-|---|---|---|
-| Release Configuration | Cấu hình Android Release | PENDING |
-| Release Signing | Keystore và chữ ký APK | PENDING |
-| Release Build | Build Signed Android APK | PENDING |
-| APK Acceptance | Kiểm thử bản cài độc lập | PENDING |
-| Internal Distribution | Phân phối cho nhân viên | PENDING |
-| Version Management | Quản lý cập nhật phiên bản | PENDING |
-
----
-
-# 5. KẾT QUẢ CONSOLIDATED QA
-
-## 5.1. QA-01 — Full Regression
-
-**Kết quả: PASS_COMMANDS**
-
-| Thành phần | Số lượt kiểm thử |
-|---|---:|
-| Backend Unit Tests | 109 |
-| Backend Policy & Route Tests | 57 |
-| Web Tests | 436 |
-| Mobile Tests | 465 |
-| Tổng cộng | 1067 |
-
-- Commands PASS: 15.
-- FAIL: 0.
-- BLOCKED: 0.
-- REVIEW: 0.
-- Exit Code: 0.
-
-Các cảnh báo về kích thước Web bundle và `MODULE_TYPELESS_PACKAGE_JSON` không ngăn cản kết quả QA-01.
-
-Không thay đổi module configuration hoặc nâng cấp dependencies chỉ để loại bỏ cảnh báo nếu không có nhu cầu kỹ thuật.
-
-QA-01 được thực hiện trước các bản sửa Backend QA-04C và Mobile Role UI R1. Phải chạy regression tổng hợp trên mã nguồn cuối tại QA-07.
-
-## 5.2. QA-02 — PostgreSQL Native Migration
-
-**Kết quả: SQL_MIGRATION_SMOKE_PASS**
-
-- Migration: 21/21 PASS.
-- Legacy Data Preservation: PASS.
-- Database Constraints: PASS.
-- Database Grants: PASS.
-- Local Database Isolation: PASS.
-- Cleanup: PASS.
-- Exit Code: 0.
-
-PostgreSQL Native:
-
-`D:\tools\postgresql18\pgsql\bin`
-
-Local QA Database sử dụng PostgreSQL tạm thời tại loopback:
-
-`127.0.0.1:5433`
-
-Database QA:
-
-- `wavehouse_test`
-- `wavehouse_dev`
-- `wavehouse_shadow`
-
-Các database trên được tạo trong PostgreSQL cluster QA độc lập, không phải database Aiven Production.
-
-Kết quả QA-02 không thay thế việc kiểm tra Prisma Migration History, schema drift và backup/restore trên Production.
-
-## 5.3. QA-03 — HTTP Integration & RBAC
-
-**Kết quả: HTTP_SMOKE_PASS_WITH_PENDING_CASES**
-
-- PASS: 54.
-- FAIL: 0.
-- NOT_RUN: 1.
-- Exit Code: 2.
-
-Các nội dung đã kiểm thử:
-
-- Đăng nhập sáu vai trò.
-- Phân quyền theo khu vực và điểm bán.
-- Từ chối truy cập dữ liệu ngoài phạm vi.
-- Kiểm tra truy cập trực tiếp bằng ID.
-- Phân biệt quyền quản lý tổng và quản trị viên.
-- Phân ca và công bố lịch làm.
-- Kiểm tra giới hạn đăng ký lịch.
-- Kiểm tra giới hạn đồng thời.
-- Đổi mật khẩu.
-- Thu hồi phiên đăng nhập.
-- Schedule Audit.
-
-Ca kiểm thử còn lại:
-
-`THURSDAY_POSITIVE_REGISTRATION=NOT_RUN_WINDOW_CLOSED`
-
-Cần thực hiện đăng ký lịch rảnh thành công vào thứ Năm trong khung giờ nghiệp vụ hợp lệ. Không thay đổi đồng hồ hệ thống để vượt qua điều kiện thời gian.
-
-Chưa được đánh dấu QA-03 PASS toàn bộ cho đến khi ca còn lại được kiểm thử.
-
-## 5.4. QA-04 — Business Workflow Smoke
-
-| Nhóm | Kết quả | PASS | FAIL |
-|---|---|---:|---:|
-| QA-04A | BUSINESS_SMOKE_A_PASS | 49 | 0 |
-| QA-04B-R1 | BUSINESS_SMOKE_B_PASS | 50 | 0 |
-| QA-04C-R1 | BUSINESS_SMOKE_C_PASS | 53 | 0 |
-| Tổng cộng | HTTP BUSINESS SMOKE PASS | 152 | 0 |
-
-### QA-04A
-
-- Catalog và công thức.
-- Warehouse Scope.
-- Nhập nguyên liệu.
-- Ghi nhận phiếu nhập đúng một lần.
-- Mẻ pha chế và tính toàn vẹn giao dịch.
-- G8 — Phê duyệt hủy hàng.
-
-### QA-04B-R1
-
-- Kế hoạch phân phối.
-- Phê duyệt kế hoạch.
-- Chuyến giao.
-- Xác nhận giao và nhận hàng.
-- G6 — Sai lệch giao nhận.
-- G7 — Thu hồi và đối soát.
-- Kiểm tra phạm vi và quyền phê duyệt.
-
-### QA-04C-R1
-
-- Báo cáo bán hàng.
-- Điều chỉnh báo cáo.
-- Đối soát.
-- Phiếu kiểm kê.
-- Phê duyệt điều chỉnh tồn kho đúng một lần.
-- Evidence HTTP Integrity.
-- B7 Demand Forecast Fallback.
-- AI Upstream Fixture.
-- Regression Tests.
-- Cleanup.
-
-### Giới hạn kết quả QA-04
-
-152/152 là số ca kiểm thử Business HTTP Smoke đã đạt.
-
-Không được coi đây là bằng chứng toàn bộ 16 nhóm WF01–WF16 đã được nghiệm thu trên giao diện Web và Mobile.
-
-Cần tiếp tục Business Workflow Acceptance, Android Device QA và kiểm thử những nghiệp vụ chưa được xác nhận đầy đủ.
-
----
-
-# 6. BACKEND REPAIR — QA-04C-R1
-
-Trong QA-04C đã phát hiện hai lỗi ứng dụng cần sửa.
-
-## 6.1. Evidence Service
-
-File:
-
-`backend/src/services/evidence.service.ts`
-
-Nội dung sửa:
-
-- Điều chỉnh vị trí kiểm tra PNG IEND chunk.
-- Kiểm tra độ dài chunk kết thúc.
-- Kiểm tra chính xác loại chunk IEND.
-- Bảo toàn quy định Evidence Integrity hiện có.
-
-Giới hạn: kiểm tra cấu trúc kết thúc PNG không đồng nghĩa xác minh toàn bộ CRC hoặc tính xác thực của nội dung ảnh.
-
-SHA256 xác minh tính toàn vẹn dữ liệu ảnh, không chứng minh GPS hoặc thời gian chụp không thể bị giả mạo.
-
-## 6.2. Inventory Service
-
-File:
-
-`backend/src/services/inventory.service.ts`
-
-Nội dung sửa:
-
-- Điều chỉnh quyền tạo movement `COUNT_ADJUSTMENT` trong quy trình phê duyệt kiểm kê.
-- Cho phép quản trị viên, quản lý tổng hợp lệ và quản lý khu vực đúng phạm vi.
-- Kiểm tra người phê duyệt.
-- Kiểm tra trạng thái phiếu `APPROVED`.
-- Kiểm tra điểm bán tương ứng.
-- Không cho người tạo tự phê duyệt.
-- Bảo toàn transaction.
-- Không mở rộng phạm vi của các loại stock movement khác.
-
-## 6.3. Regression
-
-File mới:
-
-`backend/test/qa04c-regression.test.cjs`
-
-Đã bổ sung 5 regression tests.
-
-QA-04C-R1 đã được chạy lại thành công:
-
-- PASS: 53.
-- FAIL: 0.
-- BLOCKED: 0.
-- NOT_RUN: 0.
-- Exit Code: 0.
-
-Hai bản sửa Backend phải được bảo toàn trong các lần hoàn thiện Mobile và triển khai tiếp theo.
-
----
-
-# 7. QA-05 — ANDROID DEVICE QA
-
-## 7.1. Thiết bị kiểm thử
-
-| Hạng mục | Giá trị |
-|---|---|
-| Device | Redmi Note 11 |
-| Android Version | 13 |
-| Android API | 33 |
-| Architecture | ARM64 |
-| Connection | USB |
-| USB Debugging | PASS |
-| ADB Authorization | PASS |
-| Expo Go | INSTALLED |
-| Android Emulator | NOT REQUIRED |
-
-Android SDK:
-
-`C:\Users\ADMIN\AppData\Local\Android\Sdk`
-
-ADB:
-
-`C:\Users\ADMIN\AppData\Local\Android\Sdk\platform-tools\adb.exe`
-
-## 7.2. Tiến độ Android QA
-
-| Mã | Nội dung | Trạng thái |
-|---|---|---|
-| QA-05.1 | Android Preflight | PASS |
-| QA-05.2 | Physical Device Connection | PASS |
-| QA-05.3 | Mobile Runtime & Login | PASS ON PRE-R1 SOURCE |
-| QA-05.4 | Six Role UI Acceptance | IN_PROGRESS |
-| QA-05.5 | Mobile Business Workflow Acceptance | PENDING |
-| QA-05.6 | Real Camera & GPS Acceptance | PENDING |
-
-Đã xác nhận trên Redmi Note 11 trước bản Mobile Role UI R1:
-
-- Backend QA khởi động thành công.
-- PostgreSQL QA khởi động thành công.
-- ADB Reverse hoạt động.
-- Metro hoạt động.
-- Expo Go mở được WaveHouse.
-- Đăng nhập bằng tài khoản QA thành công.
-
-Cần xác nhận lại Mobile Runtime sau bản sửa R1.
-
-## 7.3. Kết quả kiểm thử giao diện trước Mobile Role UI R1
-
-| Vai trò | PASS | FAIL | NOT_RUN |
-|---|---:|---:|---:|
-| Nhân viên quầy | 12 | 0 | 0 |
-| Nhân viên cửa hàng | 14 | 0 | 0 |
-| Nhân viên vận hành | 8 | 8 | 1 |
-| Quản lý khu vực | — | — | Chưa chạy |
-| Quản lý tổng | — | — | Chưa chạy |
-| Quản trị viên | — | — | Chưa chạy |
-| Tổng cộng | 34 | 8 | 1 |
-
-Các tiêu chí FAIL của nhân viên vận hành:
-
-- O04 — Truy cập kho bếp trung tâm.
-- O08 — Truy cập chức năng giao hàng.
-- O09 — Danh sách chuyến giao được phân công.
-- O10 — Lịch làm việc vận hành.
-- O11 — Hiển thị nhiệm vụ vận hành.
-- O12 — Tra cứu nguyên liệu, sản phẩm và công thức.
-- O13 — Không hiển thị chức năng bán hàng không phù hợp.
-- O14 — Không hiển thị quyền phê duyệt G6/G7/G8.
-
-O02 — Trang chủ hiển thị công việc phù hợp với vai trò: NOT_RUN.
-
-Chủ dự án nhận xét rằng giao diện các vai trò quá giống nhau và yêu cầu kiểm tra lại toàn bộ chức năng Mobile theo từng vai trò.
-
-Các nguyên nhân cần phân biệt:
-
-- Chức năng chưa được tích hợp vào giao diện chính thức.
-- Phân quyền hiển thị chưa đầy đủ.
-- Cách tổ chức giao diện chưa phù hợp nghiệp vụ.
-- Thiếu dữ liệu mẫu.
-- Lỗi truy cập thực tế chưa xác định đầy đủ.
-
-Không mặc định cả tám tiêu chí FAIL đều là lỗi Backend.
-
----
-
-# 8. MOBILE ROLE UI COMPLETION R1
-
-## 8.1. Mục tiêu
-
-Hoàn thiện giao diện Mobile cho sáu vai trò, sử dụng một bộ quy định hiển thị thống nhất, bảo toàn các màn hình nghiệp vụ đã triển khai.
-
-Không viết lại toàn bộ ứng dụng.
-
-Không thay đổi Prisma Schema, không thêm migration và không mở rộng Backend RBAC trong bản Mobile R1.
-
-## 8.2. Phạm vi triển khai
-
-| Mã | Hạng mục | Trạng thái |
-|---|---|---|
-| UI-R1 | Centralized Role Policy | IMPLEMENTED |
-| UI-R2 | Role-specific Home | IMPLEMENTED |
-| UI-R3 | Role-specific Work Hub | IMPLEMENTED |
-| UI-R4 | Route Authorization Guard | IMPLEMENTED |
-| UI-R5 | Role-specific History | IMPLEMENTED |
-| UI-R6 | Contextual Camera Categories | IMPLEMENTED |
-| UI-R7 | Account & Change Password | IMPLEMENTED |
-| UI-R8 | QA Session R2 Fixtures | PREPARED — NOT VERIFIED |
-| UI-R9 | Automated Regression Tests | PASS |
-| UI-R10 | Physical Device Acceptance | PENDING |
-
-## 8.3. Sáu vai trò
-
-### COUNTER_STAFF — Nhân viên quầy
-
-- Trang chủ: Ca làm tại quầy.
-- Phạm vi: Điểm bán được phân công theo ca.
-- Báo cáo bán hàng.
-- Nhận hàng.
-- Tồn tại quầy.
-- Kiểm kê theo quyền.
-- Lịch cá nhân.
-- Đăng ký lịch rảnh theo quy định nghiệp vụ.
-- Tra cứu Catalog.
-- Camera minh chứng theo ngữ cảnh.
-
-### STORE_STAFF — Nhân viên cửa hàng
-
-- Trang chủ: Cửa hàng của bạn.
-- Phạm vi: Cửa hàng trực thuộc.
-- Doanh thu cửa hàng.
-- Nhận hàng cửa hàng.
-- Tồn kho cửa hàng.
-- Kiểm kê.
-- Lịch cá nhân.
-- Tra cứu Catalog.
-- Camera minh chứng.
-
-Nhân viên quầy và nhân viên cửa hàng có thể sử dụng chung một số màn hình nghiệp vụ nhưng phải khác biệt về phạm vi, nhãn chức năng và nội dung Trang chủ.
-
-### OPERATIONS_STAFF — Nhân viên vận hành
-
-- Trang chủ: Nhiệm vụ vận hành.
-- Kho bếp trung tâm.
-- Nhập nguyên liệu.
-- Mẻ pha chế.
-- Tồn nguyên liệu và thành phẩm.
-- Chuyến giao được phân công.
-- Lịch vận hành.
-- Nhiệm vụ Bếp, Kho và Giao hàng.
-- Hồ sơ hao hụt theo quyền tra cứu.
-- Catalog.
-- Camera minh chứng.
-
-Không cấp chức năng bán hàng hoặc quyền phê duyệt quản lý trái với Backend policy.
-
-### AREA_MANAGER — Quản lý khu vực
-
-- Trang chủ: Điều hành khu vực.
-- Quản lý các điểm bán thuộc khu vực.
-- Duyệt báo cáo theo quyền.
-- Duyệt kiểm kê theo quyền.
-- Giao nhận khu vực.
-- Phân ca bán hàng.
-- Tồn kho điểm bán.
-- Đối soát G6/G7 theo quyền.
-- Tra cứu G8 theo quyền.
-- Tra cứu lịch.
-
-Không tự cấp quyền toàn chuỗi hoặc quyền quản trị hệ thống.
-
-### GENERAL_MANAGER — Quản lý tổng
-
-- Trang chủ: Điều hành toàn chuỗi.
-- Tổng quan các khu vực.
-- Báo cáo bán hàng.
-- Tồn kho.
-- Kho bếp trung tâm.
-- Phân phối.
-- Phân ca toàn chuỗi.
-- G6/G7/G8 theo quyền phê duyệt.
-- Tra cứu lịch.
-- Catalog.
-
-Quản lý tổng không đồng nghĩa với quản trị viên.
-
-Quyền tải ảnh minh chứng và các thao tác khác vẫn phải tuân thủ Backend policy.
-
-### ADMIN — Quản trị viên
-
-- Trang chủ: Quản trị hệ thống.
-- Tổng quan toàn hệ thống.
-- Giám sát nghiệp vụ.
-- Kho bếp và tồn kho.
-- Phân phối và giao nhận.
-- Phê duyệt theo Backend policy.
-- Quản lý phân ca.
-- Đối soát G6/G7/G8.
-- Tra cứu lịch.
-
-Các chức năng quản trị chuyên sâu, cấu hình hệ thống, quản lý nhân viên, chỉnh sửa Catalog và tạo yêu cầu G7/G8 tiếp tục thực hiện trên Web theo phạm vi đã thống nhất.
-
-## 8.4. Điều hướng Mobile
-
-Giữ nguyên năm vị trí điều hướng:
-
-1. Trang chủ.
-2. Công việc.
-3. Camera — Primary Action.
-4. Lịch sử.
-5. Tài khoản.
-
-Nội dung bên trong phải thay đổi theo vai trò, phạm vi dữ liệu và quyền thực tế.
-
-Không tạo dữ liệu nghiệp vụ hoặc số liệu Dashboard giả để làm đầy giao diện.
-
-Trang Lịch sử sử dụng danh sách chứng từ thực tế, không tạo nhật ký giả lập.
-
-## 8.5. Mobile Authorization
-
-Bản sửa bổ sung:
-
-`mobile-app/src/navigation/role-policy.ts`
-
-Sử dụng thông tin Role, WorkKind và hồ sơ phạm vi để xác định:
-
-- Menu được phép hiển thị.
-- Nhóm công việc.
-- Route nghiệp vụ được phép mở.
-- Tiêu đề Trang chủ.
-- Ngữ cảnh Camera.
-- Nội dung Lịch sử.
-- Phạm vi hiển thị tài khoản.
-
-Hồ sơ V2 không hợp lệ phải không được mặc định cấp quyền nghiệp vụ.
-
-Mobile Route Guard và việc ẩn nút chỉ là lớp kiểm soát giao diện.
-
-Backend RBAC, record scope và quyền thao tác cuối cùng vẫn là lớp kiểm soát bảo mật bắt buộc.
-
-## 8.6. Các cải tiến bổ sung
-
-- Tích hợp đổi mật khẩu vào trang Tài khoản chính thức.
-- Hiển thị phạm vi công việc của tài khoản.
-- Bổ sung danh sách và khả năng mở lại phiếu kiểm kê.
-- Kiểm tra quyền trước khi hiển thị thao tác sửa, gửi hoặc duyệt phiếu.
-- Reset nội dung màn hình khi chuyển phiên đăng nhập.
-- Kiểm soát đường dẫn trực tiếp.
-- Phân chia Camera theo ngữ cảnh nghiệp vụ.
-
----
-
-# 9. KẾT QUẢ CÀI ĐẶT MOBILE ROLE UI R1
-
-Installer:
-
-`WaveHouse-Mobile-RoleUI-R1.cjs`
-
-Kết quả thực tế ngày 10/12/2026:
-
-- BRANCH=test.
-- HEAD=c0928299cfe438f0446981016448e35af620de55.
-- PATCHED_FILES=52.
-- ROLE_UI_COMPLETION=PASS.
-- INSTALLATION=PASS.
-- Git Diff Check: PASS.
-- Mobile Typecheck: PASS.
-- Mobile Lint: PASS.
-
-Backup:
-
-`C:\Users\ADMIN\Documents\WaveHouse-RoleUI-R1-Backup-1Rlvqi`
-
-## 9.1. Mobile Regression
-
-- Tests: 475.
-- Suites: 19.
-- PASS: 475.
-- FAIL: 0.
-- CANCELLED: 0.
-- SKIPPED: 0.
-- TODO: 0.
-
-**ROLE_UI_REGRESSION=PASS**
-
-So với QA-01:
-
-- Mobile Tests trước R1: 465.
-- Mobile Tests sau R1: 475.
-- Bổ sung: 10 tests.
-
-Các test mới:
-
-1. COUNTER_STAFF exact menus and permitted routes.
-2. STORE_STAFF exact menus and permitted routes.
-3. OPERATIONS_STAFF exact menus and permitted routes.
-4. AREA_MANAGER exact menus and permitted routes.
-5. GENERAL_MANAGER exact menus and permitted routes.
-6. ADMIN exact menus and permitted routes.
-7. Six distinct home titles and work section titles.
-8. Counter and store share allowed workflows but not scope or labels.
-9. Invalid V2 profiles have no operational routes.
-10. Camera contextual categories do not imply record permission.
-
-File test:
-
-`mobile-app/__tests__/role-ui-completion.test.ts`
-
-Các cảnh báo `MODULE_TYPELESS_PACKAGE_JSON` và thông báo nâng cấp npm không phải lỗi kiểm thử.
-
-Không cần thay đổi `package.json` hoặc nâng cấp npm để xử lý các cảnh báo trên.
-
-## 9.2. Trạng thái Git
-
-Repository tiếp tục có các thay đổi local chưa được commit.
-
-Bao gồm:
-
-- Hai Backend Service đã sửa tại QA-04C.
-- Một Backend Regression Test mới.
-- Các file Mobile Role UI R1.
-- Role Policy mới.
-- Role UI Regression Test mới.
-
-Không tự động commit hoặc push.
-
-Không sử dụng `git add .` một cách thiếu kiểm soát.
-
-Trước khi tạo commit chính thức, phải review Git diff, kiểm tra secrets, xác định đúng danh sách file và chạy regression cần thiết.
-
-## 9.3. Giới hạn nghiệm thu
-
-Mobile Role UI R1 đã PASS TypeScript, Lint và Automated Tests.
-
-Chưa xác nhận:
-
-- Giao diện mới trên Redmi Note 11.
-- Toàn bộ sáu vai trò trên bản R1.
-- Tám tiêu chí FAIL trước đây của nhân viên vận hành đã được khắc phục hoàn toàn.
-- Toàn bộ nghiệp vụ Mobile.
-- Camera và GPS thực tế.
-- Android Release Build.
-
-Không sử dụng 475/475 automated tests làm bằng chứng thay thế Device Acceptance.
-
----
-
-# 10. QA05 SESSION R2
-
-Công cụ:
-
-`WaveHouse-QA05-Session-R2.cjs`
-
-Mục tiêu: Khởi tạo môi trường QA Mobile độc lập và bổ sung dữ liệu nghiệp vụ còn thiếu trong phiên trước.
-
-## 10.1. Dữ liệu dự kiến
-
-- Sáu tài khoản chính.
-- Tài khoản ngoài phạm vi để kiểm tra RBAC.
-- Catalog nguyên liệu, sản phẩm và công thức.
-- Kho bếp và tồn kho.
-- Phiếu nhập nguyên liệu.
-- Dữ liệu mẻ pha chế.
-- Lịch bán hàng ca sáng và chiều.
-- Nhiệm vụ Bếp.
-- Nhiệm vụ Kho.
-- Nhiệm vụ Giao hàng.
-- Chuyến giao được phân công.
-- Chuyến giao đã hoàn tất.
-- Hồ sơ sai lệch G6.
-- Chứng từ G7 chờ duyệt.
-- Chứng từ G8 chờ duyệt.
-
-Trạng thái Session R2:
-
-`PREPARED — RUNTIME NOT YET VERIFIED`
-
-Không khẳng định dữ liệu bổ sung đã được tạo thành công trước khi nhận log thực tế.
-
-## 10.2. Tài khoản QA
-
-| Email | Vai trò |
-|---|---|
-| counter@example.invalid | Nhân viên quầy |
-| store@example.invalid | Nhân viên cửa hàng |
-| ops@example.invalid | Nhân viên vận hành |
-| area@example.invalid | Quản lý khu vực |
-| gm@example.invalid | Quản lý tổng |
-| admin@example.invalid | Quản trị viên |
-| foreign@example.invalid | Tài khoản kiểm tra ngoài phạm vi |
-| foreignmanager@example.invalid | Quản lý kiểm tra ngoài phạm vi |
-
-Mật khẩu QA được tạo trong phiên chạy và hiển thị tại Terminal.
-
-Không lưu mật khẩu QA vào README.
-
-## 10.3. Khởi động Backend QA
-
-Terminal 1:
-
-```powershell
-node "$env:USERPROFILE\Downloads\WaveHouse-QA05-Session-R2.cjs" "D:\code\DoAn\WaveHouseManagement" "D:\tools\postgresql18\pgsql\bin" "$env:USERPROFILE\Documents"
-```
-
-Chỉ tiếp tục khi xuất hiện:
-
-```text
-MANUAL_OPERATIONS_READBACK=PASS
-MANUAL_FIXTURE=PASS
-QA05_SESSION=READY
-QA_API_BASE_URL=http://127.0.0.1:<PORT>/api
-```
-
-Giữ nguyên Terminal 1 đang hoạt động.
-
-Không nhấn Enter vì thao tác này sẽ đóng phiên QA và dọn dẹp Database tạm thời.
-
-## 10.4. Khởi động Mobile QA
-
-Mở Terminal 2 độc lập.
-
-Nhập địa chỉ API mới từ Terminal 1:
-
-```powershell
-$api = Read-Host "Nhap QA API moi"
-```
-
-Sau khi nhập địa chỉ, chạy:
+Chỉ làm sau khi QA Android V2.1.1 thành công và được phê duyệt; kiểm tra Web/Backend không có lỗi chặn, EAS Update quota đủ. Bản OTA đầu tiên dùng đúng source đã build, không thêm UI marker tùy tiện. Script dưới **không được tự chạy khi chỉ đọc tài liệu**:
 
 ```powershell
 & {
     $ErrorActionPreference = "Stop"
-
-    if ($api -notmatch '^http://127\.0\.0\.1:(\d{1,5})/api$') {
-        throw "STOP: INVALID_QA_API"
-    }
-
-    $port = [int]$Matches[1]
-
-    if ($port -lt 1 -or $port -gt 65535 -or $port -eq 8081) {
-        throw "STOP: INVALID_API_PORT"
-    }
-
-    $health = Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 5
-
-    if ($health.status -ne "ok") {
-        throw "STOP: BACKEND_NOT_READY"
-    }
-
-    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-
-    & $adb reverse tcp:8081 tcp:8081
-    if ($LASTEXITCODE -ne 0) {
-        throw "STOP: ADB_FAILED"
-    }
-
-    & $adb reverse "tcp:$port" "tcp:$port"
-    if ($LASTEXITCODE -ne 0) {
-        throw "STOP: ADB_FAILED"
-    }
-
-    & $adb reverse --list
-
-    Set-Location "D:\code\DoAn\WaveHouseManagement\mobile-app"
-
-    $env:EXPO_PUBLIC_API_BASE_URL = $api
-    $env:EXPO_NO_DOTENV = "1"
-    $env:EXPO_OFFLINE = "1"
-
-    Remove-Item Env:EXPO_NO_CLIENT_ENV_VARS -ErrorAction SilentlyContinue
-
-    Write-Host "QA_API=$api" -ForegroundColor Green
-
-    & ".\node_modules\.bin\expo.cmd" start --localhost --port 8081 --clear
+    Set-Location "D:\code\DoAn\WaveHouseManagement"
+    if (git status --porcelain) { throw "WORKING_TREE_NOT_CLEAN" }
+    $expected = "c3ec4338b8b3352e72bf134cf142024fb51cbd4b"
+    if ((git rev-parse HEAD).Trim() -ne $expected) { throw "BUILD_COMMIT_MISMATCH" }
+    Set-Location mobile-app
+    eas build:view 35efd19a-4d2a-42ef-9f9a-5dcefff058b9 --json
+    if ($LASTEXITCODE -ne 0) { throw "BUILD_STATUS_FAILED" }
+    eas channel:view production
+    if ($LASTEXITCODE -ne 0) { throw "CHANNEL_CHECK_FAILED" }
+    eas fingerprint:generate --platform android --environment production --non-interactive
+    if ($LASTEXITCODE -ne 0) { throw "FINGERPRINT_FAILED" }
+    # Đối chiếu FINISHED, runtime hash, channel, quota và QA thiết bị trước xác nhận.
+    $confirm = Read-Host "Nhap OTA-V211 sau khi da xac minh toan bo dieu kien"
+    if ($confirm -cne "OTA-V211") { throw "OTA_CANCELLED" }
+    eas update --channel production --platform android --environment production `
+        --message "WaveHouse V2.1.1 - First OTA validation" --non-interactive
+    if ($LASTEXITCODE -ne 0) { throw "OTA_PUBLISH_FAILED" }
+    eas channel:view production
+    if ($LASTEXITCODE -ne 0) { throw "CHANNEL_CHECK_FAILED" }
+    Write-Host "OTA_PUBLISH=PASS; DEVICE_OTA_VERIFICATION=PENDING"
 }
 ```
 
-Chỉ sử dụng địa chỉ loopback của Backend QA.
+Guard commit cố định chỉ cho lần OTA đầu tiên. Nếu HEAD đã đổi (kể cả tài liệu), không reset/ghi đè; dùng source release đã xác minh theo quy trình được duyệt hoặc kiểm tra tương thích build mới. Lệnh fingerprint ở trên in kết quả để người chạy đối chiếu, không tự assert hash bằng parser; phải thấy đúng `9e03ee14c78e7dd0b0fec7da997fbe0ff4bc8395` và đúng channel trước khi nhập xác nhận.
 
-Không sử dụng Production API trong quá trình kiểm thử nghiệp vụ QA.
+Sau publish: ghi update group ID/runtime/commit và thời điểm. Đóng hoàn toàn app, mở khi có Internet để tải, đóng/mở lại sau khi tải xong; xác minh update ID/`expo-updates` logs hoặc lượt chạy update trên Expo Dashboard, test login và nghiệp vụ. UI giống bản APK không chứng minh đã nhận OTA. Nếu update sai/không nhận, kiểm tra channel/branch/runtime/network/update logs trước khi publish lại. Khi cần rollback, republish bản đã biết tốt hoặc rollback theo cơ chế EAS hỗ trợ, có phê duyệt, đúng runtime, rồi nghiệm thu điện thoại; không reset Database.
 
-## 10.5. Mở ứng dụng Android
+### 12.5. R8.4 — GitHub Auto Update (thiết kế, chưa triển khai)
 
-Terminal 3:
+Chưa có bằng chứng workflow automation đã tạo hoặc chạy. Mục tiêu: sau khi OTA đầu tiên được xác minh, tự phát hành Android OTA tương thích từ `main` với kiểm soát. Trước khi viết workflow, kiểm tra `.github/workflows`, EAS CLI/action/workflows hiện được hỗ trợ, điều khoản/quota, runtime baseline và quyền tài khoản. Ưu tiên chạy thử manual dispatch/approval rồi mới bật tự động trên push main.
+
+Yêu cầu pipeline:
+
+- Chỉ branch main đã được duyệt và thay đổi Mobile liên quan; working directory `mobile-app`, lockfile, environment `production`, channel `production`, Android only. Không phát hành preview/test hoặc commit docs-only không cần thiết.
+- Checkout đúng SHA; `npm ci`, typecheck, mobile tests, export Android; pin dependencies/action phù hợp. Không bỏ qua test fail, không chạy migration Aiven trong workflow.
+- Xác minh fingerprint khớp runtime APK đã được nghiệm thu, channel và backend contract. Nếu native/runtime thay đổi, dừng OTA và báo cần APK mới; không tự build trả phí hoặc ép runtime policy sang appVersion để lách.
+- Dùng token Expo riêng có quyền tối thiểu dưới GitHub Actions secret `EXPO_TOKEN` (tên theo cấu hình khi triển khai); không in token, không lưu ở EXPO_PUBLIC_*, không lấy token từ chat. GitHub permissions tối thiểu, concurrency để tránh publish chồng lấn, approval khi cần.
+- Quản lý version/update group/commit, log publish sạch, test nhận OTA trên điện thoại, rollback đúng runtime. Không tự mở rộng scope sang iOS hoặc Google Play.
+
+**OTA không thay thế APK cho mọi thay đổi:** JS/UI/assets tương thích có thể update từ xa. Launcher icon, native dependency, permission/plugin/native config hoặc runtime fingerprint thay đổi thường cần APK mới, versionCode tăng và cùng signing identity. Không tăng versionCode cho OTA đơn thuần nếu không cần build native.
+
+## 13. QA, bảo mật và tiêu chí nghiệm thu
+
+### 13.1. Automated QA: các mốc có bằng chứng, không cộng dồn như số nghiệp vụ
+
+| Checkpoint | Kết quả | Phạm vi/giới hạn |
+|---|---|---|
+| 05/12 — Part 5A | 23/23 gates; Backend 105, policy/RBAC 64, Web 436, Mobile 454 PASS | Source trước Completion A–D |
+| 06/12 — Native | 21/21 migration SQL PASS | QA isolated, không phải Prisma metadata production |
+| 10/12 — QA01 | Backend 109 + policy/route 57 + Web 436 + Mobile 465 = 1067 lượt PASS | Trước các repair/UI sau |
+| QA03 | 54 PASS, 0 FAIL, 1 NOT_RUN | `THURSDAY_POSITIVE_REGISTRATION` cần kiểm thử vào cửa sổ hợp lệ |
+| QA04A/B/C | 49 + 50 + 53 = 152 HTTP smoke PASS | Không thay UI/device/role acceptance |
+| Mobile Role UI R1 | 475/475 PASS | Typecheck/Lint PASS; UI 6 vai trò vẫn cần thiết bị |
+| R3/R4 và OTA | Mobile 491/491 PASS tại các mốc; Web 436/436 tại R4/R55B1 | Không lấy số cũ chứng nhận mọi file mới |
+| R53 | 14 test bổ sung, Backend 114, Web 436 được báo PASS; SQL QA 23 migrations local | Feedback manual không phải training labels |
+| R54/R55A/R55B1 | R54 10 tests, R55 20 tests PASS tại checkpoint; Web 436 và offline demo | Không chứng nhận live retrain/feedback |
+| UI Finish 28/12 | Revenue 4/4, Mobile typecheck, Expo config PASS | Không thay full release QA |
+| R5.5B2 | Public data audit + 2 × 60 candidate DEMO PASS | Chưa operational accuracy/activation |
+| R8.1 | Commit/merge/push theo xác nhận chủ dự án; R7 local QA được báo xong | Thiếu raw logs tổng hợp R7/Production QA |
+| R8.2 APK | Expo Doctor 20/20, typecheck, Mobile tests 491/491, EAS FINISHED | Chưa QA bản cài 2.1.1 trên điện thoại |
+
+Lỗi lịch sử: EVID-02 từng bị ghi PASS dù HTTPS tunnel DNS failure, không dùng làm chứng cứ; QA03 từng Sales P2003 do fixture report/revision, được sửa và các smoke sau đã tiến triển; registration positive thứ Năm vẫn cần đối chiếu bằng chứng riêng. Không tự chuyển trạng thái chỉ vì các bản mới build thành công.
+
+Các lệnh regression chuẩn, chạy trên branch/source đã xác minh và môi trường QA độc lập:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -a android.intent.action.VIEW -d "exp://127.0.0.1:8081" -p host.exp.exponent
+# backend
+npm run prisma:validate
+npm test
+# web
+npm test
+npm run build
+npm run lint
+# mobile-app
+npm run typecheck
+npm test
+npm run lint
+npx expo-doctor
 ```
 
-Điện thoại phải tiếp tục kết nối USB.
+Mỗi nhóm chạy ở thư mục tương ứng; kiểm tra scripts thực tế. Backend `npm test` đã gồm build và test-unit.cjs. PostgreSQL integration runners có thể ghi dữ liệu, chỉ chạy sau khi xác minh local/test DB riêng. AI chạy tests theo package/runtime/manifest hiện tại, không tạo venv mới nếu không cần. Không chạy `npm audit fix --force`/nâng SDK tự động để xử lý cảnh báo.
 
-## 10.6. Kết thúc phiên QA
+### 13.2. Website Production QA sau R7
 
-- Dừng Metro bằng Ctrl+C tại Terminal 2.
-- Nhấn Enter tại Terminal 1 để đóng Session.
-- Kiểm tra API Cleanup và Database Cleanup.
-- Không dừng các tiến trình PostgreSQL hoặc Backend không thuộc phiên QA.
+Website 9/9 PASS trước R7 không chứng nhận R7/Admin Rename mới. Kiểm tra lại đúng SHA Render/Vercel; ghi ngày, role, môi trường, bằng chứng, các case chưa chạy. Chỉ dùng dữ liệu/QA account được phép nếu có thao tác ghi.
 
----
+- [ ] Đăng nhập Admin, auth error và session hợp lý.
+- [ ] Dashboard biểu đồ cột, date/branch filter, missing/zero.
+- [ ] R7 cost/revenue/margin/stock/batches: đối chiếu nguồn, unknown không thành zero.
+- [ ] AI điền giá tham chiếu đúng unit, không ghi đè giá thủ công; B7 khi ML không khả dụng.
+- [ ] Admin sửa tên tài khoản khác (kể cả Admin khác), trường cấm được bảo vệ.
+- [ ] Admin đổi/xóa avatar hợp lệ, tài khoản khác không tự đổi, self avatar đúng.
+- [ ] Kho, bán hàng, lịch, G6/G7/G8 theo quyền không hồi quy.
+- [ ] RBAC cross-area/direct ID, quyền R7/feedback/ảnh bị chặn đúng.
+- [ ] Sidebar/Header/Navigation giữ nguyên; loading/error, mobile responsive phù hợp.
 
-# 11. CÔNG VIỆC TIẾP THEO — QA-05
+### 13.3. Android V2.1.1 — QA thiết bị thật hiện tại
 
-## 11.1. Nghiệm thu lại sáu vai trò
+Thiết bị từng dùng Redmi Note 11 Android 13/API33 ARM64; không mặc định chỉ hỗ trợ model này. Không Emulator. Kiểm tra APK độc lập, không cần Expo Go/Metro, trên Wi-Fi/mobile data hợp lệ.
 
-| Thứ tự | Vai trò | Trạng thái |
+- [ ] Cài đè APK 2.1.1/versionCode 3 lên bản cũ thành công.
+- [ ] Icon launcher/logo mới đúng và tên ứng dụng tiếng Việt.
+- [ ] Mở app không crash, không phụ thuộc máy dev.
+- [ ] Login/logout, phiên và lỗi mạng xử lý đúng.
+- [ ] Avatar tròn ở Tài khoản, fallback khi chưa có ảnh.
+- [ ] Tên hiển thị đồng bộ Web sau cập nhật hợp lệ và đăng nhập lại.
+- [ ] Báo cáo bán hàng, xem lịch/công việc, phạm vi từng role.
+- [ ] Camera/GPS, quyền hệ điều hành, phiên đúng/sai vị trí, hết hạn, replay, review Web.
+- [ ] Kho/giao nhận/kiểm kê/G6–G8 theo quyền; không ghi trùng khi timeout.
+- [ ] Điều hướng giữ nguyên, giao diện tiếng Việt và các luồng không hồi quy.
+
+QA thêm sáu role, direct ID, sai quyền, ảnh người khác, background/foreground, revoke session, retry có kiểm soát, mạng yếu, lưu bằng chứng không lộ dữ liệu cá nhân. Nếu kết quả thao tác ghi chưa xác định, tải lại/đối chiếu server trước gửi lại. Không thao tác ghi thử trên ca thật chưa được cho phép.
+
+### 13.4. Security / Production readiness và release gate
+
+- Không lưu secrets trong Git/README/.env public, token logs, screenshot, signed URLs, dump, APK bundle, private key, ảnh nhân viên. Quản lý secret theo kênh được phép; runtime role tối thiểu; không vô hiệu hóa TLS/authorization. Xác minh credential lifecycle theo chính sách chủ dự án; tài liệu không chứa mật khẩu thật.
+- Backend auth/session, RBAC record scope, transaction/idempotency, SQL parameterization, avatar/capture payload limits, dữ liệu private/no-store. Kiểm tra development routes và AI demo flags không bị bật sai trong production. Không dựa vào UI guard.
+- Security debt đã ghi nhận trong các mốc cũ: audit Backend build dependencies 13 findings (3 moderate/7 high/3 critical), chưa xác định đầy đủ runtime scope/remediation. Mobile critical cross-spawn từng được sửa; còn 3 moderate transitive Expo fingerprint/minimatch tại thời điểm audit. Cần chạy lại audit trên lockfile release, phân loại runtime/dev, kiểm chứng exploitability và xử lý rủi ro trước mở rộng sử dụng. Không coi con số cũ là kết quả hiện tại; không force downgrade Expo.
+- Xác minh backup/restore, schema history/ACL, môi trường và quota. Bản dump list/hash không chứng minh restore. Chưa có bằng chứng restore toàn bộ trên môi trường độc lập tại checkpoint mới nhất.
+- Final gate R8.5: các P0/P1 chặn release được xử lý hoặc ngoại lệ có phê duyệt, QA Web/Mobile theo đúng SHA, OTA xác minh thiết bị, phân quyền 6 role và nghiệp vụ thực tế, kiểm tra APK signature/checksum, kế hoạch rollback, release notes, người chịu trách nhiệm vận hành. Phân phối nội bộ theo quyền, không coi file APK tải được là hệ thống đã nghiệm thu toàn bộ.
+
+## 14. Roadmap, giới hạn và lịch sử phát triển
+
+### 14.1. Roadmap ưu tiên hiện tại
+
+| Mã | Hạng mục | Quyết định / trạng thái |
 |---|---|---|
-| 1 | Nhân viên vận hành | PENDING |
-| 2 | Nhân viên quầy | PENDING |
-| 3 | Nhân viên cửa hàng | PENDING |
-| 4 | Quản lý khu vực | PENDING |
-| 5 | Quản lý tổng | PENDING |
-| 6 | Quản trị viên | PENDING |
+| R1 | URL clean | Đã phát triển, không đổi domain |
+| R2–R4 | Secure Capture backend/mobile/web | Đã phát triển và migration, QA thiết bị cuối cần xác minh |
+| R5.1–R5.5B1 | Planner, feedback, retrain/evaluation | Offline implementation/tests; chưa production learning |
+| R5.5B2 | Audit và DEMO training | PASS; dữ liệu thật chưa đủ evidence |
+| R6 | Weather API | Hoãn theo yêu cầu, không thêm vào release |
+| R7 | Giá vốn/chi phí | Tích hợp code; local QA báo xong; Production QA cần log |
+| R8.1 | Git release | Merge SHA đã ghi nhận; verify live deploy |
+| R8.2 | Build + device | BUILD PASS; device QA PENDING |
+| R8.3 | OTA | Preflight PASS; publish/verification PENDING |
+| R8.4 | GitHub automation | PENDING |
+| R8.5 | Final QA và bàn giao | PENDING |
 
-Ưu tiên nhân viên vận hành vì đây là vai trò phát hiện nhiều vấn đề nhất trước bản R1.
+Không thêm feature mới trong khi đang nghiệm thu release, trừ lỗi chặn hoặc yêu cầu mới của chủ dự án. Sau V2.1.1, các hướng có thể phát triển khi duyệt: dữ liệu vận hành thật/recipe evidence, model monitoring và promotion, chi phí lịch sử và phân bổ, thời tiết, iOS, phân phối dài hạn. Weather (thiết kế cũ Open-Meteo hourly theo branch/shift, risk tổng hợp, cache/stale/fallback) chưa triển khai; không tự lấy GPS nhân viên đưa sang dịch vụ thời tiết. Tạm hoãn Play Integrity/liveness, nhận diện khuôn mặt, tối ưu tuyến, tự động phân ca, deep learning, kế toán đầy đủ. Không hứa độ chính xác AI hoặc giảm chi phí khi chưa có pilot thực tế.
 
-Đối với mỗi vai trò, kiểm tra:
+### 14.2. Lịch sử rút gọn
 
-- Trang chủ.
-- Công việc.
-- Camera.
-- Lịch sử.
-- Tài khoản.
-- Tiêu đề và phạm vi.
-- Menu được phép.
-- Menu không được phép.
-- Khả năng mở màn hình.
-- Dữ liệu được cấp quyền.
-- Chặn truy cập ngoài phạm vi.
-- Chuyển đổi tài khoản.
-- Không giữ dữ liệu của phiên cũ.
-- Giao diện và thao tác trên điện thoại thật.
-
-Các tiêu chí chưa có dữ liệu hoặc điều kiện kiểm thử phải đánh dấu NOT_RUN, không tự động đánh dấu PASS.
-
-## 11.2. Nghiệp vụ Mobile
-
-Cần kiểm thử thực tế:
-
-- Báo cáo bán hàng.
-- Nhận hàng.
-- Kiểm kê.
-- Phê duyệt kiểm kê.
-- Nhập nguyên liệu.
-- Mẻ pha chế.
-- Chuyến giao.
-- Xác nhận giao nhận.
-- Lịch làm việc.
-- Đăng ký lịch rảnh.
-- Phê duyệt G6/G7/G8 theo quyền.
-- Tra cứu Catalog.
-- Đổi mật khẩu.
-- Logout và Login lại.
-
-Không mở rộng chức năng tạo yêu cầu G7/G8 trên Mobile nếu chưa có yêu cầu thay đổi phạm vi.
-
-## 11.3. Camera & GPS
-
-- Camera Permission.
-- Location Permission.
-- Permission Denied Handling.
-- Chụp ảnh thực tế.
-- GPS thực tế.
-- Timestamp.
-- Logo thương hiệu.
-- Evidence Preview.
-- Evidence Upload.
-- Evidence Retrieval.
-- SHA256 Integrity.
-- Evidence Record Scope.
-- Retry khi có lỗi.
-- Xử lý mất kết nối.
-- Không truy cập ảnh ngoài quyền.
-
-Không sử dụng ảnh fixture làm bằng chứng Camera/GPS thực tế đã PASS.
-
----
-
-# 12. QA-06 — SECURITY & PRODUCTION READINESS
-
-| Mã | Nội dung | Trạng thái |
-|---|---|---|
-| SEC-01 | Authentication Security | PENDING |
-| SEC-02 | Authorization & RBAC | PENDING |
-| SEC-03 | API Data Scope | PENDING |
-| SEC-04 | Token & Session Security | PENDING |
-| SEC-05 | Password Security | PENDING |
-| SEC-06 | Input Validation | PENDING |
-| SEC-07 | SQL Injection Protection | PENDING |
-| SEC-08 | File Upload Security | PENDING |
-| SEC-09 | Evidence Integrity | PENDING |
-| SEC-10 | CORS Configuration | PENDING |
-| SEC-11 | HTTPS & TLS | PENDING |
-| SEC-12 | Environment Variables | PENDING |
-| SEC-13 | Secrets & Credentials | PENDING |
-| SEC-14 | Database Access Control | PENDING |
-| SEC-15 | Prisma Migration History | PENDING |
-| SEC-16 | Database Schema Drift | PENDING |
-| SEC-17 | Server Startup & Health | PENDING |
-| SEC-18 | Backup & Restore | PENDING |
-| SEC-19 | AI Service Security | PENDING |
-| SEC-20 | Production Configuration | PENDING |
-
-Cần kiểm tra và xác nhận việc thay thế credentials Aiven từng bị lộ nếu chưa thực hiện.
-
-Không ghi thông tin bí mật vào báo cáo kiểm thử.
-
-Các kết quả bảo mật từ QA trước có thể tái sử dụng làm bằng chứng lịch sử, nhưng phải đánh giá lại trên mã nguồn và cấu hình triển khai cuối.
-
----
-
-# 13. QA-07 — FINAL REPAIR & REGRESSION
-
-- Tổng hợp toàn bộ lỗi còn tồn tại.
-- Xác định mức độ nghiêm trọng.
-- Xác định nguyên nhân gốc.
-- Sửa Backend, Web, Mobile hoặc Database nếu cần.
-- Bổ sung Regression Tests.
-- Hoàn tất ca Thursday Positive Registration.
-- Hoàn thành các ca nghiệp vụ còn NOT_RUN.
-- Chạy lại Backend TypeScript và tests.
-- Chạy lại Web TypeScript, build và tests.
-- Chạy lại Mobile TypeScript, lint và tests.
-- Kiểm tra Migration.
-- Kiểm tra RBAC.
-- Kiểm thử lại các nghiệp vụ bị ảnh hưởng.
-- Kiểm thử lại Android.
-- Review Git diff.
-- Kiểm tra secrets.
-- Chuẩn bị báo cáo nghiệm thu cuối.
-
-**Trạng thái: PENDING.**
-
----
-
-# 14. QA-08 — WAVEHOUSE V2 ACCEPTANCE
-
-Điều kiện nghiệm thu:
-
-- Sáu vai trò hoạt động đúng.
-- Web UI hoạt động đúng.
-- Mobile UI hoạt động đúng.
-- Hoàn thành các quy trình nghiệp vụ WF01–WF16 theo phạm vi đã thống nhất.
-- Phân quyền Backend và phạm vi dữ liệu được xác minh.
-- Không còn lỗi nghiêm trọng chưa xử lý.
-- Camera, GPS và Evidence được kiểm thử thực tế.
-- Database nhất quán.
-- AI và B7 fallback được xác minh theo phạm vi.
-- Backup/Restore được kiểm chứng.
-- Security & Production Readiness hoàn tất.
-- Final Regression đạt.
-- Tài liệu vận hành đầy đủ.
-- Các giới hạn còn lại được ghi rõ và được chủ dự án chấp nhận.
-- Chủ dự án phê duyệt phát hành.
-
-Không tuyên bố AI2, AI4 hoặc AI5 đã hoạt động trên Production chỉ dựa vào mocked tests, fixture hoặc B7 fallback.
-
-**Trạng thái: PENDING.**
-
----
-
-# 15. PRODUCTION PREPARATION & DEPLOYMENT
-
-Chỉ thực hiện sau khi QA-08 được phê duyệt.
-
-## 15.1. Production Preparation
-
-- Review mã nguồn cuối.
-- Review nhánh `test`.
-- Chuẩn bị commit và pull request.
-- Xác minh Git SHA triển khai.
-- Backup PostgreSQL Production.
-- Kiểm tra Restore trên môi trường độc lập.
-- Kiểm tra Migration History.
-- Kiểm tra Schema Drift.
-- Chuẩn bị Migration Plan.
-- Chuẩn bị Rollback Plan.
-- Kiểm tra database credentials.
-- Kiểm tra Aiven CA Certificate.
-- Kiểm tra Render Environment Variables.
-- Kiểm tra Vercel Configuration.
-- Kiểm tra Production CORS.
-- Phê duyệt triển khai.
-
-## 15.2. Production Deployment
-
-- Merge `test` vào `main` sau phê duyệt.
-- Thực hiện migration theo kế hoạch đã phê duyệt.
-- Deploy Backend trên Render.
-- Deploy Web trên Vercel.
-- Xác minh Database Aiven.
-- Xác minh runtime Git SHA.
-- Kiểm tra tương thích giữa Backend, Database và Web.
-
-Thứ tự migration và deployment phải tuân thủ kế hoạch tương thích dữ liệu thực tế.
-
-Không tự động chạy destructive migration, seed hoặc database reset.
-
-## 15.3. Production Verification
-
-- Backend Health.
-- HTTPS.
-- Vercel Rewrite.
-- Database Connection.
-- Prisma Migration.
-- Authentication.
-- Six Role RBAC.
-- Web UI.
-- Mobile API.
-- Server Logs.
-- Business Workflow.
-- AI và fallback.
-- Production Acceptance.
-
-**Trạng thái: PENDING — V2 NOT DEPLOYED.**
-
----
-
-# 16. ANDROID APK RELEASE
-
-## 16.1. Cấu hình hiện tại
-
-| Hạng mục | Giá trị |
+| Thời điểm | Nội dung |
 |---|---|
-| Application Name | ĐỘC LẬP CÀ PHÊ |
-| Package Name | vn.doclapcoffee.wavehouse |
-| Version | 2.0.0 |
-| Version Code | 1 — cần xác nhận khi Release |
-| Platform | Android |
-| Distribution | Internal APK |
-| Google Play | Không triển khai giai đoạn đầu |
-| App Store | Không triển khai giai đoạn đầu |
+| 30/11–03/12/2026 | Backend PostgreSQL, Web Vercel, Render TLS và rewrite, Auth/Camera/Evidence nền tảng; V2 requirements |
+| 03–10/12 | Workforce 6 role, Scheduling/Audit, Completion A–D, SQL/HTTP/business smoke, Mobile role UI, Android APK đầu tiên |
+| 13/12 | Backup và DEMO nghiệp vụ 30 ngày, kiểm kê/kho/giao nhận; AI synthetic baseline |
+| 14–27/12 | V2.1 sau phản biện: R1–R5, Secure Capture, adaptive planner, feedback và offline training; OTA config V2.1.0 |
+| 28/12 | Aiven DNS/login recovery, migration capture/feedback/avatar hoàn tất, biểu đồ cột, avatar/icon, R5.5B2 audit + hai seed/train DEMO, R7/Admin Rename, merge V2.1.1 và EAS build |
+| 29/12 | APK V2.1.1 FINISHED đã tải; chọn tiếp tục Android; bàn giao README cập nhật, chờ device QA/OTA |
 
-Cần kiểm tra lại App Icon và Splash Screen theo logo thương hiệu mới nhất của ĐỘC LẬP CÀ PHÊ.
+Các checkpoint cũ trong README trước dài hơn 4.500 dòng, có nhiều trạng thái đã hết hiệu lực. Tài liệu này thay thế hướng dẫn tiếp tục cũ; lịch sử Git và báo cáo gốc vẫn là nơi tra cứu chi tiết. Không áp lại các gói sửa lỗi đã qua chỉ vì gặp tên trong tài liệu cũ.
 
-Không mặc định logo hiện tại trong source đã là logo được chủ dự án phê duyệt cuối cùng.
+## 15. Hướng dẫn tiếp nhận dành cho Developer và AI
 
-## 16.2. Release Build
+### 15.1. Quy trình bắt đầu mỗi nhiệm vụ
 
-- Cấu hình Production API qua HTTPS.
-- Kiểm tra Release Environment.
-- Kiểm tra Android Permissions.
-- Kiểm tra App Icon.
-- Kiểm tra Splash Screen.
-- Kiểm tra Package Name.
-- Kiểm tra Version Code.
-- Chuẩn bị Android Signing Keystore.
-- Bảo quản signing credentials an toàn.
-- Build Signed APK.
-- Verify APK Signature.
-- Tạo APK SHA256 Checksum.
-- Lưu Release Metadata.
+1. Đọc checkpoint mục 1 và nguyên tắc mục 2; xác định người dùng đang muốn tiếp tục R8, sửa lỗi hay yêu cầu feature mới. Không hỏi lại thông tin đã có, nhưng không suy đoán điều chưa xác minh.
+2. Lấy Git branch/HEAD/status/diff và source thật hoặc ZIP giới hạn phạm vi. Kiểm tra `package.json`, schema, migration, API, client, policy, test liên quan; không giả định snapshot cũ là toàn bộ repo mới nhất.
+3. Lập kế hoạch thay đổi nhỏ nhất, nêu file/impact và bảo toàn sidebar/header/navigation/DB. Khi tạo patch, dùng preflight hash, backup file, rollback riêng, không tự tải dependencies, commit, push, deploy, migrate, seed hay publish ngoài phê duyệt.
+4. Nếu cần DB, ưu tiên read-only hoặc QA local cô lập; migration/seed cần quy trình riêng, backup và approval. Không lộ credentials, dữ liệu cá nhân, model exports riêng tư. Không đưa secrets vào prompt AI.
+5. Chạy kiểm thử phù hợp; phân biệt đã chạy thật, mock/fixture, syntax-only và NOT_RUN. Khi không có quyền máy/local runtime, cung cấp lệnh/script cụ thể và nhận log thực tế; không nói đã sửa trên máy người dùng khi chỉ tạo patch.
+6. Review diff, tránh ghi đè thay đổi người khác, stage file chính xác (kể cả config/test). Đưa vào main khi được duyệt và đủ release gate. Xác minh deployment SHA, không kết luận live chỉ vì push thành công.
+7. Cập nhật checkpoint, test evidence, known issues và next action. Không để README thành chuỗi các mốc CURRENT PHASE mâu thuẫn; thay trạng thái ở đầu, chuyển mốc cũ sang lịch sử.
 
-## 16.3. APK Acceptance
+### 15.2. Nguồn tham chiếu và tài liệu cần kiểm tra
 
-Ứng dụng sau khi cài APK phải hoạt động độc lập:
+- `backend/README.md`, `web/README.md`, `mobile-app/README.md`, `ai-service/README.md` (nếu có).
+- `docs/handover/ARCHITECTURE.md`, `BUSINESS_RULES.md`, `DEVELOPMENT_GUIDE.md`, `QA_HANDOVER.md`, `SECURITY_AND_DATABASE.md`, `ROADMAP.md`, `UPDATE_SUMMARY.md`, `V2_COMPLETION_QA_PLAN.md` — tên đã được README cũ ghi nhận, kiểm tra tồn tại và độ mới trước khi dùng.
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/`, `backend/prisma.config.aiven.ts`, `backend/prisma.offline.config.ts` và lockfiles là nguồn kỹ thuật ưu tiên.
+- Source snapshot trước R7: `WaveHouse-R7-Source-20261228-215241.zip`; patch R7 `WaveHouse-V21-R7.zip`, Admin Rename `Apply-WaveHouse-AdminRename.py`, UI Finish `WaveHouse-V21-UI-Finish.zip`, R52/R53/R54/R55/R55B1 patches, R55B2 script/gói SQL. Đây là artifact bàn giao ngoài repo, không mặc định còn tồn tại ở máy người khác; ưu tiên source đã commit, không cài lại bản vá đã áp dụng.
+- QA lịch sử: `WaveHouse-V2-QA-Recovery-Report-20261205_170252-4131ee25.zip`, `WaveHouse-V2-QA-Resume-Report-20261206_165122-9c71db07.zip`, các summary/report của R55B2 và EAS build metadata ở trên. Báo cáo gốc phải được lưu riêng, đã che dữ liệu nhạy cảm; README chỉ tóm tắt.
+- Tài liệu kỹ thuật chính thức để kiểm tra theo version hiện tại: [Expo EAS Build](https://docs.expo.dev/build/introduction/), [EAS Update](https://docs.expo.dev/eas-update/introduction/), [Prisma Migrate](https://www.prisma.io/docs/orm/prisma-migrate), [Render](https://render.com/docs), [Vercel](https://vercel.com/docs), [Aiven PostgreSQL](https://aiven.io/docs/products/postgresql). Các link tham khảo, chưa kiểm tra nội dung live khi soạn README; không tự nâng thư viện chỉ vì docs mới hơn lockfile.
 
-- Không yêu cầu Expo Go.
-- Không yêu cầu Metro.
-- Không yêu cầu VS Code.
-- Không yêu cầu máy tính.
-- Không yêu cầu USB.
-- Kết nối Backend Production qua Internet.
-- Hoạt động qua Wi-Fi.
-- Hoạt động qua dữ liệu di động.
-- Đăng nhập và đăng xuất.
-- Đổi mật khẩu.
-- Sáu vai trò.
-- Nghiệp vụ Mobile.
-- Camera và GPS.
-- Evidence Upload.
-- Khởi động lại ứng dụng.
-- Kiểm tra cập nhật APK.
+Thứ tự ưu tiên khi mâu thuẫn: yêu cầu chủ dự án mới nhất và phạm vi được duyệt → Git/source thực tế → log có môi trường/SHA/thời gian → tài liệu checkpoint → đề xuất cũ. Nếu policy hoặc nghiệp vụ chưa rõ, xác minh trước khi mở quyền, thay dữ liệu hoặc thay đổi release. Không tự tạo thông tin còn thiếu để làm tài liệu đẹp.
 
-## 16.4. Internal Distribution
+### 15.3. Mẫu cập nhật sau mỗi release/checkpoint
 
-- Phân phối APK đã ký cho nhân viên.
-- Hướng dẫn cài đặt.
-- Hướng dẫn sử dụng theo vai trò.
-- Quản lý phiên bản.
-- Quản lý cập nhật APK.
-- Bảo quản khóa ký.
-- Tiếp nhận lỗi thực tế.
-- Bảo trì và nâng cấp.
-
-**Trạng thái: PENDING — APK NOT BUILT.**
+```markdown
+### Development checkpoint — YYYY-MM-DD HH:mm ICT
+- Version / phase:
+- Branch / HEAD / remote SHA / working tree:
+- Render/Vercel deployment SHA (nếu có):
+- Scope được duyệt và file thay đổi:
+- API / schema / migration / feature flags:
+- Backup / rollback / tác động dữ liệu:
+- Tests: lệnh, môi trường, số PASS/FAIL/NOT_RUN, report path:
+- APK: versionCode / build ID / runtime / signing verification:
+- OTA: channel / group ID / runtime / device verification:
+- User-reported vs independently verified:
+- Blockers / known issues / deferred scope:
+- Next action / acceptance gate:
+```
 
 ---
 
-# 17. DESIGN SYSTEM & BRAND IDENTITY
+**CURRENT CHECKPOINT (29/12/2026):** `R8_2_BUILD=PASS | APK_DOWNLOADED=YES | V211_DEVICE_QA=PENDING | OTA_PREFLIGHT=PASS | OTA_PUBLISH=NOT_RUN | GITHUB_AUTO_UPDATE=PENDING | FINAL_QA=PENDING | WEATHER=DEFERRED | IOS=DEFERRED | AI_DEMO_TRAINING=PASS | AI_PRODUCTION_READY=NOT_VERIFIED`.
 
-Tiếp tục sử dụng nhận diện thương hiệu ĐỘC LẬP CÀ PHÊ.
-
-| Thành phần | Màu sắc |
-|---|---|
-| Primary Burgundy | #5B070D |
-| Accent Orange | #D64027 |
-| Cream | #F0DCBC |
-| Warm Background | #FBF6EE |
-| Main Text | #242424 |
-| Border | #E8E0D5 |
-| White | #FFFFFF |
-
-Yêu cầu:
-
-- Đồng nhất Web và Mobile.
-- Nội dung người dùng bằng tiếng Việt.
-- Giao diện rõ ràng theo từng vai trò.
-- Ưu tiên thao tác nghiệp vụ.
-- Không hiển thị chức năng không được cấp quyền.
-- Không tạo dữ liệu giả trên Dashboard.
-- Không để chữ tràn màn hình hoặc che nút.
-- Kiểm tra trên điện thoại Android thực tế.
-- Sử dụng logo thương hiệu cuối cùng được phê duyệt.
-
----
-
-# 18. FINAL MASTER ROADMAP
-
-| STT | Giai đoạn | Trạng thái hiện tại |
-|---:|---|---|
-| 01 | Development Part 1–4 | IMPLEMENTED |
-| 02 | Repair R1–R4 | IMPLEMENTED |
-| 03 | Completion A | IMPLEMENTED |
-| 04 | Completion B | IMPLEMENTED |
-| 05 | Completion C | IMPLEMENTED |
-| 06 | Completion D — R1 | IMPLEMENTED |
-| 07 | Feature Freeze | REMOVED |
-| 08 | QA-01 Full Regression | PASS ON PREVIOUS SOURCE |
-| 09 | QA-02 PostgreSQL Migration | PASS 21/21 |
-| 10 | QA-03 HTTP & RBAC | PASS 54/55 — 1 NOT_RUN |
-| 11 | QA-04A Business Smoke | PASS 49/49 |
-| 12 | QA-04B Business Smoke | PASS 50/50 |
-| 13 | QA-04C Business Smoke | PASS 53/53 |
-| 14 | QA-04C Backend Repair R1 | PASS |
-| 15 | QA-05.1 Android Preflight | PASS |
-| 16 | QA-05.2 Device Connection | PASS |
-| 17 | QA-05.3 Mobile Runtime | PASS ON PRE-R1 SOURCE |
-| 18 | Mobile Role UI Completion R1 | IMPLEMENTED |
-| 19 | Mobile R1 Typecheck | PASS |
-| 20 | Mobile R1 Lint | PASS |
-| 21 | Mobile R1 Regression | PASS 475/475 |
-| 22 | QA Session R2 | PREPARED |
-| 23 | QA-05.4 Six Role Acceptance | IN_PROGRESS |
-| 24 | QA-05.5 Mobile Business QA | PENDING |
-| 25 | QA-05.6 Camera & GPS | PENDING |
-| 26 | QA-06 Security & Production Readiness | PENDING |
-| 27 | QA-07 Final Repair & Regression | PENDING |
-| 28 | QA-08 V2 Acceptance | PENDING |
-| 29 | Production Preparation | PENDING |
-| 30 | Production Backup & Restore | PENDING |
-| 31 | Production Migration | PENDING |
-| 32 | Production Deployment | PENDING |
-| 33 | Production Verification | PENDING |
-| 34 | Android Release Configuration | PENDING |
-| 35 | Signed APK Build | PENDING |
-| 36 | APK Acceptance | PENDING |
-| 37 | Internal Distribution | PENDING |
-| 38 | Version Management | PENDING |
-
----
-
-# 19. HANDOVER — CURRENT CHECKPOINT
-
-## Đã hoàn thành
-
-- Phát triển các nhóm chức năng chính WaveHouse V2.
-- Completion A/B/C/D.
-- QA-01 Full Regression trên mã nguồn trước các bản vá.
-- QA-02 PostgreSQL Migration Smoke.
-- QA-03 với một ca chưa chạy.
-- QA-04A/B/C Business Smoke.
-- Backend QA-04C Repair R1.
-- Kết nối Redmi Note 11.
-- Mobile Runtime và đăng nhập trước bản R1.
-- Cài đặt Mobile Role UI Completion R1.
-- Mobile TypeScript.
-- Mobile Lint.
-- Mobile Regression 475/475.
-
-## Chưa hoàn thành
-
-- Thursday Positive Registration.
-- Xác minh QA Session R2.
-- Nghiệm thu lại sáu vai trò sau bản Mobile R1.
-- Mobile Business Workflow Acceptance.
-- Camera và GPS thực tế.
-- Nghiệm thu toàn bộ nghiệp vụ WF01–WF16.
-- QA-06.
-- QA-07.
-- QA-08.
-- Production V2 Deployment.
-- Signed Android APK Release.
-
-## Next Action
-
-1. Khởi động `WaveHouse-QA05-Session-R2.cjs`.
-2. Xác nhận Backend QA và dữ liệu fixture R2.
-3. Khởi động Metro sử dụng địa chỉ QA mới và `--clear`.
-4. Mở ứng dụng trên Redmi Note 11.
-5. Đăng nhập `ops@example.invalid`.
-6. Kiểm tra Trang chủ, Công việc, Camera, Lịch sử và Tài khoản.
-7. Kiểm thử lại các tiêu chí FAIL của nhân viên vận hành.
-8. Kiểm thử năm vai trò còn lại.
-9. Tiếp tục Mobile Business Workflow Acceptance.
-10. Tiếp tục Camera & GPS Acceptance.
-11. Hoàn tất QA-05.
-12. Thực hiện QA-06, QA-07 và QA-08.
-13. Chuẩn bị và triển khai Production sau phê duyệt.
-14. Build Signed Android APK.
-15. Nghiệm thu APK độc lập.
-16. Phân phối APK nội bộ.
-
----
-
-**CURRENT PHASE:** CONSOLIDATED QA
-
-**CURRENT TASK:** QA-05.4 — MOBILE ROLE ACCEPTANCE
-
-**LATEST PATCH:** MOBILE ROLE UI COMPLETION R1
-
-**MOBILE TYPECHECK:** PASS
-
-**MOBILE LINT:** PASS
-
-**MOBILE AUTOMATED TESTS:** 475/475 PASS
-
-**QA SESSION R2:** PREPARED — RUNTIME NOT VERIFIED
-
-**ANDROID R1 ACCEPTANCE:** PENDING
-
-**PRODUCTION V2:** NOT DEPLOYED
-
-**PRODUCTION RELEASE:** NOT APPROVED
-
-**SIGNED APK:** NOT BUILT
-
-**FEATURE FREEZE:** REMOVED
-
-**NEXT TASK:** START QA SESSION R2 AND VERIFY ALL SIX MOBILE ROLES
-
-**FINAL TARGET:** WaveHouse Management V2 hoạt động chính thức trên Web, Backend, Database Production và ứng dụng Android APK độc lập dành cho toàn bộ nhân viên ĐỘC LẬP CÀ PHÊ.
-
-<!-- END WAVEHOUSE-CHECKPOINT-20261210-MOBILE-ROLE-UI-R1 -->
-
----
-
-
----
-
-<!-- BEGIN WAVEHOUSE-ROOT-CHECKPOINT-20261210-APK-R1 -->
-## CHECKPOINT 10/12/2026 — ANDROID APK BUILT, PRODUCTION LOGIN PENDING
-
-Checkpoint này cập nhật trạng thái mới hơn các checkpoint trước đó; giữ nguyên lịch sử phát triển và QA. Mục tiêu hiện tại: đưa Android vào vận hành nội bộ sớm, phát triển iOS sau. Không yêu cầu Google Play Console; không khôi phục Feature Freeze.
-
-### 1. Tiến độ xác nhận
-
-| Công việc | Trạng thái | Ghi chú |
-|---|---|---|
-| QA01 | PASS theo lần chạy trước R1 | 1.067 lượt kiểm thử tự động, không phải 1.067 nghiệp vụ đã nghiệm thu |
-| QA02 | PASS local | 21/21 migration trên PostgreSQL kiểm thử, chưa phải Production |
-| QA03 | 54 PASS / 0 FAIL / 1 NOT_RUN | Còn đăng ký lịch tuần trong khung giờ thứ Năm |
-| QA04A/B-R1/C-R1 | 152/152 PASS | 49 + 50 + 53 kiểm thử HTTP nghiệp vụ; chưa thay thế nghiệm thu UI |
-| Mobile Role UI R1 | IMPLEMENTED | Installer đã sửa 52 file, TypeScript/Lint PASS, 475/475 test PASS, 19 suites |
-| QA05 trước R1 | PARTIAL | Quầy 12/12 PASS, cửa hàng 14/14 PASS, vận hành 8 PASS / 8 FAIL / 1 NOT_RUN |
-| QA05 sau R1 | PENDING | Chưa có kết quả nghiệm thu sáu vai trò; không mặc định các lỗi trước R1 đã hết |
-| EAS Project | PASS | `@doclapgroup/wavehouse` |
-| Build Archive R2 | PASS sàng lọc | 165 file, chỉ mobile-app và .easignore ở root; kiểm tra tên file và mẫu secrets không phát hiện |
-| Android Keystore | CREATED | EAS tạo trên cloud; chưa xác nhận sao lưu độc lập |
-| Signed Android APK | BUILD_FINISHED | EAS build hoàn tất, CLI đã tải file |
-| Emulator WaveHouse_API36 | FAIL / DEFERRED | Lỗi khởi động emulator sau build; không làm mất APK |
-| Redmi Note 11 | INSTALL + LAUNCH PASS | Chủ dự án xác nhận đã tải, cài và truy cập giao diện |
-| Production login trên Redmi | FAIL | Chưa có thông báo lỗi chi tiết; chưa xác định nguyên nhân |
-| QA06 / QA07 / QA08 | PENDING | Bảo mật, regression cuối và nghiệm thu |
-| Database / Backend / Web Production V2 | PENDING | Chưa có bằng chứng triển khai/đồng bộ V2 |
-| Phát hành cho nhân viên | BLOCKED | Chờ xử lý đăng nhập và nghiệm thu tối thiểu |
-| iOS | DEFERRED | Chủ dự án quyết định phát triển sau |
-
-### 2. Thông tin bản APK đầu tiên
-
-- Tên ứng dụng: Độc Lập Cà Phê.
-- Phiên bản cấu hình: `2.0.0`, Android `versionCode: 1` (cần đối chiếu metadata APK thực tế).
-- Android package: `vn.doclapcoffee.wavehouse`.
-- Expo account: `leo_tran`; organization: `doclapgroup`; slug: `wavehouse`.
-- Project ID: `7b6f04c3-a2bd-4e1d-8695-bbbacf7f9839`.
-- EAS CLI: `28.2.0`; profile `internal`; environment được resolve: `preview`; build type `apk`.
-- Build ID: `f79cdecf-beb9-447a-99ee-c7205a94cb7e`.
-- Build dashboard: https://expo.dev/accounts/doclapgroup/projects/wavehouse/builds/f79cdecf-beb9-447a-99ee-c7205a94cb7e
-- Tên lưu APK đề xuất: `DocLapCoffee-V2.0.0.apk`; chưa có SHA256/certificate fingerprint hoặc vị trí file APK lưu trữ lâu dài được xác nhận.
-- API cấu hình trong EAS: `https://wavehousemanagement.onrender.com/api`.
-- Archive R2: `C:\Users\ADMIN\Documents\WaveHouse-EAS-Clean-R2-20261210-111844`.
-- Log: `ARCHIVE_FILES=165`, `SECRET_PATTERN_SCAN=PASS`, `Created keystore`, `Compressed project files 3s (759 KB)`, `Uploaded to EAS`, `Computed project fingerprint`, `Build finished`.
-- Lỗi emulator: `WaveHouse_API36 exited with non-zero code: 1` sau khi build hoàn tất và tải app. Không cần khắc phục emulator để nghiệm thu điện thoại thật.
-
-APK là release candidate, chưa được phê duyệt dùng dữ liệu nghiệp vụ thật. Không suy ra rằng Backend V2 đã deploy chỉ vì APK build thành công.
-
-### 3. Blocker hiện tại: không đăng nhập được trên APK
-
-Đã xác nhận: ứng dụng cài và mở trên Redmi; đăng nhập không thành công. Chưa biết HTTP status, thông báo UI, tài khoản dùng thử, trạng thái health endpoint hoặc log Backend tương ứng. Các giả thuyết gồm Backend cũ không tương thích, hồ sơ workforce thiếu, sai tài khoản Production, lỗi mạng/TLS hoặc lỗi xác thực. Chưa kết luận nguyên nhân.
-
-Bước tiếp theo chỉ đọc, không sửa Production:
-
-```powershell
-curl.exe -i --max-time 90 "https://wavehousemanagement.onrender.com/health"
-curl.exe -i --max-time 90 "https://wavehousemanagement.onrender.com/api/health"
-```
-
-- Kiểm tra tài khoản Production hợp lệ trên Web và đối chiếu lỗi Mobile (không gửi mật khẩu/token, che dữ liệu cá nhân). Tài khoản fixture local không mặc định tồn tại trên Aiven.
-- Đối chiếu request đăng nhập, response status/body đã che thông tin nhạy cảm, API contract, runtime commit Render và schema thực tế theo quyền được cấp. Một health endpoint trả 404 không tự chứng minh toàn bộ Backend bị lỗi.
-- Nếu lỗi thuộc Backend/Database và API Mobile hiện tại tương thích sau sửa, không cần build APK mới. Nếu lỗi thuộc client/config hoặc contract cần đổi, sửa có kiểm thử rồi phát hành APK versionCode cao hơn.
-- Không reset, seed, db push, chạy migration Production khi chưa phê duyệt và chưa có backup/khả năng restore.
-
-### 4. Hướng tới phát hành nội bộ
-
-1. Chẩn đoán login; xác minh phiên bản Backend/Web và schema Production.
-2. Kiểm tra regression và bảo mật thiết yếu, phân quyền sáu vai trò, dữ liệu chéo phạm vi; rà soát lỗi QA05 còn lại.
-3. Chuẩn bị backup Aiven và xác nhận phương án restore; kiểm tra migration history, kế hoạch triển khai/rollback; xử lý credentials đã từng lộ nếu chưa thực hiện.
-4. Sau phê duyệt, triển khai Backend V2 trên Render và Web V2 trên Vercel từ source/commit được kiểm soát, theo thứ tự tương thích migration. Xác minh HTTPS, API, CORS, runtime version, dữ liệu và phân quyền.
-5. Kiểm tra bản APK độc lập trên Redmi (không Metro/Expo Go/USB), login, các nghiệp vụ thiết yếu, Camera/GPS/evidence và đồng bộ Web–Mobile. Dữ liệu test Production phải được phê duyệt và kiểm soát.
-6. Kiểm tra metadata, chữ ký, SHA256; lưu APK/release notes và backup keystore an toàn. Thử cập nhật tại chỗ trước khi triển khai bản cập nhật cho nhân viên.
-7. Pilot nội bộ rồi phân phối APK qua kênh được kiểm soát khi đủ điều kiện. Sau phát hành tiếp tục cải tiến Android; iPhone để giai đoạn sau.
-
-### 5. Quy định repo / Production
-
-- Repo local `D:\code\DoAn\WaveHouseManagement`, nhánh làm việc theo checkpoint trước: `test`, nhánh Production: `main`; xác minh lại Git status trước khi triển khai.
-- Web: https://wavehouse-web-iota.vercel.app/ ; Backend: https://wavehousemanagement.onrender.com/ ; Mobile API: https://wavehousemanagement.onrender.com/api ; DB: Aiven PostgreSQL (`wavehouse_dev` là Production theo cấu hình trước đó, không nhầm với DB QA local).
-- Không tự động commit, push, merge hoặc deploy. Không `git add .`, reset/clean phá hủy dữ liệu, bỏ xác minh TLS hoặc upload secrets.
-- `.easignore` ở root đã được dùng cho build thành công; lưu lại quy tắc `!/mobile-app` (không dấu `/` cuối). Không thay đổi phạm vi build nếu chưa cần; kiểm tra lại archive mỗi lần mã nguồn thay đổi.
-- Hướng dẫn build/cập nhật APK chi tiết: `mobile-app/README.md`, checkpoint cùng ngày.
-
-**CURRENT CHECKPOINT:** `APK_BUILD=PASS | PHYSICAL_INSTALL=PASS | APP_LAUNCH=PASS | PRODUCTION_LOGIN=FAIL | PRODUCTION_V2=PENDING | RELEASE=BLOCKED | IOS=DEFERRED`.
-
-**NEXT TASK:** Diagnose Production login on Redmi Note 11; prepare controlled Production V2 deployment. Không build lại APK hoặc sửa emulator chỉ vì lỗi hiện tại.
-
-<!-- END WAVEHOUSE-ROOT-CHECKPOINT-20261210-APK-R1 -->
-
-<!-- BEGIN WAVEHOUSE-V21-TEACHER-FEEDBACK-20261214 -->
-# WaveHouse V2.1 — Kế hoạch nâng cấp sau phản biện đồ án
-
-> ĐỘC LẬP CÀ PHÊ | Kế hoạch cập nhật ngày 14/12/2026
->
-> **Trạng thái: PROPOSED — Chờ chủ dự án duyệt.** Đây là phần bổ sung vào README hiện tại, không thay thế lịch sử phát triển, các checkpoint và kết quả QA trước đó. Chưa triển khai thay đổi mã nguồn, Database hay dịch vụ.
-
-## 1. Mục tiêu và phạm vi đã xác nhận
-
-WaveHouse tiếp tục phát triển trên nền tảng quản lý vận hành chuỗi F&B hiện có. Phiên bản V2.1 tập trung giải quyết feedback của giảng viên bằng một bản nâng cấp MVP có thể kiểm thử và trình diễn trong **4 ngày**, với **ngân sách phát sinh mục tiêu 0 đồng**.
-
-| Feedback / yêu cầu | Giải pháp V2.1 | Ưu tiên |
-|---|---|---|
-| Bảo mật thời gian, vị trí camera; tham khảo nguyên lý điểm danh của e-HUTECH | Secure Capture: các phiên chụp theo nghiệp vụ, mã phiên Server, GPS, geofence và nhật ký xác minh | P0 |
-| AI phải học từ dữ liệu, nhận mục tiêu và phản hồi để tạo lộ trình cá nhân hóa; không chỉ RAG | Adaptive Operations Planner: Ridge Regression hiện có + bộ lập kế hoạch theo điểm bán + ghi nhận kết quả và tái huấn luyện có kiểm soát | P0 |
-| Có tính năng mới, sử dụng và chế biến API bên ngoài | Weather Intelligence: chuyển thời tiết theo giờ thành chỉ số rủi ro theo ca và đề xuất chuẩn bị hàng | P0 |
-| Quan tâm chi phí và tính ứng dụng thực tế | Tính giá vốn theo công thức, đơn giá nhập; so sánh chi phí của các phương án vận hành; thử nghiệm tại điểm bán được phép | P0 cho tính toán cơ bản; P1 cho báo cáo mở rộng |
-| URL có chữ ChatGPT | Xóa tham số `utm_source=chatgpt.com`; giữ nguyên tên miền Vercel hiện tại | P0 |
-| Nhóm sinh viên không có kinh phí bổ sung | Không mua domain, không mua API AI, không nâng gói hosting; có phương án chạy local | Ràng buộc bắt buộc |
-| Chỉ còn 4 ngày để hoàn tất và rà soát | Cắt giảm phạm vi, tận dụng code/model đã có; ngày cuối dành cho QA và trình diễn | Ràng buộc bắt buộc |
-
-P0: bắt buộc cho bản trình diễn MVP. P1: chỉ thực hiện nếu P0 đã đạt và còn nguồn lực. Không tuyên bố sản phẩm đã sẵn sàng vận hành thương mại chỉ dựa trên kết quả demo.
-
-## 2. Hiện trạng và tài sản tái sử dụng
-
-- Web (Vite/React): `https://wavehouse-web-iota.vercel.app/`.
-- Backend: Render, `https://wavehousemanagement.onrender.com/`; PostgreSQL Aiven, database `wavehouse_dev`.
-- Mobile: Expo/React Native Android APK nội bộ; iOS không thuộc phạm vi 4 ngày.
-- AI Service: Python, FastAPI; đã chạy local tại `127.0.0.1:8010`, có model artifact và xác thực `X-WaveHouse-AI-Key`.
-- Repo local: `D:\code\DoAn\WaveHouseManagement`; nhánh làm việc đã dùng trước đây là `test`, cần xác minh lại trước khi sửa.
-- Dữ liệu Demo Aiven đã nghiệm thu: 58 bảng, 18 tài khoản, 5 điểm bán, 22 nguyên liệu, 12 công thức Demo kích hoạt, 447 báo cáo đã duyệt/450 ca, 5.358 dòng bán hàng, 45.268 ly, doanh thu giả lập 1.124.083.000đ, 3 phiếu nhập, 9 mẻ sản xuất, 139 biến động kho điểm bán.
-- Mô hình Ridge Regression hiện có: 6.480 dòng bán hàng giả lập trong 180 ngày, 72 mô hình, 23 đặc trưng, 1.872 dự báo trên tập kiểm thử 26 ngày. Model artifact chưa được xác nhận sẵn sàng Production.
-- WAPE tập giả lập, theo `metrics.json`: g 9,90% (baseline 19,56%), ml 11,36% (baseline 19,71%), piece 9,65% (baseline 19,48%). Đây là kết quả thực nghiệm đã ghi nhận, không phải chỉ tiêu chắc chắn trên dữ liệu thật.
-- Backup ngày 13/12/2026: `WaveHouse-Demo-Final-20261213-133526/wavehouse_dev.dump`, `pg_restore --list` PASS; chưa thử phục hồi đầy đủ trên DB riêng. Không đưa file dump, secrets hoặc dữ liệu nhân viên lên GitHub.
-
-### 2.1. Giới hạn đã biết
-
-- Mô hình hiện có chỉ bao phủ 2 điểm bán giả lập; định danh trong registry không mặc định trùng ID nghiệp vụ của 5 điểm bán.
-- Dữ liệu bán hàng Demo chưa ghi nhận tiêu hao thực tế vào sổ kho. Dự báo tồn đủ 30 ngày không phải bằng chứng rằng cửa hàng thật còn đủ hàng.
-- Công thức lịch sử, chi phí thực tế, quyền sử dụng ảnh và tọa độ cần được xác minh. Không biến dữ liệu giả lập thành dữ liệu thật bằng cách đổi nhãn.
-- Backend Render không truy cập được AI chạy ở `127.0.0.1` trên máy cá nhân. Login/QA Mobile, Web, AI tích hợp phải kiểm tra lại ở commit thực tế.
-- Tài liệu này đã đối chiếu bản lưu source ngày 09/12/2026, README checkpoint ngày 10/12 và `metrics.json`; chưa xác minh HEAD Git hay cấu hình deployment hiện hành.
-
-## 3. WH21-01 — Sửa URL (P0, xử lý ngay ngày 1)
-
-### 3.1. Xác định đúng nguyên nhân
-
-Ảnh minh họa của chủ dự án cho thấy URL:
-
-```text
-https://wavehouse-web-iota.vercel.app/?utm_source=chatgpt.com
-```
-
-Phần sau dấu `?` là query parameter dùng để ghi nhận nguồn truy cập, có thể được gắn khi mở liên kết từ ChatGPT. Nó không phải tên miền của WaveHouse, không chứng minh website được tạo bởi ChatGPT và không phải lỗi cấu hình domain Vercel. Chưa xác minh chính xác thành phần nào đã gắn tham số trong lần truy cập cụ thể.
-
-**URL chuẩn tiếp tục sử dụng:**
-
-```text
-https://wavehouse-web-iota.vercel.app/
-```
-
-### 3.2. Cách sửa
-
-1. Dùng URL chuẩn trong README, slide, QR, tài liệu nhóm và bookmark; copy trực tiếp chuỗi URL sạch vào thanh địa chỉ.
-2. Kiểm tra source và cấu hình redirect có tự thêm tham số hay không. Nếu không có, vẫn bổ sung xử lý tự động xóa đúng tham số UTM gây vấn đề ngay khi Web khởi động.
-3. Với Vite/React hiện tại, điểm tích hợp đề xuất là `web/src/main.tsx`, trước `createRoot(...).render(...)`. Đoạn dưới là thiết kế tham khảo, chưa sửa repo:
-
-```ts
-const url = new URL(window.location.href);
-if (url.searchParams.get('utm_source') === 'chatgpt.com') {
-  url.searchParams.delete('utm_source');
-  window.history.replaceState(
-    window.history.state,
-    '',
-    `${url.pathname}${url.search}${url.hash}`,
-  );
-}
-```
-
-Không xóa toàn bộ query string, không xóa tham số nghiệp vụ, không làm hỏng deep link, token callback hay hash, không đổi domain, không cần DNS và không phát sinh chi phí. Không đưa token vào URL hoặc log khi test.
-
-**Nghiệm thu:** URL có UTM được làm sạch; truy cập URL sạch không thay đổi; URL có query nghiệp vụ và hash vẫn giữ nguyên các giá trị; refresh, login, điều hướng và API proxy Vercel hoạt động; không có vòng lặp redirect. Nếu mở từ ChatGPT và tham số bị gắn lại, Web vẫn tự làm sạch sau khi load. Không cam kết xóa dấu vết attribution ở log truy cập ban đầu.
-
-## 4. WH21-02 — Secure Capture: các phiên chụp nghiệp vụ (P0)
-
-### 4.1. Tận dụng hệ thống Camera hiện có
-
-Source ngày 09/12/2026 đã có `mobile-app/src/field/timestamp/TimestampCameraScreen.tsx`, `location.ts`, `stamp.model.ts`, và `backend/src/services/evidence.service.ts`. Camera chụp trực tiếp, lấy GPS foreground, khóa metadata khi chụp; Backend kiểm tra thời gian do thiết bị báo, độ mới GPS, tính SHA-256 từ ảnh, kiểm tra ảnh trùng theo target và cung cấp thời gian nhận từ Server. Thời gian thiết bị hiện chưa phải thời gian đáng tin cậy tuyệt đối. Phiên chụp nghiệp vụ, geofence và tín hiệu chống GPS giả cần bổ sung/kiểm tra ở HEAD hiện tại.
-
-Học nguyên lý phiên điểm danh theo tài khoản, thời gian, địa điểm và phiên nghiệp vụ từ ứng dụng trường HUTECH; không tuyên bố biết thuật toán chống giả mạo nội bộ của trường.
-
-### 4.2. Danh sách phiên chụp cần hỗ trợ
-
-Tạo một cơ chế phiên chụp dùng chung, không viết sáu màn Camera riêng. Mỗi phiên gắn với nhân viên, điểm bán, ngày kinh doanh và ca đã phân công; số ảnh tối thiểu đề xuất là 1, có thể cấu hình sau.
-
-| Mã loại phiên (đề xuất) | Tên hiển thị | Mục đích / bằng chứng | Điều kiện nghiệp vụ đề xuất |
-|---|---|---|---|
-| `ARRIVAL` | Chụp thời gian đến | Ghi nhận thời điểm nhân viên tới | Trước hoặc trong khung giờ đầu ca; ghi nhận đến trễ, không sửa giờ |
-| `CHECK_IN` | Check-in địa điểm | Xác nhận hiện diện tại điểm bán | Sau ARRIVAL; GPS trong vùng điểm bán |
-| `STOP_ACCEPTING_CUSTOMERS` | Xác nhận ngưng nhận khách | Ghi nhận thời điểm ngưng phục vụ khách mới | Sau CHECK_IN, theo giờ kết thúc phục vụ của điểm bán |
-| `END_SHIFT_ICE` | Chụp thùng đá cuối buổi | Bằng chứng tình trạng đá cuối ca | Giai đoạn cuối ca, trước khi vệ sinh thùng đá |
-| `CLEANUP` | Chụp sau vệ sinh và dọn dẹp | Bằng chứng vệ sinh, sắp xếp khu vực | Sau các bước cuối buổi theo quy trình cửa hàng |
-| `CHECK_OUT` | Check-out | Ghi nhận rời điểm bán / kết thúc ca | Sau các phiên bắt buộc cuối ca |
-
-Có thể thêm loại phiên khác (giao nhận hàng, kiểm kê, sự cố) bằng cấu hình; giữ các chức năng evidence hiện có. Quy trình trên là đề xuất cần chủ dự án xác nhận: có ca không đóng cửa, ca bàn giao, ca ở kho hoặc nhân viên được đổi điểm bán. Không bắt buộc mọi loại phiên đối với mọi vai trò/ca. ARRIVAL và CHECK_IN là hai sự kiện riêng theo yêu cầu; có thể liên kết nhưng không âm thầm gộp.
-
-Luồng nhân viên cửa hàng đóng ca mẫu:
-
-```text
-ARRIVAL → CHECK_IN → làm việc trong ca → STOP_ACCEPTING_CUSTOMERS
-        → END_SHIFT_ICE → CLEANUP → CHECK_OUT
-```
-
-Màn hình Mobile hiển thị checklist phiên bắt buộc, trạng thái từng phiên, thời gian xác minh và nút chụp tiếp. Web quản lý có bảng lọc theo ngày, ca, điểm bán, nhân viên, loại phiên và trạng thái. Không tự xác nhận hình ảnh đã vệ sinh sạch hoặc thùng đá đúng số lượng chỉ dựa vào GPS/hash; quản lý kiểm tra nội dung ảnh.
-
-### 4.3. Luồng xác thực kỹ thuật
-
-1. Nhân viên chọn loại phiên; Backend xác thực tài khoản, vai trò, phân công và điểm bán. Server tạo challenge ngẫu nhiên, dùng một lần, gắn với `userId`, `branchId`, ca, ngày kinh doanh, loại phiên và hạn sử dụng.
-2. Mobile lấy GPS mới ở foreground, nhận thông tin độ chính xác và cờ mock nếu nền tảng hỗ trợ; chụp trực tiếp qua Camera. Hiển thị metadata đã khóa; không sử dụng ảnh thư viện cho ảnh xác minh.
-3. Mobile gửi challenge, ảnh và metadata về Backend qua HTTPS, kèm phiên đăng nhập. Không gửi API key AI hoặc secret Backend xuống client.
-4. Backend kiểm tra quyền, challenge hết hạn/chưa dùng, điều kiện nghiệp vụ, tọa độ, khoảng cách Haversine, GPS freshness, tín hiệu mock và SHA-256 tự tính từ bytes nhận được.
-5. Ghi ảnh/bằng chứng, kết quả xác minh và tiêu thụ challenge trong giao dịch nhất quán; unique/idempotency chống replay và ghi trùng khi retry. Khi lỗi lưu ảnh không đánh dấu phiên hoàn tất.
-6. Quản lý xem kết quả; trường hợp mất mạng, sai số cao, thiếu GPS hoặc trường hợp ngoại lệ chuyển `PENDING_REVIEW`, không tự đánh dấu xác minh. Duyệt ngoại lệ phải có người duyệt, lý do và timestamp; không sửa dữ liệu gốc.
-
-### 4.4. Chính sách kỹ thuật đề xuất (cấu hình, không coi là quy định đã chốt)
-
-| Chính sách | Giá trị MVP |
-|---|---|
-| Hạn challenge | 120 giây từ Server; ảnh nhận trong hạn hoặc phải xử lý ngoại lệ |
-| GPS freshness | Tối đa 30 giây tại lúc chụp; thời gian GPS là tín hiệu thiết bị báo |
-| Bán kính geofence | Mặc định 100 m, tùy tọa độ và khảo sát từng điểm bán |
-| Sai số GPS | Tối đa 50 m; ưu tiên đạt `distance + accuracy <= radius` |
-| Múi giờ nghiệp vụ | `Asia/Ho_Chi_Minh`; lưu UTC, hiển thị giờ Việt Nam |
-| Tọa độ chuẩn | Quản lý xác nhận tại từng điểm bán; không đoán từ địa chỉ |
-| Dữ liệu vị trí | Chỉ thu khi người dùng chủ động thực hiện phiên; không theo dõi nền |
-| Trạng thái | `VERIFIED`, `PENDING_REVIEW`, `REJECTED`; lưu riêng kết quả duyệt ngoại lệ |
-
-Thời gian Server phát hành challenge và nhận ảnh tạo ra khoảng thời gian xác thực; không chứng minh tuyệt đối thời điểm shutter. SHA-256 kiểm tra toàn vẹn bytes sau nhận, không chứng minh ảnh chưa bị chỉnh trước khi gửi. Cờ mock location không phát hiện được mọi trường hợp thiết bị can thiệp. Không yêu cầu Play Integrity, dịch vụ bản đồ trả phí, nhận diện khuôn mặt hoặc liveness AI trong 4 ngày.
-
-### 4.5. Thiết kế dữ liệu và API (đề xuất, chưa phải contract đã triển khai)
-
-- Tái sử dụng bảng evidence và phân quyền hiện có; bổ sung entity phiên chụp/metadata xác minh nếu schema hiện tại không đáp ứng. Migration additive, không xóa dữ liệu cũ, không nâng cấp ảnh cũ thành VERIFIED.
-- Các trường cần lưu: `captureType`, `userId`, `branchId`, `businessDate`, `shift`, `issuedAt`, `expiresAt`, `usedAt`, `deviceCapturedAt`, `serverReceivedAt`, `latitude`, `longitude`, `accuracyMeters`, `distanceMeters`, `mockSignal`, `sha256`, `verificationStatus`, `reasonCodes`; tham chiếu evidence và nhật ký review. Chỉ lưu hash của challenge nếu phù hợp; không ghi token vào log.
-- API dự kiến: `POST /api/capture-sessions`, `POST /api/capture-sessions/:id/complete`, `GET /api/capture-sessions`, endpoint review riêng cho quản lý. Đối chiếu router và contract hiện hữu trước khi đặt tên thật.
-- RBAC: nhân viên chỉ tạo/xem phiên của mình trong phạm vi được phân công; quản lý khu vực/cửa hàng chỉ xem phạm vi được cấp; kiểm tra quyền ở Backend, không chỉ ẩn nút Web.
-- Bảo vệ ảnh và tọa độ nhân viên: giới hạn người xem, không URL ảnh công khai, có chính sách thời gian lưu/xóa được phê duyệt; không thu ảnh của khách hoặc thông tin cá nhân không cần thiết.
-
-**Nghiệm thu P0:** đủ 6 loại phiên trên cùng workflow, ít nhất một ca mẫu hoàn tất trên Android; đúng/sai GPS, sai số cao, hết hạn, replay, sai ca/điểm bán, đổi đồng hồ, mất mạng, không quyền xem ảnh đều có kết quả đúng; Web hiển thị bằng chứng thật từ Backend. Nếu tín hiệu mock không khả dụng, lưu UNKNOWN, không tuyên bố đã chống GPS giả hoàn toàn.
-
-## 5. WH21-03 — Adaptive AI: dự báo và lập lộ trình vận hành cá nhân hóa (P0)
-
-### 5.1. Mục tiêu
-
-Giữ Machine Learning thực sự, không biến hệ thống thành chatbot/RAG. Cá nhân hóa theo từng điểm bán và mục tiêu do người quản lý nhập. AI dự báo nhu cầu từ dữ liệu đã học; một bộ lập kế hoạch xác định phương án theo ngân sách và nguồn lực; kết quả người dùng cung cấp trở thành dữ liệu phản hồi để đánh giá và tái huấn luyện. Không mô tả AI là có ý thức hoặc tự suy nghĩ như con người.
-
-```text
-Dữ liệu bán hàng đã xác thực + lịch sử theo ca + công thức
-   → Feature engineering → Ridge Regression → dự báo nhu cầu
-   → Mục tiêu + ngân sách + tồn kho + giới hạn vận hành
-   → Bộ lập kế hoạch → phương án riêng cho từng điểm bán
-   → Quản lý chọn/chỉnh kế hoạch → ghi nhận kết quả thực tế
-   → Đánh giá sai số → tái huấn luyện → so sánh model mới/cũ
-   → Chỉ kích hoạt model mới nếu đạt tiêu chí
-```
-
-### 5.2. Phạm vi thực hiện trong 4 ngày
-
-- Giữ artifact Ridge đã train và pipeline hiện có; không xây LLM, RAG, deep learning hay hệ thống AutoML mới.
-- Chọn 2 điểm bán có series phù hợp để demo AI đã train (dự kiến HS-1, HS-2, cần kiểm tra mapping trong registry). Không gán model của điểm này sang điểm khác một cách tùy tiện. 3 điểm còn lại có thể hiển thị baseline SQL 30 ngày với nhãn `BASELINE`, không giả mạo dự báo ML.
-- Web cho quản lý chọn điểm bán, ngày/ca, mục tiêu (ưu tiên giảm thiếu hàng, hao hụt hoặc giới hạn chi phí), ngân sách nguyên liệu, tồn kho xác nhận và nhân sự nếu có dữ liệu năng lực. Không yêu cầu mục tiêu tăng doanh thu phải đạt bằng mọi giá.
-- Backend gọi AI Service; AI trả dự báo từng nguyên liệu/ca, `modelVersion`, nguồn dữ liệu, thời điểm dự báo và cảnh báo. Không dùng đơn giá/quantity chưa xác thực mà không gắn nhãn Demo.
-- Bộ lập kế hoạch MVP: tạo ít nhất 2 phương án (tiết kiệm/tiêu chuẩn hoặc mức dự trữ khác nhau), tính lượng chuẩn bị từ nhu cầu dự báo, tồn khả dụng, giá vốn và ngân sách; xếp hạng phương án khả thi, báo rõ khi không đủ ngân sách. Có thể dùng thuật toán xác định/linear programming nhỏ nếu đủ dữ liệu; đây là lớp quyết định, tách biệt với mô hình đã học. Không tự động tạo đơn nhập, phân ca hay thay đổi tồn kho.
-- Hiển thị lý do đề xuất bằng số liệu đầu vào, giới hạn bị vi phạm, dự báo theo ca và chi phí; không cần LLM trả lời văn bản.
-
-### 5.3. Vòng phản hồi và tự học có kiểm soát
-
-| Giai đoạn | Yêu cầu |
-|---|---|
-| Ghi kế hoạch | Lưu dự báo ban đầu, model version, mục tiêu, phương án đề xuất và lựa chọn quản lý |
-| Nhận kết quả | Ghi sản lượng thực tế đã duyệt (hoặc dữ liệu mô phỏng có nhãn), chi phí/hao hụt nếu có, phản hồi chấp nhận/chỉnh/từ chối |
-| Tạo dữ liệu học | Ghép dự báo với kết quả theo điểm bán/ngày/ca; tránh trùng, loại dữ liệu không hợp lệ, không dùng feedback chấp nhận làm nhãn nhu cầu thật |
-| Tái huấn luyện | Chạy Python local theo lệnh, giữ pipeline và holdout theo thời gian; lưu artifact version mới |
-| Kiểm thử | So sánh MAE/WAPE theo đơn vị, cùng holdout; không rò rỉ dữ liệu sau thời điểm dự báo |
-| Kích hoạt | Chỉ thay model khi đạt tiêu chí đã xác định; lưu bản cũ để rollback, không tự ghi đè model đang phục vụ |
-
-Trong 4 ngày phải trình diễn được một lượt train/retrain có tái lập trên dữ liệu kiểm thử có nhãn, kể cả khi chưa có đủ dữ liệu vận hành thật. Không cam kết hệ thống sẽ tự học liên tục 24/7. Feedback thực tế thiếu thì lưu lại để tích lũy; chỉ chạy model mới trên demo hoặc giữ model cũ. Dữ liệu thật không đủ điều kiện thì không dùng để tuyên bố độ chính xác thật.
-
-**Nghiệm thu P0:** hiển thị kết quả từ model artifact thật; 2 điểm bán/mục tiêu khác nhau có phương án khác nhau hợp lý; ngân sách không khả thi được cảnh báo; feedback lưu được; có lệnh retrain, báo cáo model trước/sau và quyết định giữ/thay minh bạch. Nếu kết quả mới không tốt hơn, giữ model cũ vẫn là đúng thiết kế. Không gọi kết quả baseline hay quy tắc thời tiết là ML.
-
-## 6. WH21-04 — Weather Intelligence: API bên ngoài được chế biến thành thông tin nghiệp vụ (P0)
-
-### 6.1. Lý do chọn
-
-Điểm bán cà phê, đặc biệt quầy ngoài trời, có thể chịu ảnh hưởng của mưa và nắng nóng. Thời tiết là nguồn dữ liệu ngoài có thể lấy miễn phí cho mục đích đồ án phi thương mại. Chỉ dùng một API bên ngoài trong 4 ngày, tránh mở rộng sang bản đồ định tuyến, giá hàng hóa và nhiều nguồn khác.
-
-Nguồn: [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Backend lấy dữ liệu theo tọa độ điểm bán đã xác nhận, múi giờ Việt Nam, dùng nhiệt độ, lượng mưa và xác suất mưa theo giờ. Không truyền tọa độ GPS nhân viên hoặc dữ liệu cá nhân đến API thời tiết.
-
-### 6.2. Chế biến dữ liệu (MVP)
-
-```text
-Open-Meteo → kiểm tra schema / cache / thời điểm lấy dữ liệu
-           → tổng hợp theo giờ mở cửa và ca của từng điểm bán
-           → chỉ số mưa, nhiệt độ, giờ rủi ro cao
-           → kết hợp dự báo nhu cầu + kiểu điểm bán + tồn kho
-           → cảnh báo / phương án chuẩn bị hàng / chi phí chênh lệch
-```
-
-- Tổng hợp xác suất mưa cao nhất, tổng lượng mưa, nhiệt độ trung bình/cực đại theo ca. Phân biệt xác suất mưa từng giờ và xác suất mưa cả ca; không cộng phần trăm xác suất mưa.
-- Xếp mức rủi ro minh họa theo ngưỡng cấu hình: ví dụ xác suất mưa theo giờ từ 70% trở lên → cảnh báo ca có giờ rủi ro cao. Đây là quy tắc cảnh báo, không phải kết quả học ML.
-- Kết hợp dự báo ML với rủi ro thời tiết để trình bày phương án chuẩn bị bình thường và phương án thận trọng do quản lý điều chỉnh/duyệt. Ví dụ: giảm lượng bán thành phẩm chuẩn bị nếu có nguy cơ nhu cầu giảm; phải ghi rõ tỷ lệ điều chỉnh là giả định kịch bản nếu chưa có model đã học thời tiết. Không tự đặt mưa làm giảm doanh thu 22% rồi gọi là AI.
-- Hiển thị nguồn, giờ cập nhật, độ mới, forecast vs scenario; khi API lỗi dùng cache còn hạn (đề xuất 30–60 phút) hoặc báo dữ liệu chưa khả dụng. Có timeout/retry hữu hạn; không gọi API mỗi lần render. Dữ liệu cache cũ phải đánh dấu STALE.
-- Giai đoạn sau: nếu đủ lịch sử doanh thu và thời tiết phù hợp, bổ sung đặc trưng thời tiết, kiểm thử ablation có/không weather và so sánh holdout. Chỉ dùng thông tin thời tiết đã có tại thời điểm dự báo; không dùng thời tiết thực tế tương lai trong kiểm thử.
-
-**Nghiệm thu P0:** lấy API thật ít nhất một lần; hiển thị dữ liệu tổng hợp đúng ca; hai điều kiện thời tiết cho ra cảnh báo/phương án khác nhau; có test lỗi API; kết quả tạo thêm giá trị nghiệp vụ, không chỉ là widget thời tiết. Nếu dùng dữ liệu fixture cho kịch bản mưa/nắng thì ghi rõ `SIMULATED`.
-
-## 7. WH21-05 — Chi phí và tính ứng dụng (P0 cơ bản)
-
-### 7.1. Chi phí kinh doanh
-
-Tận dụng `warehouse_receipts`, `warehouse_receipt_items`, `production_batches`, đầu vào/đầu ra sản xuất, công thức pha chế, báo cáo bán hàng và kiểm kê đã có.
-
-| Chỉ số | Công thức MVP / điều kiện |
-|---|---|
-| Đơn giá nguyên liệu | Giá bình quân gia quyền của các dòng nhập đã POSTED trong phạm vi xác định: Σ(quantity × unit_cost) / Σ(quantity). Đây là đơn giá tham chiếu, không mặc định là phương pháp kế toán hàng tồn chính thức |
-| Đơn giá bán thành phẩm | Tổng giá trị đầu vào mẻ / sản lượng đầu ra cùng đơn vị; chỉ dùng mẻ có thể xác định đầu ra, không đếm trùng giá nguyên liệu gốc và bán thành phẩm |
-| Giá vốn định mức một ly | Σ(lượng nguyên liệu theo công thức × đơn giá tham chiếu), gồm bao bì có trong recipe |
-| Lãi gộp ước tính | Doanh thu thuần − giá vốn định mức theo sản lượng bán |
-| Chi phí chênh lệch kiểm kê | Số lượng thiếu đã duyệt × đơn giá tham chiếu; hiển thị riêng để tránh đếm hai lần |
-| Điểm hòa vốn | Chi phí cố định / (giá bán đơn vị − biến phí đơn vị), chỉ tính khi có đủ chi phí và số dư đảm phí dương |
-| So sánh phương án AI | Chi phí chuẩn bị theo phương án chuẩn − chi phí phương án đề xuất; không mặc định khoản chênh là tiết kiệm thực tế |
-
-P0: tính giá vốn một số sản phẩm/size, lãi gộp ước tính và chi phí hai phương án AI. P1: chi phí nhân công, mặt bằng, điện nước, giao hàng và điểm hòa vốn (chỉ khi có số liệu thực tế hoặc nhập giả định có nhãn). Không xây module kế toán đầy đủ trong 4 ngày.
-
-- Dùng hóa đơn hoặc bảng giá do chủ dự án cung cấp, ghi ngày, đơn vị và nguồn. Không bịa chi phí thực. Nếu chỉ có đơn giá seed, toàn bộ kết quả mang nhãn DEMO/ESTIMATE.
-- Thiếu đơn giá hoặc đơn vị không tương thích phải báo thiếu, không gán giá 0 rồi tuyên bố có lãi. Không ghi nhận tiêu hao giả lịch sử để làm đẹp số liệu tồn kho.
-- Trong MVP, AI dùng tồn kho xác nhận do quản lý cung cấp hoặc dữ liệu Demo có cảnh báo; sửa nghiệp vụ tiêu hao bán hàng đầy đủ và snapshot công thức lịch sử là công việc sau 4 ngày, trừ khi code hiện tại đã có và chỉ cần bật theo đúng quy trình.
-
-### 7.2. Thử nghiệm thực tế
-
-Thử trên một điểm bán được chủ dự án cho phép: nhân viên thử các phiên Camera, quản lý mở Web xem kết quả; đối chiếu 1–2 công thức với giá nhập được phép sử dụng; chạy một kế hoạch AI theo dữ liệu demo hoặc dữ liệu thật đủ điều kiện. Không yêu cầu thu thập nhiều ngày kinh doanh để tuyên bố hiệu quả. Ghi nhận thời gian thao tác, phản hồi và lỗi thực tế; phân biệt kết quả pilot và kịch bản minh họa ROI.
-
-## 8. Ngân sách: mục tiêu không phát sinh chi phí
-
-| Thành phần | Phương án 0 đồng / điều kiện | Dự phòng |
-|---|---|---|
-| Domain | Giữ `wavehouse-web-iota.vercel.app` | Không mua domain |
-| Web | Giữ Vercel hiện tại trong phạm vi gói được phép dùng cho đồ án | Vite local nếu quota/deployment không khả dụng |
-| Backend | Tận dụng Render hiện tại nếu còn free/quota và được phép | Node.js local |
-| AI Service | Python/FastAPI/Ridge chạy CPU, không mua GPU, không gọi API ChatGPT | Local cùng Backend; chỉ thử Render free nếu quota/RAM đủ |
-| Database | Giữ Aiven hiện tại nếu gói đang sử dụng không phát sinh thêm phí | PostgreSQL local, restore bản backup vào DB riêng; không reset Aiven |
-| Weather | Open-Meteo free phi thương mại; cache và giới hạn số lần gọi | Cache/fixture ghi nhãn hoặc phương án không có dữ liệu thời tiết |
-| GPS / camera | Dùng quyền thiết bị, Haversine, Expo và cơ chế evidence hiện có | Kiểm thử Android thật; không mua Google Maps/Play Console |
-| APK | Dùng EAS free còn quota nếu phù hợp hoặc Android SDK/Gradle local đã cấu hình | Expo/dev build chỉ phục vụ test nếu chưa tạo được APK mới; ghi rõ hạn chế |
-| Ảnh | Tận dụng storage evidence hiện có với dung lượng ảnh giới hạn, test ít ảnh | Local demo; không mua dịch vụ lưu trữ mới |
-
-Không bật gói trả phí, thêm phương thức thanh toán hoặc kích hoạt dịch vụ có khả năng phát sinh phí khi chưa được chủ dự án duyệt. Mục tiêu 0đ là **chi phí bổ sung cho đồ án**, không phải khẳng định mọi dịch vụ hiện tại đều miễn phí hoặc đủ tài nguyên.
-
-Vercel Hobby và Open-Meteo free có điều kiện phi thương mại; Render free có giới hạn tài nguyên/cold start và không bảo đảm production. Cần kiểm tra gói Aiven/Render/Vercel/EAS thực tế ngay ngày 1. Khi dùng thương mại tại ĐỘC LẬP CÀ PHÊ, phải đánh giá lại giấy phép, chi phí hạ tầng và yêu cầu bảo mật. Không lách điều khoản dịch vụ.
-
-### 8.1. Kiến trúc demo không phát sinh chi phí
-
-Ưu tiên giữ Web/Backend hiện tại nếu có thể kết nối AI free an toàn và ổn định. Backend phải gọi AI qua URL thực sự truy cập được; giữ `WAVEHOUSE_AI3_SHARED_KEY` ở Server. Không gọi AI localhost từ Render, không công khai port máy cá nhân hoặc nhúng secret vào bundle Web.
-
-Phương án dự phòng chắc chắn hơn cho buổi trình diễn: Web + Backend + AI + PostgreSQL local trên máy nhóm (hoặc Backend/AI local và Aiven nếu kết nối phù hợp); Android test qua cấu hình LAN/dev được kiểm soát nếu cần. URL Vercel vẫn giữ nguyên, nhưng không tuyên bố AI đã tích hợp trên Vercel nếu chỉ demo local. Chuẩn bị sẵn artifact, seed demo, backup và video ngắn nếu cần đối phó lỗi mạng; video không thay thế kiểm thử thật.
-
-## 9. Roadmap 4 ngày (14–17/12/2026, nếu bắt đầu ngày 14/12)
-
-Đây là lịch phân bổ theo deadline của chủ dự án, không phải cam kết chắc chắn mọi tính năng Production hoàn thành trong 4 ngày. Nếu ngày duyệt thay đổi, dịch chuyển lịch tương ứng; không kéo dài phạm vi thành 21 ngày.
-
-| Ngày | Công việc trọng tâm | Kết quả bàn giao / điều kiện qua ngày |
-|---|---|---|
-| **Ngày 1 — 14/12** | Chốt scope, rà soát Git/DB/deploy/quota, sửa URL; xác nhận login Web/Mobile; thiết kế phiên Camera, migration/API, chuẩn bị tọa độ điểm bán; kiểm tra artifact AI | URL sạch; môi trường test chạy; schema/API contract chốt; danh sách phiên và chính sách chụp được duyệt; artifact nạp được |
-| **Ngày 2 — 15/12** | Backend challenge/geofence/RBAC, Mobile checklist 6 phiên, Web xem ảnh; nhóm AI làm planner và feedback song song; nhóm Web tính giá vốn | Luồng Camera end-to-end trên Android, test replay/sai vị trí/sai giờ; AI trả forecast thật và phương án cơ bản; tính giá vốn mẫu |
-| **Ngày 3 — 16/12** | Kết nối AI–Backend–Web, API thời tiết và tổng hợp theo ca, retrain/evaluation, xử lý ngoại lệ, hoàn thiện chi phí; chuẩn bị APK nếu cần | Demo AI cá nhân hóa + feedback + so sánh model; Weather API tạo cảnh báo/phương án; tích hợp chạy được ở môi trường đã xác định |
-| **Ngày 4 — 17/12** | Feature freeze, regression, kiểm thử bảo mật, kiểm thử Android/Web, pilot nhỏ, backup/rollback, tài liệu và rehearsal | Báo cáo PASS/FAIL/NOT_RUN, bản demo có thể chạy lại, video dự phòng, README cập nhật, không còn lỗi P0 chặn trình diễn hoặc có fallback được ghi rõ |
-
-### 9.1. Phân công song song
-
-- Mobile: checklist phiên chụp, Camera, GPS, trạng thái và build/test Android.
-- Backend/Data: challenge, geofence, RBAC, migration, API evidence, giá vốn, backup và regression.
-- AI: mapping series, planner, feedback, retrain/evaluation, weather integration.
-- Web: URL cleanup, UI evidence, AI planner, weather, cost; QA có thể chia cho cả nhóm.
-
-Vai trò là đề xuất, chưa biết số lượng người và thời gian khả dụng. Nếu nhóm ít người, làm theo thứ tự P0 và cắt P1; không dồn toàn bộ QA sang phút cuối.
-
-### 9.2. Quy tắc cắt phạm vi nếu không đủ thời gian
-
-1. Bỏ đổi domain, iOS, Play Integrity, nhận diện khuôn mặt, tracking nền, tối ưu tuyến giao hàng, chatbot/RAG, deep learning, mô hình mới LightGBM, tự động phân ca và kế toán toàn diện.
-2. Giữ 6 loại phiên Camera dùng chung, tối giản UI; giữ xác thực Server, RBAC và kiểm tra replay. Không bỏ bảo mật để kịp demo.
-3. Giữ mô hình Ridge, tối đa 2 điểm bán ML có mapping hợp lệ; các điểm còn lại baseline. Retrain theo lệnh thay vì scheduler/MLOps tự động.
-4. Weather API chỉ một nguồn, tổng hợp theo ca, một chỉ số rủi ro và phương án so sánh. Không train weather model nếu dữ liệu không đủ.
-5. Giá vốn cơ bản và chi phí phương án; hoãn module P&L đầy đủ và tiêu hao lịch sử. Dùng local nếu online bị giới hạn free; ghi rõ điều chưa nghiệm thu.
-
-## 10. Checklist nghiệm thu bắt buộc
-
-| ID | Hạng mục | Điều kiện PASS | Trạng thái ban đầu |
-|---|---|---|---|
-| URL-01 | URL sạch | Xóa đúng UTM, giữ domain/query/hash khác, login/API không lỗi | PENDING |
-| CAM-01 | Phiên nghiệp vụ | Hiển thị đủ 6 loại, phân công đúng ca, hoàn tất ca mẫu trên thiết bị | PENDING |
-| CAM-02 | Thời gian | Challenge Server có hạn, sai giờ/phiên hết hạn không tự VERIFIED | PENDING |
-| CAM-03 | Vị trí | GPS trong vùng hợp lệ; ngoài vùng, thiếu GPS, sai số cao bị từ chối hoặc review | PENDING |
-| CAM-04 | Toàn vẹn | Replay/challenge dùng lại và ảnh trùng được xử lý; hash Server khớp | PENDING |
-| CAM-05 | Phân quyền | Không tạo/xem ảnh trái quyền; ngoại lệ có lý do và người duyệt | PENDING |
-| CAM-06 | Ngoại lệ | Mất mạng, mock signal/UNKNOWN, retry và lỗi upload có trạng thái trung thực | PENDING |
-| AI-01 | Học từ dữ liệu | Forecast sử dụng artifact thật, modelVersion và mapping được xác minh | PENDING |
-| AI-02 | Cá nhân hóa | Thay đổi điểm bán/mục tiêu/ngân sách làm thay đổi phương án phù hợp | PENDING |
-| AI-03 | Phản hồi | Lưu kế hoạch, lựa chọn, kết quả và nhãn nguồn dữ liệu | PENDING |
-| AI-04 | Tái huấn luyện | Chạy lại được, báo cáo MAE/WAPE cùng holdout, chọn/giữ model có lý do | PENDING |
-| EXT-01 | API ngoài | Fetch thật, tổng hợp theo ca, nguồn/giờ cập nhật, cache/fallback | PENDING |
-| EXT-02 | Chế biến dữ liệu | Cảnh báo và phương án nghiệp vụ thay đổi theo điều kiện; tách ML và rule | PENDING |
-| COST-01 | Chi phí | Đối chiếu giá vốn mẫu, không sai đơn vị, ghi rõ actual/demo/estimate | PENDING |
-| INT-01 | Tích hợp | Web–Backend–AI–DB chạy ở môi trường demo được khai báo | PENDING |
-| QA-01 | Hồi quy | Login, phân quyền, báo cáo, kho, evidence cũ không bị phá vỡ | PENDING |
-| QA-02 | An toàn | Backup mới, kiểm tra restore trên DB riêng nếu đủ điều kiện, rollback và không lộ secrets | PENDING |
-| DEMO-01 | Thực tế | Một ca mẫu tại điểm bán được phép hoặc lab mô phỏng ghi rõ; checklist trình diễn đầy đủ | PENDING |
-
-Mỗi test ghi commit, môi trường, ngày/giờ, kết quả quan sát, bằng chứng đã che thông tin nhạy cảm. `NOT_RUN` không được quy đổi thành PASS. Các chỉ số nghiệm thu SQL cũ vẫn có giá trị đối với dữ liệu cũ, không tự chứng minh thay đổi V2.1 đã chạy đúng.
-
-## 11. Kịch bản báo cáo lại với giảng viên (đề xuất 6–8 phút)
-
-1. Mở URL Vercel sạch, giới thiệu WaveHouse và bài toán quản lý chuỗi F&B.
-2. Nhân viên chụp ARRIVAL/CHECK_IN ở điểm bán; thử một tình huống sai vị trí hoặc phiên hết hạn. Web quản lý hiển thị kết quả xác minh; trình bày checklist đóng ca và ảnh cuối buổi.
-3. Chọn hai điểm bán hoặc hai mức ngân sách trên AI Planner, xem dự báo từ mô hình Ridge và phương án cá nhân hóa; minh họa cảnh báo khi ngân sách không đủ.
-4. Ghi nhận một phản hồi/kết quả có nhãn, mở báo cáo retrain, so sánh model với baseline và giải thích vì sao giữ/thay model.
-5. Lấy API thời tiết, trình bày dữ liệu theo ca, cảnh báo và phương án chuẩn bị hàng; so sánh chi phí theo hai phương án. Nêu rõ phần nào là dữ liệu live, ML, rule hoặc mô phỏng.
-6. Trình bày giá vốn, lợi ích thực tế có thể đo, ngân sách hạ tầng phát sinh 0đ trong phạm vi đồ án và giới hạn khi triển khai thương mại.
-
-## 12. Quy tắc triển khai và phê duyệt
-
-- Kiểm tra `git status`, nhánh, HEAD và source thực tế; không tự động commit/push/merge/deploy trước khi được phép. Tạo nhánh tính năng hoặc checkpoint trên nhánh được duyệt, giữ lịch sử cũ.
-- Backup trước migration, test trên DB local/riêng, migration additive có phương án rollback; không `db push` phá hủy dữ liệu, không sửa trigger append-only để vượt kiểm tra.
-- Không thay đổi 447 báo cáo Demo đã duyệt, 5 phiếu kiểm kê và số dư kho đã đối soát chỉ để làm đẹp demo; dữ liệu V2.1 phải có marker và phạm vi rõ ràng.
-- Không commit `.env`, password, token, API key, dump, ảnh nhân viên hoặc tọa độ nhạy cảm. Không tắt TLS để xử lý lỗi kết nối.
-- Mỗi ngày chốt kết quả, ưu tiên lỗi P0; giữ ngày 4 cho QA, không thêm tính năng mới nếu chưa đạt P0.
-
-### Phê duyệt trước khi bắt đầu
-
-- [ ] Duyệt phạm vi 4 ngày và ngân sách phát sinh mục tiêu 0đ.
-- [ ] Duyệt 6 loại phiên Camera, quy tắc ca và ngoại lệ; xác nhận tọa độ điểm bán được phép test.
-- [ ] Duyệt sửa UTM, giữ nguyên URL Vercel.
-- [ ] Duyệt AI Ridge + cá nhân hóa + feedback/retrain, 2 điểm bán ML cho MVP.
-- [ ] Duyệt Open-Meteo + dữ liệu tổng hợp theo ca + phương án kinh doanh; phân biệt rule và ML.
-- [ ] Duyệt chi phí cơ bản, nguồn số liệu thực tế được phép dùng hoặc nhãn DEMO.
-- [ ] Duyệt phương án local nếu dịch vụ free không đáp ứng; không mua thêm dịch vụ.
-
-**CURRENT CHECKPOINT:** `V21_PLAN=PROPOSED | DEADLINE=4_DAYS | ADDITIONAL_BUDGET_TARGET=0_VND | DOMAIN=UNCHANGED | IMPLEMENTATION=NOT_STARTED`.
-
-**NEXT TASK (sau khi duyệt):** kiểm tra repo/commit và môi trường hiện hành, sửa UTM, chốt contract Secure Capture và bắt đầu P0 theo lịch ngày 1. Chưa phê duyệt thì không triển khai.
-
-## 13. Tài liệu tham chiếu
-
-Nguồn nội bộ đã xem trong lập kế hoạch: ảnh URL do chủ dự án gửi; `WaveHouse-V2-Current-Source-20261209_191718.zip` (Camera, evidence, AI internal API, Web entrypoint, Vercel config); `WaveHouse-README-Checkpoint-20261210.md`; `metrics.json`; các kết quả SQL và backup đã được chủ dự án báo cáo. Không xem các snapshot cũ là bằng chứng HEAD hiện hành.
-
-Tài liệu kỹ thuật/điều kiện sử dụng bên ngoài (đối chiếu ngày 14/12/2026):
-
-- [Open-Meteo API](https://open-meteo.com/en/docs), [Pricing & licensing](https://open-meteo.com/en/pricing) — free API cho mục đích phi thương mại, có giới hạn và không bảo đảm uptime.
-- [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Fair Use Guidelines](https://vercel.com/docs/limits/fair-use-guidelines) — kiểm tra điều kiện sử dụng và quota.
-- [Render Free](https://render.com/docs/free) — giới hạn free service, cold start và tài nguyên.
-- [MDN URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), [History.replaceState](https://developer.mozilla.org/en-US/docs/Web/API/History/replaceState) — xử lý query và URL phía client.
-- [Expo Location](https://docs.expo.dev/versions/latest/sdk/location/), [Expo Camera](https://docs.expo.dev/versions/latest/sdk/camera/) — đối chiếu SDK thực tế trước khi dùng tín hiệu GPS mock và Camera.
-
-<!-- END WAVEHOUSE-V21-TEACHER-FEEDBACK-20261214 -->
+**NEXT ACTION:** cài APK V2.1.1 trên Android thật, xác nhận QA và hoàn tất R7 Web Production QA; phát hành OTA đầu tiên có phê duyệt, xác minh nhận update; sau đó R8.4 và R8.5. Không cần migration hoặc build lại APK khi chưa có lý do kỹ thuật. Giữ nguyên UI điều hướng và dữ liệu.

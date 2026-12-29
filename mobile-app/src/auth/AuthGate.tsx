@@ -8,6 +8,7 @@ import { BrandBottomNav } from '../navigation/BrandBottomNav.tsx';
 import { roleLabel } from '../navigation/work-items.ts';
 import { canOpenRoute } from '../navigation/role-policy.ts';
 import { BrandSignIn } from '../design/doclap/BrandSignIn';
+import { AccountAvatar } from '../design/doclap/AccountAvatar';
 import { palette } from '../design/tokens.ts';
 
 const styles = StyleSheet.create({
@@ -20,7 +21,10 @@ const styles = StyleSheet.create({
   identity: { flex: 1, minWidth: 0, gap: 3 },
   brand: { color: palette.primary, fontWeight: '900', fontSize: 16 },
   detail: { color: palette.muted, fontSize: 12 },
-  account: { minWidth: 52, minHeight: 48, borderColor: palette.border, borderWidth: 1, borderRadius: 13, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },
+  account: { minHeight: 48, maxWidth: '49%', flexShrink: 1, flexDirection: 'row', gap: 6, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 2 },
+  accountIdentity: { flexShrink: 1, minWidth: 0, gap: 2 },
+  accountName: { color: palette.primary, fontSize: 13, fontWeight: '800' },
+  accountRole: { color: palette.muted, fontSize: 11 },
   accountText: { color: palette.primary, fontSize: 14, fontWeight: '800' },
 });
 
@@ -36,11 +40,15 @@ export function AuthGate({ children, route }: { children: ReactNode; route?: str
       <View style={styles.monogram}><Text style={styles.monogramText}>ĐL</Text></View>
       <View style={styles.identity}>
         <Text allowFontScaling numberOfLines={1} style={styles.brand}>ĐỘC LẬP Cà Phê</Text>
-        <Text allowFontScaling numberOfLines={1} style={styles.detail}>{roleLabel(user)} · {user.displayName}</Text>
+        <Text allowFontScaling numberOfLines={1} style={styles.detail}>Quản lý vận hành</Text>
       </View>
       <Link href="/account" asChild>
-        <Pressable accessibilityRole="link" accessibilityLabel="Mở tài khoản của tôi" style={styles.account}>
-          <Text allowFontScaling style={styles.accountText}>Tôi</Text>
+        <Pressable accessibilityRole="link" accessibilityLabel={`Mở tài khoản ${user.displayName}, ${roleLabel(user)}`} style={styles.account}>
+          <AccountAvatar key={`${user.id}:${generation}`} name={user.displayName} generation={generation} size={34} />
+          <View style={styles.accountIdentity}>
+            <Text allowFontScaling numberOfLines={1} style={styles.accountName}>{user.displayName}</Text>
+            <Text allowFontScaling numberOfLines={1} style={styles.accountRole}>{roleLabel(user)}</Text>
+          </View>
         </Pressable>
       </Link>
     </View>
